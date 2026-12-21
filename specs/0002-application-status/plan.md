@@ -63,7 +63,7 @@ which is always present
 | `Ready` | `True` | `ComponentsReady` | `All components are ready` |
 | `Ready` | `False` | `ComponentsNotReady` | `Components not ready: web, mailer` |
 | `Ready` | `False` | `ResourceConflict`, when a component has a conflict | `Components not ready: web` |
-| `Reconciling` | `True` | `Progressing` | `Rolling out web: 1 of 2 replicas updated` |
+| `Reconciling` | `True` | `Progressing` | `Rolling out web (1 of 2 replicas updated)`, or `Rolling out web (1 of 1 replicas updated, 1 old replica left)` while pods of an older template remain once all are updated; each component that rolls out is named, in the order of the Application: `Rolling out web (1 of 2 replicas updated), mailer (0 of 1 replicas updated)` |
 | `Reconciling` | `True` | `ApplyFailed`, when applying returned an error | The error |
 | `Stalled` | `True` | `ResourceConflict` | `Deployment "web" exists and the Application doesn't control it` |
 
@@ -96,8 +96,10 @@ while applying. Readiness of `stateless` is computed in
      rolled out yet shows as such. The cache would still show the previous
      Deployment, and a stale `observedGeneration` there would read as rolled
      out.
-3. Compute each component's status with `stateless.Status`, then the
-   Application's status, from the existing conditions, so that
+3. Compute what each component tells about itself, its status with
+   `stateless.Status` and its rollout with `stateless.RolloutOf`, along
+   with the error of its apply, if any. Then compute the Application's
+   status from them and the existing conditions, so that
    `lastTransitionTime` only moves when a condition changes
    (`meta.SetStatusCondition`).
 4. If the status differs from the stored one, write it to the status
@@ -112,18 +114,32 @@ Writing the status changes the Application, which reconciles it again.
 That reconciliation computes the same status and writes nothing, so the
 loop ends.
 
+**Later:** what a reconciliation found could become a type of its own,
+such as `reconciliation`, holding what each component told and the error
+to return. The status would be computed from it, and `Reconcile` would
+return its error, rather than passing a list of components with an error
+beside it. Each component carries its own error for now; the type is
+worth it once the result grows, for example with conflicts in spec 0002's
+step 5.
+
 ### Readiness of a `stateless` component
 
-`stateless.Status(component, deployment, namespace)` returns the
-`ComponentStatus` and whether the Deployment has rolled out. With
-`desired` the replicas of the Deployment's spec:
+`stateless.Status(component, deployment)` returns the `ComponentStatus`,
+and `stateless.RolloutOf(deployment)` the `Rollout` of the Deployment,
+which tells whether it is `Done` and says how far it has gone: one
+function per intention. The zero `Rollout` is done, so a component that
+reports none has rolled out. With `desired` the replicas of the
+Deployment's spec, `old` the pods left of an older template,
+`status.replicas` less `status.updatedReplicas`, and `ready` the
+available ones of the latest template, `status.availableReplicas` less
+`old`, never below zero:
 
 | Fact | Rule |
 | --- | --- |
-| Rolled out | `status.observedGeneration` ≥ `metadata.generation`, and `status.updatedReplicas` and `status.replicas` both equal `desired`: every pod runs the latest template, available or not |
+| Rolled out | `status.observedGeneration` ≥ `metadata.generation`, `status.updatedReplicas` equals `desired`, and `old` is zero: every pod runs the latest template, available or not |
 | Ready | Rolled out, and `status.availableReplicas` equals `desired`. Zero desired replicas is ready once rolled out |
-| Message, when not ready | `1 of 2 replicas ready` |
-| `details.replicas` | `availableReplicas/desired`, such as `1/2` |
+| Message, when not ready | `ready` of `desired`, such as `1 of 2 replicas ready` |
+| `details.replicas` | `ready/desired`, such as `1/2` |
 | `details.address` | `web.demo.svc.cluster.local`, only when the component is exposed |
 
 A replica is counted as ready when it is available: with Kogg's
@@ -180,6 +196,8 @@ One rule is added to the ClusterRole of spec 0001:
 - `the Application "…" is ready` and `is not ready, with the reason "…" and
   a message containing "…"`, which wait for the `Ready` condition of the
   latest generation.
+- `is reconciling, with the reason "…" and a message containing "…"`,
+  which waits for the `Reconciling` condition of the latest generation.
 - `is stalled, with the reason "…"`, `is not stalled` and `is not
   reconciling`, which wait for the Application to settle on its latest
   generation, then check the condition.

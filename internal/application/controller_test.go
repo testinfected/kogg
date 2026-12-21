@@ -8,6 +8,7 @@ import (
 	"time"
 
 	. "github.com/onsi/gomega"
+	admission "k8s.io/api/admissionregistration/v1"
 	apps "k8s.io/api/apps/v1"
 	core "k8s.io/api/core/v1"
 	events "k8s.io/api/events/v1"
@@ -340,6 +341,112 @@ func TestStatusFollowsTheDeploymentWithoutTheApplicationBeingApplied(t *testing.
 
 	eventuallyReady(t, app, meta.ConditionTrue)
 	NewWithT(t).Expect(app.Status.Components).To(HaveExactElements(HaveField("Ready", BeTrue())))
+}
+
+func TestApplicationIsReconcilingUntilItsComponentsHaveRolledOut(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	app := shop(ns, component("web", "nginx:1.27"))
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+
+	g.Eventually(func(g Gomega) {
+		g.Expect(k8s.Get(t.Context(), client.ObjectKeyFromObject(app), app)).To(Succeed())
+		g.Expect(apimeta.FindStatusCondition(app.Status.Conditions, v1alpha1.ReconcilingCondition)).To(HaveValue(And(
+			HaveField("Status", meta.ConditionTrue),
+			HaveField("Reason", v1alpha1.ProgressingReason),
+			HaveField("Message", HavePrefix("Rolling out web (")),
+		)), "Reconciling condition of the Application")
+	}).WithTimeout(10 * time.Second).Should(Succeed())
+
+	rollOut(t, client.ObjectKey{Namespace: ns, Name: "web"})
+
+	g.Eventually(func(g Gomega) {
+		g.Expect(k8s.Get(t.Context(), client.ObjectKeyFromObject(app), app)).To(Succeed())
+		g.Expect(apimeta.FindStatusCondition(app.Status.Conditions, v1alpha1.ReconcilingCondition)).To(BeNil(),
+			"Reconciling condition of the Application")
+	}).WithTimeout(10 * time.Second).Should(Succeed())
+}
+
+func TestApplicationIsReconcilingWhileAComponentFailsToApply(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	deny(t, ns, "mailer")
+	app := shop(ns, component("mailer", "registry.example.com/mailer:1.4"), component("web", "nginx:1.27"))
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+
+	g.Eventually(func(g Gomega) {
+		g.Expect(k8s.Get(t.Context(), client.ObjectKeyFromObject(app), app)).To(Succeed())
+		g.Expect(apimeta.FindStatusCondition(app.Status.Conditions, v1alpha1.ReconcilingCondition)).To(HaveValue(And(
+			HaveField("Reason", v1alpha1.ApplyFailedReason),
+			HaveField("Message", HavePrefix(`Failed to apply mailer: Deployment: deployments.apps "mailer" is forbidden`)),
+		)), "Reconciling condition of the Application")
+		g.Expect(app.Status.Components).To(HaveExactElements(HaveField("Name", "mailer"), HaveField("Name", "web")))
+	}).WithTimeout(10 * time.Second).Should(Succeed())
+	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "web"}, &apps.Deployment{})
+}
+
+func TestFailedApplyIsRetried(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	deny(t, ns, "mailer")
+	app := shop(ns, component("mailer", "registry.example.com/mailer:1.4"))
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+
+	reconciler := &application.Reconciler{Client: k8s}
+	_, err := reconciler.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(app)})
+
+	g.Expect(err).To(MatchError(ContainSubstring(`failed to apply component "mailer"`)),
+		"error returned for controller-runtime to retry with backoff")
+}
+
+// deny makes the API server refuse the Deployment name in namespace ns, as
+// a policy of the cluster would, and waits until it does: a policy takes a
+// moment to be enforced.
+func deny(t *testing.T, ns, name string) {
+	t.Helper()
+	g := NewWithT(t)
+	policy := &admission.ValidatingAdmissionPolicy{
+		Name: "deny-" + ns,
+		Spec: admission.ValidatingAdmissionPolicySpec{
+			MatchConstraints: &admission.MatchResources{ResourceRules: []admission.NamedRuleWithOperations{{
+				Operations:  []admission.OperationType{admission.Create, admission.Update},
+				APIGroups:   []string{"apps"},
+				APIVersions: []string{"v1"},
+				Resources:   []string{"deployments"},
+			}}},
+			Validations: []admission.Validation{{
+				Expression: fmt.Sprintf("!(object.metadata.namespace == %q && object.metadata.name == %q)", ns, name),
+				Message:    "denied by the test",
+			}},
+		},
+	}
+	binding := &admission.ValidatingAdmissionPolicyBinding{
+		Name: "deny-" + ns,
+		Spec: admission.ValidatingAdmissionPolicyBindingSpec{
+			PolicyName:        policy.Name,
+			ValidationActions: []admission.ValidationAction{admission.Deny},
+		},
+	}
+	g.Expect(k8s.Create(t.Context(), policy)).To(Succeed())
+	g.Expect(k8s.Create(t.Context(), binding)).To(Succeed())
+	t.Cleanup(func() {
+		_ = k8s.Delete(context.Background(), binding)
+		_ = k8s.Delete(context.Background(), policy)
+	})
+
+	labels := map[string]string{"app": name}
+	deployment := &apps.Deployment{
+		Name: name, Namespace: ns,
+		Spec: apps.DeploymentSpec{
+			Selector: &meta.LabelSelector{MatchLabels: labels},
+			Template: core.PodTemplateSpec{
+				Labels: labels,
+				Spec:   core.PodSpec{Containers: []core.Container{{Name: name, Image: "registry.example.com/denied:0"}}},
+			},
+		},
+	}
+	g.Eventually(func() error { return k8s.Create(t.Context(), deployment.DeepCopy(), client.DryRunAll) }).
+		WithTimeout(10 * time.Second).Should(MatchError(ContainSubstring("denied by the test")))
 }
 
 func TestStatusIsWrittenOnlyWhenItChanges(t *testing.T) {

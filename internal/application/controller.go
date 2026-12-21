@@ -6,6 +6,7 @@ package application
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	apps "k8s.io/api/apps/v1"
@@ -57,10 +58,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		ctrl.LoggerFrom(ctx).V(1).Info("Left alone an Application whose namespace is being deleted")
 		return ctrl.Result{}, nil
 	}
-	if err != nil {
-		return ctrl.Result{}, err
-	}
-	return ctrl.Result{}, r.reportStatus(ctx, &app, components)
+	// The status says what failed, and the error, returned after it, is
+	// retried with backoff
+	return ctrl.Result{}, errors.Join(err, r.reportStatus(ctx, &app, components))
 }
 
 // namespaceTerminating tells whether err is the refusal to create a resource
@@ -72,17 +72,22 @@ func namespaceTerminating(err error) bool {
 }
 
 // reconcileComponents applies the resources of each component of app, and
-// returns the status of each, in their order.
-func (r *Reconciler) reconcileComponents(ctx context.Context, app *v1alpha1.Application) ([]v1alpha1.ComponentStatus, error) {
-	components := make([]v1alpha1.ComponentStatus, 0, len(app.Spec.Components))
+// returns what each tells about itself, in their order. A component whose
+// resources fail to apply doesn't stop the others: its error is kept with
+// it, naming the resource and the cause, for its status, and returned with
+// the others', naming the component, for the logs.
+func (r *Reconciler) reconcileComponents(ctx context.Context, app *v1alpha1.Application) ([]component, error) {
+	components := make([]component, 0, len(app.Spec.Components))
+	var errs []error
 	for _, c := range app.Spec.Components {
-		status, err := r.reconcileComponent(ctx, app, c)
+		reconciled, err := r.reconcileComponent(ctx, app, c)
 		if err != nil {
-			return nil, err
+			reconciled.err = err
+			errs = append(errs, fmt.Errorf("failed to apply component %q: %w", c.Name, err))
 		}
-		components = append(components, status)
+		components = append(components, reconciled)
 	}
-	return components, nil
+	return components, errors.Join(errs...)
 }
 
 // reportStatus writes the status of app, unless it is the one stored, so a
@@ -90,7 +95,7 @@ func (r *Reconciler) reconcileComponents(ctx context.Context, app *v1alpha1.Appl
 // fails the write if app, read from the cache, is stale. That is no error:
 // the newer Application is on its way to the cache, and its arrival
 // reconciles it again.
-func (r *Reconciler) reportStatus(ctx context.Context, app *v1alpha1.Application, components []v1alpha1.ComponentStatus) error {
+func (r *Reconciler) reportStatus(ctx context.Context, app *v1alpha1.Application, components []component) error {
 	stored := app.DeepCopy()
 	app.Status = status(app, components)
 	if equality.Semantic.DeepEqual(stored.Status, app.Status) {
@@ -108,15 +113,16 @@ func (r *Reconciler) reportStatus(ctx context.Context, app *v1alpha1.Application
 	return nil
 }
 
-// reconcileComponent applies the resources of component c, and returns its
-// status. A component whose Deployment is foreign is not ready.
-func (r *Reconciler) reconcileComponent(ctx context.Context, app *v1alpha1.Application, c v1alpha1.Component) (v1alpha1.ComponentStatus, error) {
+// reconcileComponent applies the resources of component c, and returns what
+// it tells about itself: its status and its rollout. A component whose
+// Deployment is foreign is not ready, and has no rollout of Kogg's.
+func (r *Reconciler) reconcileComponent(ctx context.Context, app *v1alpha1.Application, c v1alpha1.Component) (component, error) {
 	deployment := stateless.Deployment(app.Name, app.Namespace, c).WithOwnerReferences(ownerReference(app))
 	deployed, err := r.applyResources(ctx, app, c, deployment)
 	if err != nil || !deployed {
-		return v1alpha1.ComponentStatus{Name: c.Name}, err
+		return component{status: v1alpha1.ComponentStatus{Name: c.Name}}, err
 	}
-	return componentStatus(c, deployment)
+	return reconciled(c, deployment)
 }
 
 // applyResources applies deployment, the Deployment of component c, and its
@@ -132,14 +138,18 @@ func (r *Reconciler) applyResources(ctx context.Context, app *v1alpha1.Applicati
 	return deployed, err
 }
 
-// componentStatus returns the status of component c from its Deployment, as
-// the apply returned it.
-func componentStatus(c v1alpha1.Component, applied runtime.ApplyConfiguration) (v1alpha1.ComponentStatus, error) {
+// reconciled returns the status and the rollout of component c from its
+// Deployment, as the apply returned it: the cache may not have its latest
+// generation yet.
+func reconciled(c v1alpha1.Component, applied runtime.ApplyConfiguration) (component, error) {
 	var deployment apps.Deployment
 	if err := decode(applied, &deployment); err != nil {
-		return v1alpha1.ComponentStatus{Name: c.Name}, fmt.Errorf("failed to read the applied Deployment of component %q: %w", c.Name, err)
+		return component{status: v1alpha1.ComponentStatus{Name: c.Name}}, fmt.Errorf("%s: failed to read it as applied: %w", kindOf(&deployment), err)
 	}
-	return stateless.Status(c, &deployment), nil
+	return component{
+		status:  stateless.Status(c, &deployment),
+		rollout: stateless.RolloutOf(&deployment),
+	}, nil
 }
 
 // decode reads the response of an apply, which the client stored in the
@@ -161,14 +171,14 @@ func (r *Reconciler) apply(ctx context.Context, app *v1alpha1.Application, exist
 	kind := kindOf(existing)
 	foreign, err := r.isForeign(ctx, app, existing)
 	if err != nil {
-		return false, fmt.Errorf("failed to read the %s of component %q: %w", kind, existing.GetName(), err)
+		return false, fmt.Errorf("%s: %w", kind, err)
 	}
 	if foreign {
 		r.leaveAlone(ctx, app, kind, existing)
 		return false, nil
 	}
 	if err := r.Apply(ctx, resource, client.FieldOwner(v1alpha1.Manager), client.ForceOwnership); err != nil {
-		return false, fmt.Errorf("failed to apply the %s of component %q: %w", kind, existing.GetName(), err)
+		return false, fmt.Errorf("%s: %w", kind, err)
 	}
 	ctrl.LoggerFrom(ctx).V(1).Info("Applied "+kind, kind, klog.KObj(existing))
 	return true, nil

@@ -29,7 +29,7 @@ status:
       status: "True"
       observedGeneration: 3
       reason: Progressing
-      message: "Rolling out web: 1 of 2 replicas updated"
+      message: "Rolling out web (1 of 2 replicas updated)"
       lastTransitionTime: "2026-12-14T10:00:00Z"
   components:
     - name: web
@@ -93,9 +93,9 @@ shop   False   2m
   changed. `Ready` is the condition that sums up the Application, true when
   all is well, as tools such as `kubectl wait` expect.
 - `Reconciling` is true while the Application moves towards its latest
-  generation: until Kogg has applied it, and every replica of each
-  component runs it, available or not. It is absent otherwise. Tools built
-  on `kstatus` read it as work in progress.
+  generation: until Kogg has applied it, saying why while an apply fails,
+  and every replica of each component runs it, available or not. It is
+  absent otherwise. Tools built on `kstatus` read it as work in progress.
 - `Stalled` is true while the Application can't become ready until someone
   acts, and absent otherwise, as tools built on `kstatus` expect: they read
   it as a failure. A component that is still starting, or whose pods fail,
@@ -140,6 +140,7 @@ shop   False   2m
 | Each component reports its replicas as ready over desired, and a component with ports reports the address of its Service. | `fixtures/report-details.feature` |
 | After a change, the status describes the new generation of the Application once Kogg has acted on it. | `fixtures/report-latest-change.feature` |
 | Once a change has rolled out, the Application is no longer reconciling; that holds for a component whose pods are not available too. | `fixtures/report-latest-change.feature`, `fixtures/report-readiness.feature` |
+| While a change can't roll out, because its new pods never become available, the Application is reconciling, with the reason `Progressing` and a message saying how many old replicas are left, and it is not ready, its component counting only the replicas of the change. | `fixtures/report-latest-change.feature` |
 
 ## Out of scope
 
@@ -156,4 +157,26 @@ shop   False   2m
 
 ## Open questions
 
-- None for now.
+- **A rollout past its progress deadline:** a change whose new pods never
+  become available never rolls out, so the Application stays reconciling.
+  Once the Deployment's progress deadline passes, 600 seconds by default,
+  Kubernetes sets its `Progressing` condition to `False`, with the reason
+  `ProgressDeadlineExceeded`, without stopping or undoing anything, and
+  tools built on `kstatus` read that as stalled. Should the Application
+  then be stalled rather than reconciling? That would tell the application
+  developer that someone must act, and let such tools fail at once rather
+  than at their own timeout, and it goes away by itself if the pods
+  recover. But it rewords the rule that failing pods don't stall the
+  Application, and a new component whose pods can't start passes the
+  deadline too, so it would stall after 10 minutes. The lean is towards
+  stalled, in a later step or spec.
+- **An apply the cluster denies:** while the resources of a component fail
+  to apply, the Application is reconciling, with the reason `ApplyFailed`.
+  That fits a failure that goes away on retry, such as a timeout of the API
+  server. But a denial, by an admission policy, a quota or an invalid
+  object, lasts until someone acts, which is what stalled means, and tools
+  built on `kstatus` would then wait until their own timeout rather than
+  fail at once. Should a denied apply, which the API error tells apart, as
+  forbidden or invalid, stall the Application? It would be settled with the
+  progress deadline, as the cases where the Application is stuck rather
+  than on its way, and only then get a fixture.

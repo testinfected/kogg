@@ -137,26 +137,39 @@ suite waits on it.
 
 - **Covers:** the story on the latest change; the rules on `Reconciling`,
   on the generation of each condition, and on an Application that is
-  neither ready, reconciling nor stalled; the criteria on the generation
-  and on a change that has rolled out; all of
+  neither ready, reconciling nor stalled; the criteria on the generation,
+  on a change that has rolled out and on a change that can't roll out;
+  all of
   [`report-latest-change.feature`](fixtures/report-latest-change.feature),
   and scenario *A component that can't run keeps the Application not ready*
   of [`report-readiness.feature`](fixtures/report-readiness.feature).
 - **Changes:**
   - **API:** the constants of the `Reconciling` condition and its reasons
     `Progressing` and `ApplyFailed`.
-  - **Readiness:** `stateless.Status` also says whether the Deployment has
-    rolled out: every pod runs the latest template, available or not; unit
+  - **Readiness:** `stateless.RolloutOf` returns the `Rollout` of the
+    Deployment, which tells whether it is done, every pod running the
+    latest template, available or not, and says how far it has gone, such
+    as `1 of 2 replicas updated` or `1 of 1 replicas updated, 1 old
+    replica left`; `stateless.Status` takes its readiness from it; unit
     tests. While pods of an older template remain, the message of a
     component that isn't ready must not count them: today it counts every
-    available pod, such as `3 of 2 replicas ready` during a surge.
-  - **Controller:** `Reconciling` is set while a component rolls out, with
-    a message naming it and its updated replicas, or while an apply fails,
-    and removed otherwise; the error is returned after the status is
-    written; unit tests, including `lastTransitionTime` kept when nothing
-    changes; envtest: after a change, `Reconciling` is set until the test
-    writes a rolled-out Deployment status.
-  - **Acceptance:** the steps `the status of the Application "…"
+    available pod, such as `3 of 2 replicas ready` during a surge. The
+    Deployment status doesn't count the updated pods that are available,
+    so the message counts the available ones less those of an older
+    template, never below zero: exact while the older pods are
+    available, as when a change can't roll out.
+  - **Controller:** each component reports its status, its rollout and
+    the error of its apply, if any. `Reconciling` is set while components
+    roll out, naming each with its rollout, such as `Rolling out web (1 of
+    2 replicas updated), mailer (…)`, or, first, while applies fail, with
+    the reason `ApplyFailed` and `Failed to apply mailer: Deployment: …`,
+    and removed otherwise. A failing component doesn't stop the others,
+    and the errors are returned after the status is written; unit tests;
+    envtest: `Reconciling` is set until the test writes a rolled-out
+    Deployment status, and an apply denied by a `ValidatingAdmissionPolicy`
+    is reported, doesn't stop the next component, and is retried.
+  - **Acceptance:** the step `is reconciling, with the reason "…" and a
+    message containing "…"`; the steps `the status of the Application "…"
     describes its latest generation`, `is not reconciling` and
     `is not stalled`, which wait for the Application to settle on its
     latest generation, then check the condition; the step `is not ready,
@@ -165,13 +178,14 @@ suite waits on it.
     when the table has it.
 - **Depends on:** step 2, for the component's message.
 - **Done when:**
-  - [ ] The two scenarios pass, and their `@wip` tags are removed.
-  - [ ] While a hand-applied change rolls out,
+  - [x] The three scenarios pass, and the `@wip` tags of the first two
+    are removed.
+  - [x] While a hand-applied change rolls out,
     `kubectl get application <name> -o yaml` shows `Reconciling`, and it
     is gone once the rollout ends.
-  - [ ] An Application with an image that can't be pulled is not ready and
+  - [x] An Application with an image that can't be pulled is not ready and
     not reconciling.
-  - [ ] `just ci` passes.
+  - [x] `just ci` passes.
 
 ## Step 5 — Report conflicts with foreign resources
 

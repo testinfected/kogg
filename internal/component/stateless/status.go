@@ -34,9 +34,9 @@ func details(c v1alpha1.Component, deployment *apps.Deployment) map[string]strin
 	return details
 }
 
-// replicas shows the replicas of the Deployment as available over desired.
+// replicas shows the replicas of the Deployment as ready over desired.
 func replicas(d *apps.Deployment) string {
-	return fmt.Sprintf("%d/%d", d.Status.AvailableReplicas, desiredReplicas(d))
+	return fmt.Sprintf("%d/%d", readyReplicas(d), desiredReplicas(d))
 }
 
 // address returns the name the Service of component c answers to inside
@@ -46,19 +46,27 @@ func address(c v1alpha1.Component, namespace string) string {
 }
 
 // replicasReady says how many of the desired replicas of the Deployment are
-// available.
+// ready.
 func replicasReady(d *apps.Deployment) string {
-	return fmt.Sprintf("%d of %d replicas ready", d.Status.AvailableReplicas, desiredReplicas(d))
+	return fmt.Sprintf("%d of %d replicas ready", readyReplicas(d), desiredReplicas(d))
 }
 
-// rolledOut tells whether every pod of the Deployment runs its latest
-// template, available or not: the Deployment controller has seen the
-// latest generation, and has no pod left of an older one.
+// readyReplicas counts the available replicas of the Deployment that run its
+// latest template. Its status counts the available pods of every template,
+// so those of an older one are taken off, never below zero: exact while
+// they are available, as a rolling update keeps them.
+func readyReplicas(d *apps.Deployment) int32 {
+	return max(d.Status.AvailableReplicas-oldReplicas(d), 0)
+}
+
+// oldReplicas counts the pods of the Deployment left of an older template.
+func oldReplicas(d *apps.Deployment) int32 {
+	return d.Status.Replicas - d.Status.UpdatedReplicas
+}
+
+// rolledOut tells whether the rollout of the Deployment is done.
 func rolledOut(d *apps.Deployment) bool {
-	desired := desiredReplicas(d)
-	return d.Status.ObservedGeneration >= d.Generation &&
-		d.Status.UpdatedReplicas == desired &&
-		d.Status.Replicas == desired
+	return RolloutOf(d).Done()
 }
 
 // allAvailable tells whether every desired replica of the Deployment is

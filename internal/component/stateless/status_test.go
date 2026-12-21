@@ -129,6 +129,22 @@ func TestComponentIsNotReadyWhilePodsOfAnOlderTemplateRemain(t *testing.T) {
 	g.Expect(status.Ready).To(BeFalse())
 }
 
+func TestComponentNotReadyDoesNotCountPodsOfAnOlderTemplateAsReady(t *testing.T) {
+	g := NewWithT(t)
+
+	status := stateless.Status(Mint(aComponent), Mint(aDeployment.ThatHas(oldPods, 1)))
+
+	g.Expect(status.Message).To(Equal("0 of 1 replicas ready"))
+}
+
+func TestComponentDoesNotReportPodsOfAnOlderTemplateAsReadyReplicas(t *testing.T) {
+	g := NewWithT(t)
+
+	status := stateless.Status(Mint(aComponent), Mint(aDeployment.ThatHas(oldPods, 1)))
+
+	g.Expect(status.Details).To(HaveKeyWithValue("replicas", "0/1"))
+}
+
 func TestComponentScaledToZeroIsReadyOnceItsPodsAreGone(t *testing.T) {
 	g := NewWithT(t)
 

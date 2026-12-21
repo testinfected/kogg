@@ -11,6 +11,7 @@ import (
 
 	"github.com/cucumber/godog"
 	. "github.com/onsi/gomega"
+	"github.com/onsi/gomega/types"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -36,33 +37,87 @@ type observed struct {
 type component struct {
 	Name    string            `json:"name"`
 	Ready   bool              `json:"ready"`
+	Message string            `json:"message"`
 	Details map[string]string `json:"details"`
 }
 
 // components are the columns of a table of components.
 var components = harness.Projection[component]{
-	"name":  func(c component) string { return c.Name },
-	"ready": func(c component) string { return strconv.FormatBool(c.Ready) },
+	"name":    func(c component) string { return c.Name },
+	"ready":   func(c component) string { return strconv.FormatBool(c.Ready) },
+	"message": func(c component) string { return c.Message },
 }
 
 // registerStatus registers the steps on the status of Applications.
 func (s Steps) registerStatus(sc *godog.ScenarioContext) {
+	sc.Step(`^the status of the Application "([^"]*)" describes its latest generation$`, s.expectLatestGeneration)
 	sc.Step(`^the Application "([^"]*)" is ready$`, s.expectReady)
+	sc.Step(`^the Application "([^"]*)" is not ready, with the reason "([^"]*)" and a message containing "([^"]*)"$`, s.expectNotReady)
+	sc.Step(`^the Application "([^"]*)" is reconciling, with the reason "([^"]*)" and a message containing "([^"]*)"$`, s.expectReconciling)
+	sc.Step(`^the Application "([^"]*)" is not reconciling$`, s.expectNoCondition("Reconciling"))
+	sc.Step(`^the Application "([^"]*)" is not stalled$`, s.expectNoCondition("Stalled"))
 	sc.Step(`^the components of the Application "([^"]*)" are:$`, s.expectComponents)
 	sc.Step(`^the details of the component "([^"]*)" of the Application "([^"]*)" are:$`, s.expectDetails)
+}
+
+// expectLatestGeneration waits until the status and each of its conditions
+// describe the latest generation of the Application.
+func (s Steps) expectLatestGeneration(ctx context.Context, name string) error {
+	return harness.Eventually(func(g Gomega) {
+		app := s.latest(ctx, g, name)
+		g.Expect(app.Status.Conditions).To(HaveEach(HaveField("ObservedGeneration", app.Metadata.Generation)),
+			"generation each condition of the Application %s describes", name)
+	})
+}
+
+// expectNotReady waits until the Application is not ready, as of its latest
+// generation, with the reason and a message containing text.
+func (s Steps) expectNotReady(ctx context.Context, name, reason, text string) error {
+	return s.expectCondition(ctx, name, "Ready",
+		HaveField("Status", meta.ConditionFalse),
+		HaveField("Reason", reason),
+		HaveField("Message", ContainSubstring(text)),
+	)
+}
+
+// expectReconciling waits until the Application is reconciling, as of its
+// latest generation, with the reason and a message containing text.
+func (s Steps) expectReconciling(ctx context.Context, name, reason, text string) error {
+	return s.expectCondition(ctx, name, "Reconciling",
+		HaveField("Status", meta.ConditionTrue),
+		HaveField("Reason", reason),
+		HaveField("Message", ContainSubstring(text)),
+	)
+}
+
+// expectCondition waits until the condition of the Application describes its
+// latest generation, and its fields match.
+func (s Steps) expectCondition(ctx context.Context, name, condition string, fields ...types.GomegaMatcher) error {
+	return harness.Eventually(func(g Gomega) {
+		app := s.latest(ctx, g, name)
+		g.Expect(apimeta.FindStatusCondition(app.Status.Conditions, condition)).
+			To(HaveValue(And(HaveField("ObservedGeneration", app.Metadata.Generation), And(fields...))),
+				"%s condition of the Application %s", condition, name)
+	})
+}
+
+// expectNoCondition returns a step that waits until the Application settles
+// on its latest generation without the condition: an abnormal condition is
+// only present while true.
+func (s Steps) expectNoCondition(condition string) func(ctx context.Context, name string) error {
+	return func(ctx context.Context, name string) error {
+		return harness.Settles(func(g Gomega) {
+			app := s.latest(ctx, g, name)
+			g.Expect(apimeta.FindStatusCondition(app.Status.Conditions, condition)).To(BeNil(),
+				"%s condition of the Application %s", condition, name)
+		})
+	}
 }
 
 // expectReady waits until the Application is ready, as of its latest
 // generation.
 func (s Steps) expectReady(ctx context.Context, name string) error {
-	return harness.Eventually(func(g Gomega) {
-		app := s.latest(ctx, g, name)
-		g.Expect(apimeta.FindStatusCondition(app.Status.Conditions, "Ready")).
-			To(HaveValue(And(
-				HaveField("Status", meta.ConditionTrue),
-				HaveField("ObservedGeneration", app.Metadata.Generation),
-			)), "Ready condition of the Application %s", name)
-	})
+	return s.expectCondition(ctx, name, "Ready", HaveField("Status", meta.ConditionTrue))
 }
 
 // expectComponents waits until the components of the Application report

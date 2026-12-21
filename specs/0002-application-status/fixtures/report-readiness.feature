@@ -14,7 +14,6 @@ Feature: Report readiness
       | web    | true  |
       | mailer | true  |
 
-  @wip
   Scenario: A component that can't run keeps the Application not ready
     When the application developer applies the Application "shop" with the components:
       | name   | type      | image                         |
