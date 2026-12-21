@@ -6,7 +6,6 @@ import (
 	. "github.com/onsi/gomega"
 	apps "k8s.io/api/apps/v1"
 
-	"github.com/testinfected/kogg/api/v1alpha1"
 	"github.com/testinfected/kogg/internal/component/stateless"
 	. "github.com/testinfected/kogg/internal/mint"
 )
@@ -55,15 +54,15 @@ var aDeployment = A(func(f *Facts[*apps.Deployment]) *apps.Deployment {
 func TestStatusIsNamedAfterTheComponent(t *testing.T) {
 	g := NewWithT(t)
 
-	status := stateless.Status(web(nil), Mint(aDeployment))
+	status := stateless.Status(Mint(aComponent.ThatHas(name, "mailer")), Mint(aDeployment))
 
-	g.Expect(status.Name).To(Equal("web"))
+	g.Expect(status.Name).To(Equal("mailer"))
 }
 
 func TestComponentIsReadyWhenEveryReplicaIsUpdatedAndAvailable(t *testing.T) {
 	g := NewWithT(t)
 
-	status := stateless.Status(web(nil), Mint(aDeployment))
+	status := stateless.Status(Mint(aComponent), Mint(aDeployment))
 
 	g.Expect(status.Ready).To(BeTrue())
 }
@@ -71,7 +70,7 @@ func TestComponentIsReadyWhenEveryReplicaIsUpdatedAndAvailable(t *testing.T) {
 func TestComponentIsNotReadyWhileSomeReplicasAreUnavailable(t *testing.T) {
 	g := NewWithT(t)
 
-	status := stateless.Status(web(nil), Mint(aDeployment.That(wants, 2).AndHas(available, 1)))
+	status := stateless.Status(Mint(aComponent), Mint(aDeployment.That(wants, 2).AndHas(available, 1)))
 
 	g.Expect(status.Ready).To(BeFalse())
 }
@@ -79,7 +78,7 @@ func TestComponentIsNotReadyWhileSomeReplicasAreUnavailable(t *testing.T) {
 func TestComponentNotReadySaysHowManyOfItsReplicasAreReady(t *testing.T) {
 	g := NewWithT(t)
 
-	status := stateless.Status(web(nil), Mint(aDeployment.That(wants, 2).AndHas(available, 1)))
+	status := stateless.Status(Mint(aComponent), Mint(aDeployment.That(wants, 2).AndHas(available, 1)))
 
 	g.Expect(status.Message).To(Equal("1 of 2 replicas ready"))
 }
@@ -87,14 +86,15 @@ func TestComponentNotReadySaysHowManyOfItsReplicasAreReady(t *testing.T) {
 func TestComponentReportsItsReplicasAsAvailableOverDesired(t *testing.T) {
 	g := NewWithT(t)
 
-	status := stateless.Status(web(nil), Mint(aDeployment.That(wants, 2).AndHas(available, 1)))
+	status := stateless.Status(Mint(aComponent), Mint(aDeployment.That(wants, 2).AndHas(available, 1)))
 
 	g.Expect(status.Details).To(HaveKeyWithValue("replicas", "1/2"))
 }
 
 func TestExposedComponentReportsTheAddressOfItsService(t *testing.T) {
 	g := NewWithT(t)
-	status := stateless.Status(api(v1alpha1.Port{Port: 8080}), Mint(aDeployment.ThatHas(namespace, "demo")))
+
+	status := stateless.Status(Mint(aComponent.ThatHas(name, "api").AndIs(exposed)), Mint(aDeployment.ThatHas(namespace, "demo")))
 
 	g.Expect(status.Details).To(HaveKeyWithValue("address", "api.demo.svc.cluster.local"))
 }
@@ -102,7 +102,7 @@ func TestExposedComponentReportsTheAddressOfItsService(t *testing.T) {
 func TestComponentWithoutPortsReportsNoAddress(t *testing.T) {
 	g := NewWithT(t)
 
-	status := stateless.Status(web(nil), Mint(aDeployment))
+	status := stateless.Status(Mint(aComponent), Mint(aDeployment))
 
 	g.Expect(status.Details).NotTo(HaveKey("address"))
 }
@@ -110,21 +110,21 @@ func TestComponentWithoutPortsReportsNoAddress(t *testing.T) {
 func TestComponentReadyHasNoMessage(t *testing.T) {
 	g := NewWithT(t)
 
-	status := stateless.Status(web(nil), Mint(aDeployment))
+	status := stateless.Status(Mint(aComponent), Mint(aDeployment))
 
 	g.Expect(status.Message).To(BeEmpty())
 }
 
 func TestComponentIsNotReadyBeforeTheDeploymentControllerSawTheLatestGeneration(t *testing.T) {
 	g := NewWithT(t)
-	status := stateless.Status(web(nil), Mint(aDeployment.ThatIs(unseen)))
+	status := stateless.Status(Mint(aComponent), Mint(aDeployment.ThatIs(unseen)))
 
 	g.Expect(status.Ready).To(BeFalse())
 }
 
 func TestComponentIsNotReadyWhilePodsOfAnOlderTemplateRemain(t *testing.T) {
 	g := NewWithT(t)
-	status := stateless.Status(web(nil), Mint(aDeployment.That(wants, 2).AndHas(oldPods, 1)))
+	status := stateless.Status(Mint(aComponent), Mint(aDeployment.That(wants, 2).AndHas(oldPods, 1)))
 
 	g.Expect(status.Ready).To(BeFalse())
 }
@@ -132,7 +132,7 @@ func TestComponentIsNotReadyWhilePodsOfAnOlderTemplateRemain(t *testing.T) {
 func TestComponentScaledToZeroIsReadyOnceItsPodsAreGone(t *testing.T) {
 	g := NewWithT(t)
 
-	status := stateless.Status(web(nil), Mint(aDeployment.That(wants, 0)))
+	status := stateless.Status(Mint(aComponent), Mint(aDeployment.That(wants, 0)))
 
 	g.Expect(status.Ready).To(BeTrue())
 }

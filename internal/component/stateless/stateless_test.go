@@ -7,44 +7,76 @@ import (
 
 	"github.com/testinfected/kogg/api/v1alpha1"
 	"github.com/testinfected/kogg/internal/component/stateless"
+	. "github.com/testinfected/kogg/internal/mint"
 )
 
-func web(replicas *int32) v1alpha1.Component {
-	return v1alpha1.Component{
-		Name: "web",
+// What a test can say about a component.
+var (
+	// name is the name of the component.
+	name = NewAttribute[v1alpha1.Component, string]()
+	// ports are the ports the component listens on.
+	ports = NewAttribute[v1alpha1.Component, []v1alpha1.Port]()
+	// image is the container image the component runs.
+	image = NewAttribute[v1alpha1.Component, string]()
+	// replicas is the number of replicas the component asks for.
+	replicas = NewAttribute[v1alpha1.Component, int32]()
+	// env is the environment the component runs with.
+	env = NewAttribute[v1alpha1.Component, []v1alpha1.EnvVar]()
+)
+
+// exposed is the state of a component that listens on a port, so Kogg
+// exposes it through a Service.
+var exposed State[v1alpha1.Component] = func(o Order[v1alpha1.Component]) Order[v1alpha1.Component] {
+	return o.ThatHas(ports, []v1alpha1.Port{{Port: 8080}})
+}
+
+// aComponent mints a stateless component named web that runs nginx, with
+// no ports and its replicas left out, unless told otherwise.
+var aComponent = A(func(f *Facts[v1alpha1.Component]) v1alpha1.Component {
+	c := v1alpha1.Component{
+		Name: f.Get(name, "web"),
 		Type: v1alpha1.ComponentTypeStateless,
 		Properties: v1alpha1.StatelessProperties{
-			Image:    "nginx:1.27",
-			Replicas: replicas,
+			Image: f.Get(image, "nginx:1.27"),
+			Ports: f.Get(ports, nil),
+			Env:   f.Get(env, nil),
 		},
 	}
-}
+	if f.Given(replicas) {
+		c.Properties.Replicas = new(f.Get(replicas, 0))
+	}
+	return c
+})
 
 func TestDeploymentIsNamedAfterTheComponent(t *testing.T) {
 	g := NewWithT(t)
 
-	d := stateless.Deployment("shop", "demo", web(nil))
+	d := stateless.Deployment("shop", "demo", Mint(aComponent.ThatHas(name, "mailer")))
 
-	g.Expect(d.Name).To(HaveValue(Equal("web")))
+	g.Expect(d.Name).To(HaveValue(Equal("mailer")))
 	g.Expect(d.Namespace).To(HaveValue(Equal("demo")))
 }
 
 func TestDeploymentRunsTheImageWithItsReplicas(t *testing.T) {
 	g := NewWithT(t)
 
-	d := stateless.Deployment("shop", "demo", web(new(int32(2))))
+	mailer := aComponent.ThatHas(name, "mailer").
+		AndHas(image, "registry.example.com/mailer:1.4").
+		AndHas(replicas, 2)
+
+	d := stateless.Deployment("shop", "demo", Mint(mailer))
 
 	g.Expect(d.Spec.Replicas).To(HaveValue(BeEquivalentTo(2)))
 	g.Expect(d.Spec.Template.Spec.Containers).To(HaveExactElements(
-		HaveField("Image", HaveValue(Equal("nginx:1.27"))),
+		HaveField("Image", HaveValue(Equal("registry.example.com/mailer:1.4"))),
 	))
-	g.Expect(d.Spec.Template.Spec.Containers[0].Name).To(HaveValue(Equal("web")))
+	g.Expect(d.Spec.Template.Spec.Containers[0].Name).To(HaveValue(Equal("mailer")))
 }
 
 func TestDeploymentLeavesReplicasToKubernetesWhenNotGiven(t *testing.T) {
 	g := NewWithT(t)
 
-	d := stateless.Deployment("shop", "demo", web(nil))
+	d := stateless.Deployment("shop", "demo", Mint(aComponent))
 
 	g.Expect(d.Spec.Replicas).To(BeNil())
 }
@@ -52,7 +84,7 @@ func TestDeploymentLeavesReplicasToKubernetesWhenNotGiven(t *testing.T) {
 func TestDeploymentAndItsPodsAreLabelled(t *testing.T) {
 	g := NewWithT(t)
 
-	d := stateless.Deployment("shop", "demo", web(nil))
+	d := stateless.Deployment("shop", "demo", Mint(aComponent))
 
 	labels := map[string]string{
 		"kogg.io/application":          "shop",
@@ -67,7 +99,7 @@ func TestDeploymentAndItsPodsAreLabelled(t *testing.T) {
 func TestDeploymentSelectsPodsWithKoggLabelsOnly(t *testing.T) {
 	g := NewWithT(t)
 
-	d := stateless.Deployment("shop", "demo", web(nil))
+	d := stateless.Deployment("shop", "demo", Mint(aComponent))
 
 	g.Expect(d.Spec.Selector.MatchLabels).To(Equal(map[string]string{
 		"kogg.io/application": "shop",
@@ -77,19 +109,13 @@ func TestDeploymentSelectsPodsWithKoggLabelsOnly(t *testing.T) {
 
 func TestContainerHasTheEnvironmentOfTheComponent(t *testing.T) {
 	g := NewWithT(t)
-	mailer := v1alpha1.Component{
-		Name: "mailer",
-		Type: v1alpha1.ComponentTypeStateless,
-		Properties: v1alpha1.StatelessProperties{
-			Image: "registry.example.com/mailer:1.4",
-			Env: []v1alpha1.EnvVar{
-				{Name: "SMTP_HOST", Value: "smtp.example.com"},
-				{Name: "SMTP_PORT", Value: "587"},
-			},
-		},
-	}
 
-	d := stateless.Deployment("shop", "demo", mailer)
+	mailer := aComponent.ThatHas(env, []v1alpha1.EnvVar{
+		{Name: "SMTP_HOST", Value: "smtp.example.com"},
+		{Name: "SMTP_PORT", Value: "587"},
+	})
+
+	d := stateless.Deployment("shop", "demo", Mint(mailer))
 
 	g.Expect(d.Spec.Template.Spec.Containers[0].Env).To(HaveExactElements(
 		And(HaveField("Name", HaveValue(Equal("SMTP_HOST"))), HaveField("Value", HaveValue(Equal("smtp.example.com")))),
@@ -100,24 +126,17 @@ func TestContainerHasTheEnvironmentOfTheComponent(t *testing.T) {
 func TestContainerHasNoEnvironmentWhenNotGiven(t *testing.T) {
 	g := NewWithT(t)
 
-	d := stateless.Deployment("shop", "demo", web(nil))
+	d := stateless.Deployment("shop", "demo", Mint(aComponent))
 
 	g.Expect(d.Spec.Template.Spec.Containers[0].Env).To(BeEmpty())
-}
-
-// api returns a component that listens on ports.
-func api(ports ...v1alpha1.Port) v1alpha1.Component {
-	return v1alpha1.Component{
-		Name:       "api",
-		Type:       v1alpha1.ComponentTypeStateless,
-		Properties: v1alpha1.StatelessProperties{Image: "registry.example.com/api:2.0", Ports: ports},
-	}
 }
 
 func TestContainerListensOnThePortsOfTheComponent(t *testing.T) {
 	g := NewWithT(t)
 
-	d := stateless.Deployment("shop", "demo", api(v1alpha1.Port{Port: 8080, Name: "http"}, v1alpha1.Port{Port: 9090}))
+	api := aComponent.ThatHas(ports, []v1alpha1.Port{{Port: 8080, Name: "http"}, {Port: 9090}})
+
+	d := stateless.Deployment("shop", "demo", Mint(api))
 
 	g.Expect(d.Spec.Template.Spec.Containers[0].Ports).To(HaveExactElements(
 		And(HaveField("ContainerPort", HaveValue(BeEquivalentTo(8080))), HaveField("Name", HaveValue(Equal("http"))), HaveField("Protocol", HaveValue(BeEquivalentTo("TCP")))),
@@ -128,19 +147,19 @@ func TestContainerListensOnThePortsOfTheComponent(t *testing.T) {
 func TestComponentWithoutPortsIsNotExposed(t *testing.T) {
 	g := NewWithT(t)
 
-	g.Expect(stateless.Exposed(web(nil))).To(BeFalse())
+	g.Expect(stateless.Exposed(Mint(aComponent))).To(BeFalse())
 }
 
 func TestComponentWithPortsIsExposed(t *testing.T) {
 	g := NewWithT(t)
 
-	g.Expect(stateless.Exposed(api(v1alpha1.Port{Port: 8080}))).To(BeTrue())
+	g.Expect(stateless.Exposed(Mint(aComponent.ThatIs(exposed)))).To(BeTrue())
 }
 
 func TestServiceIsNamedAfterTheComponentAndClusterInternal(t *testing.T) {
 	g := NewWithT(t)
 
-	s := stateless.Service("shop", "demo", api(v1alpha1.Port{Port: 8080}))
+	s := stateless.Service("shop", "demo", Mint(aComponent.ThatHas(name, "api").AndIs(exposed)))
 
 	g.Expect(s.Name).To(HaveValue(Equal("api")))
 	g.Expect(s.Namespace).To(HaveValue(Equal("demo")))
@@ -150,7 +169,9 @@ func TestServiceIsNamedAfterTheComponentAndClusterInternal(t *testing.T) {
 func TestServiceExposesEachPortOnTheSameNumber(t *testing.T) {
 	g := NewWithT(t)
 
-	s := stateless.Service("shop", "demo", api(v1alpha1.Port{Port: 8080, Name: "http"}, v1alpha1.Port{Port: 9090, Name: "metrics"}))
+	api := aComponent.ThatHas(ports, []v1alpha1.Port{{Port: 8080, Name: "http"}, {Port: 9090, Name: "metrics"}})
+
+	s := stateless.Service("shop", "demo", Mint(api))
 
 	g.Expect(s.Spec.Ports).To(HaveExactElements(
 		And(HaveField("Name", HaveValue(Equal("http"))), HaveField("Port", HaveValue(BeEquivalentTo(8080))), HaveField("TargetPort.IntVal", BeEquivalentTo(8080)), HaveField("Protocol", HaveValue(BeEquivalentTo("TCP")))),
@@ -161,7 +182,7 @@ func TestServiceExposesEachPortOnTheSameNumber(t *testing.T) {
 func TestServiceIsLabelledAndSelectsPodsWithKoggLabelsOnly(t *testing.T) {
 	g := NewWithT(t)
 
-	s := stateless.Service("shop", "demo", api(v1alpha1.Port{Port: 8080}))
+	s := stateless.Service("shop", "demo", Mint(aComponent.ThatHas(name, "api").AndIs(exposed)))
 
 	g.Expect(s.Labels).To(Equal(map[string]string{
 		"kogg.io/application":          "shop",
