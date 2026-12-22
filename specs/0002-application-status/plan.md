@@ -69,8 +69,10 @@ which is always present
 
 Each condition carries the generation it describes. Components are named
 in the order of the Application. `Reconciling` and `Stalled` are never
-both set: a conflict stops the rollout of its component, so a stalled
-Application isn't reconciling.
+both set: with a conflict, the Application is stalled whatever its other
+components do, as it can't become ready until someone acts. An apply that
+fails meanwhile is still logged and retried. The message of `Stalled` names
+the conflict of each component, separated by commas.
 
 ### Example resources
 
@@ -118,9 +120,8 @@ loop ends.
 such as `reconciliation`, holding what each component told and the error
 to return. The status would be computed from it, and `Reconcile` would
 return its error, rather than passing a list of components with an error
-beside it. Each component carries its own error for now; the type is
-worth it once the result grows, for example with conflicts in spec 0002's
-step 5.
+beside it. Each component carries its own conflict and failure for now;
+the type is worth it once the result grows further.
 
 ### Readiness of a `stateless` component
 
@@ -149,7 +150,9 @@ configurable waits until a cluster needs it.
 
 A conflict on the Deployment or the Service makes the component not ready,
 with the message `<Kind> "<name>" exists and the Application doesn't
-control it`, and no details. The warning event of spec 0001 stays.
+control it`, and no details. When both are foreign, the component reports
+the Deployment first, and the Service once the Deployment is resolved. The
+warning event of spec 0001 stays.
 
 ### Watches
 
@@ -157,12 +160,20 @@ control it`, and no details. The warning event of spec 0001 stays.
   0001: the status follows its Deployments as their controller updates
   them, without a requeue.
 - **Foreign resources:** a foreign Deployment or Service has no owner
-  reference, so `Owns` doesn't see it go away. The controller also
-  watches Deployments and Services that no Application controls, and maps
-  one to the Applications of its namespace that have a component of its
-  name. A field index on `spec.components[].name` makes that lookup a
-  cache read. The informers are the ones `Owns` already started, so this
-  costs no new watch on the API server.
+  reference to the Application it blocks, so `Owns` doesn't tell that
+  Application when it goes away. The controller also maps every Deployment
+  and Service to the Applications of its namespace that have a component of
+  its name, whoever controls it: the resource of another Application is
+  foreign too. It goes through the Applications of the namespace in the
+  cache. A field index on the names of the components would save that, but
+  creating one needs the API server before the manager starts, so Kogg
+  would exit rather than serve its probes when it can't reach it; it can
+  come once a namespace is large enough to need it. The informers are the
+  ones `Owns` already started, so this costs no new watch on the API
+  server. For the Application that controls the resource, the queue merges
+  the request with the one of `Owns`. A stalled Application is also
+  reconciled when the resource in its way changes: it finds the same
+  conflict and writes no status.
 
 ### RBAC
 

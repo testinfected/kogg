@@ -25,6 +25,7 @@ type Steps struct {
 // Register registers the steps for a scenario.
 func (s Steps) Register(sc *godog.ScenarioContext) {
 	sc.Step(`^the Deployment "([^"]*)" created without Kogg, running "([^"]*)"$`, s.createForeign)
+	sc.Step(`^the Deployment "([^"]*)" is deleted$`, s.delete)
 	sc.Step(`^the Deployments are:$`, s.expectDeployments)
 	sc.Step(`^there are no Deployments$`, s.expectNoDeployments)
 	sc.Step(`^the container of the Deployment "([^"]*)" has the environment:$`, s.expectEnvironment)
@@ -47,6 +48,11 @@ func (s Steps) createForeign(ctx context.Context, name, image string) error {
 		},
 	}
 	return s.Client.Create(ctx, deployment)
+}
+
+// delete deletes the Deployment.
+func (s Steps) delete(ctx context.Context, name string) error {
+	return s.Client.Delete(ctx, &apps.Deployment{Name: name, Namespace: s.Namespace})
 }
 
 // expectDeployments checks that the Deployments of the scenario's namespace

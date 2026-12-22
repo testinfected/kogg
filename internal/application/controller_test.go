@@ -238,29 +238,34 @@ func eventuallyConflict(t *testing.T, ns, name, kind string) {
 			HaveField("Regarding.Kind", "Application"),
 			HaveField("Regarding.Name", name),
 			HaveField("Type", core.EventTypeWarning),
-			HaveField("Reason", application.ConflictReason),
+			HaveField("Reason", v1alpha1.ResourceConflictReason),
 			HaveField("Related.Kind", kind),
 		)))
 	}).WithTimeout(10 * time.Second).Should(Succeed())
 }
 
-func TestDeploymentCreatedBySomeoneElseIsLeftUnchanged(t *testing.T) {
-	g := NewWithT(t)
-	ns := newNamespace(t)
-	// Kogg's own labels, so that only the ownership check protects it:
-	// a different selector would already make the apply fail, as a
-	// Deployment's selector can't change
-	labels := map[string]string{"kogg.io/application": "shop", "kogg.io/component": "web"}
-	foreign := &apps.Deployment{
-		Name: "web", Namespace: ns,
+// foreignDeployment returns a Deployment that no Application controls. It
+// has Kogg's own labels, so that only the ownership check protects it: a
+// different selector would already make the apply fail, as a Deployment's
+// selector can't change.
+func foreignDeployment(ns, name, image string) *apps.Deployment {
+	labels := map[string]string{"kogg.io/application": "shop", "kogg.io/component": name}
+	return &apps.Deployment{
+		Name: name, Namespace: ns,
 		Spec: apps.DeploymentSpec{
 			Selector: &meta.LabelSelector{MatchLabels: labels},
 			Template: core.PodTemplateSpec{
 				Labels: labels,
-				Spec:   core.PodSpec{Containers: []core.Container{{Name: "web", Image: "nginx:1.26"}}},
+				Spec:   core.PodSpec{Containers: []core.Container{{Name: name, Image: image}}},
 			},
 		},
 	}
+}
+
+func TestDeploymentCreatedBySomeoneElseIsLeftUnchanged(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	foreign := foreignDeployment(ns, "web", "nginx:1.26")
 	g.Expect(k8s.Create(t.Context(), foreign)).To(Succeed())
 
 	g.Expect(k8s.Create(t.Context(), shop(ns, component("web", "nginx:1.27")))).To(Succeed())
@@ -272,24 +277,31 @@ func TestDeploymentCreatedBySomeoneElseIsLeftUnchanged(t *testing.T) {
 	g.Expect(deployment.OwnerReferences).To(BeEmpty())
 }
 
-func TestServiceCreatedBySomeoneElseIsLeftUnchanged(t *testing.T) {
-	g := NewWithT(t)
-	ns := newNamespace(t)
-	foreign := &core.Service{
-		Name: "web", Namespace: ns,
+// foreignService returns a Service that no Application controls.
+func foreignService(ns, name string) *core.Service {
+	return &core.Service{
+		Name: name, Namespace: ns,
 		Spec: core.ServiceSpec{
-			Selector: map[string]string{"app": "web"},
+			Selector: map[string]string{"app": name},
 			Ports:    []core.ServicePort{{Port: 8080}},
 		},
 	}
-	g.Expect(k8s.Create(t.Context(), foreign)).To(Succeed())
-	web := v1alpha1.Component{
-		Name:       "web",
-		Type:       v1alpha1.ComponentTypeStateless,
-		Properties: v1alpha1.StatelessProperties{Image: "nginx:1.27", Ports: []v1alpha1.Port{{Port: 80}}},
-	}
+}
 
-	g.Expect(k8s.Create(t.Context(), shop(ns, web))).To(Succeed())
+// exposedComponent returns a component with a port, which needs a Service.
+func exposedComponent(name, image string) v1alpha1.Component {
+	exposed := component(name, image)
+	exposed.Properties.Ports = []v1alpha1.Port{{Port: 80}}
+	return exposed
+}
+
+func TestServiceCreatedBySomeoneElseIsLeftUnchanged(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	foreign := foreignService(ns, "web")
+	g.Expect(k8s.Create(t.Context(), foreign)).To(Succeed())
+
+	g.Expect(k8s.Create(t.Context(), shop(ns, exposedComponent("web", "nginx:1.27")))).To(Succeed())
 	eventuallyConflict(t, ns, "shop", "Service")
 
 	var service core.Service
@@ -399,6 +411,102 @@ func TestFailedApplyIsRetried(t *testing.T) {
 		"error returned for controller-runtime to retry with backoff")
 }
 
+func TestApplicationIsStalledByAForeignDeployment(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	g.Expect(k8s.Create(t.Context(), foreignDeployment(ns, "web", "nginx:1.26"))).To(Succeed())
+	app := shop(ns, component("web", "nginx:1.27"))
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	conflict := `Deployment "web" exists and the Application doesn't control it`
+
+	eventuallyStalled(t, app, conflict)
+
+	g.Expect(app.Status.Components).To(HaveExactElements(
+		v1alpha1.ComponentStatus{Name: "web", Ready: false, Message: conflict},
+	))
+}
+
+func TestApplicationIsStalledByAForeignService(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	g.Expect(k8s.Create(t.Context(), foreignService(ns, "web"))).To(Succeed())
+	app := shop(ns, exposedComponent("web", "nginx:1.27"))
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	conflict := `Service "web" exists and the Application doesn't control it`
+
+	eventuallyStalled(t, app, conflict)
+
+	g.Expect(app.Status.Components).To(HaveExactElements(
+		v1alpha1.ComponentStatus{Name: "web", Ready: false, Message: conflict},
+	))
+}
+
+func TestComponentIsDeployedOnceTheForeignDeploymentIsGone(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	foreign := foreignDeployment(ns, "web", "nginx:1.26")
+	g.Expect(k8s.Create(t.Context(), foreign)).To(Succeed())
+	app := shop(ns, component("web", "nginx:1.27"))
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	eventuallyStalled(t, app, `Deployment "web" exists and the Application doesn't control it`)
+	settle(t, app)
+
+	g.Expect(k8s.Delete(t.Context(), foreign)).To(Succeed())
+
+	var deployment apps.Deployment
+	eventuallyGet(t, client.ObjectKeyFromObject(foreign), &deployment)
+	g.Expect(deployment.OwnerReferences).To(HaveExactElements(HaveField("Name", "shop")))
+}
+
+func TestComponentIsExposedOnceTheForeignServiceIsGone(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	foreign := foreignService(ns, "web")
+	g.Expect(k8s.Create(t.Context(), foreign)).To(Succeed())
+	app := shop(ns, exposedComponent("web", "nginx:1.27"))
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	eventuallyStalled(t, app, `Service "web" exists and the Application doesn't control it`)
+	settle(t, app)
+
+	g.Expect(k8s.Delete(t.Context(), foreign)).To(Succeed())
+
+	var service core.Service
+	eventuallyGet(t, client.ObjectKeyFromObject(foreign), &service)
+	g.Expect(service.OwnerReferences).To(HaveExactElements(HaveField("Name", "shop")))
+}
+
+func TestComponentIsDeployedOnceTheOtherApplicationIsGone(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	blog := shop(ns, component("web", "ghost:5"))
+	blog.Name = "blog"
+	g.Expect(k8s.Create(t.Context(), blog)).To(Succeed())
+	var deployment apps.Deployment
+	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "web"}, &deployment)
+	app := shop(ns, component("web", "nginx:1.27"))
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	eventuallyStalled(t, app, `Deployment "web" exists and the Application doesn't control it`)
+	settle(t, app)
+
+	g.Expect(k8s.Delete(t.Context(), blog)).To(Succeed())
+	// Envtest has no garbage collector to delete it with its owner
+	g.Expect(k8s.Delete(t.Context(), &deployment)).To(Succeed())
+
+	eventuallyGet(t, client.ObjectKeyFromObject(&deployment), &deployment)
+	g.Expect(deployment.OwnerReferences).To(HaveExactElements(HaveField("Name", "shop")))
+}
+
+// settle waits until Kogg is done with app: writing its status reconciles
+// it once more, which could pass for what a test expects to wake it.
+func settle(t *testing.T, app *v1alpha1.Application) {
+	t.Helper()
+	settled := app.ResourceVersion
+	NewWithT(t).Consistently(func(g Gomega) {
+		g.Expect(k8s.Get(t.Context(), client.ObjectKeyFromObject(app), app)).To(Succeed())
+		g.Expect(app.ResourceVersion).To(Equal(settled), "resource version of the Application")
+	}).WithTimeout(time.Second).Should(Succeed())
+}
+
 // deny makes the API server refuse the Deployment name in namespace ns, as
 // a policy of the cluster would, and waits until it does: a policy takes a
 // moment to be enforced.
@@ -493,6 +601,21 @@ func eventuallyReady(t *testing.T, app *v1alpha1.Application, status meta.Condit
 			HaveField("Status", status),
 			HaveField("ObservedGeneration", app.Generation),
 		)))
+	}).WithTimeout(10 * time.Second).Should(Succeed())
+}
+
+// eventuallyStalled waits until app is stalled by conflict, as of its latest
+// generation, and leaves in app what it read.
+func eventuallyStalled(t *testing.T, app *v1alpha1.Application, conflict string) {
+	t.Helper()
+	NewWithT(t).Eventually(func(g Gomega) {
+		g.Expect(k8s.Get(t.Context(), client.ObjectKeyFromObject(app), app)).To(Succeed())
+		g.Expect(apimeta.FindStatusCondition(app.Status.Conditions, v1alpha1.StalledCondition)).To(HaveValue(And(
+			HaveField("Status", meta.ConditionTrue),
+			HaveField("Reason", v1alpha1.ResourceConflictReason),
+			HaveField("Message", conflict),
+			HaveField("ObservedGeneration", app.Generation),
+		)), "Stalled condition of the Application")
 	}).WithTimeout(10 * time.Second).Should(Succeed())
 }
 

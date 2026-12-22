@@ -8,35 +8,32 @@ import (
 	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/testinfected/kogg/api/v1alpha1"
-	"github.com/testinfected/kogg/internal/component/stateless"
 )
-
-// component is what reconciling a component tells about it: its status,
-// how far its rollout has gone, and why its resources failed to apply, if
-// they did.
-type component struct {
-	status  v1alpha1.ComponentStatus
-	rollout stateless.Rollout
-	err     error
-}
 
 // status returns the status of app once its components report theirs: the
 // generation it describes, its conditions and its components. A condition
 // keeps its lastTransitionTime unless its status changes (ADR-0016).
 func status(app *v1alpha1.Application, components []component) v1alpha1.ApplicationStatus {
-	statuses := statusesOf(components)
 	s := v1alpha1.ApplicationStatus{
 		ObservedGeneration: app.Generation,
 		Conditions:         slices.Clone(app.Status.Conditions),
-		Components:         statuses,
+		Components:         statusesOf(components),
 	}
-	apimeta.SetStatusCondition(&s.Conditions, ready(app.Generation, statuses))
-	if condition, ok := reconciling(app.Generation, components); ok {
-		apimeta.SetStatusCondition(&s.Conditions, condition)
-	} else {
-		apimeta.RemoveStatusCondition(&s.Conditions, v1alpha1.ReconcilingCondition)
-	}
+	apimeta.SetStatusCondition(&s.Conditions, ready(app.Generation, components))
+	setOrRemove(&s.Conditions, v1alpha1.ReconcilingCondition, reconciling(app.Generation, components))
+	setOrRemove(&s.Conditions, v1alpha1.StalledCondition, stalled(app.Generation, components))
 	return s
+}
+
+// setOrRemove sets condition, or removes the one of its type when there is
+// none: tools built on kstatus expect some conditions only while they are
+// true (ADR-0016).
+func setOrRemove(conditions *[]meta.Condition, conditionType string, condition *meta.Condition) {
+	if condition == nil {
+		apimeta.RemoveStatusCondition(conditions, conditionType)
+		return
+	}
+	apimeta.SetStatusCondition(conditions, *condition)
 }
 
 // statusesOf returns the statuses of components, in their order.
@@ -49,10 +46,14 @@ func statusesOf(components []component) []v1alpha1.ComponentStatus {
 }
 
 // reconciling returns the Reconciling condition of an Application at
-// generation, and whether it has one: while the resources of some
-// components fail to apply, or else while some components roll out.
-func reconciling(generation int64, components []component) (meta.Condition, bool) {
-	condition := meta.Condition{
+// generation while the resources of some components fail to apply, or else
+// while some components roll out, and nil otherwise. An Application with a
+// conflict is stalled, and never both.
+func reconciling(generation int64, components []component) *meta.Condition {
+	if len(conflictsOf(components)) > 0 {
+		return nil
+	}
+	condition := &meta.Condition{
 		Type:               v1alpha1.ReconcilingCondition,
 		Status:             meta.ConditionTrue,
 		ObservedGeneration: generation,
@@ -60,43 +61,52 @@ func reconciling(generation int64, components []component) (meta.Condition, bool
 	if failures := failedToApply(components); len(failures) > 0 {
 		condition.Reason = v1alpha1.ApplyFailedReason
 		condition.Message = "Failed to apply " + strings.Join(failures, ", ")
-		return condition, true
+		return condition
 	}
 	if rollouts := rollingOut(components); len(rollouts) > 0 {
 		condition.Reason = v1alpha1.ProgressingReason
 		condition.Message = "Rolling out " + strings.Join(rollouts, ", ")
-		return condition, true
+		return condition
 	}
-	return meta.Condition{}, false
+	return nil
 }
 
 // failedToApply returns each component whose resources failed to apply with
-// the error, such as "mailer: <error>", in their order.
+// the failure, such as "mailer: Deployment: <cause>", in their order.
 func failedToApply(components []component) []string {
-	var failures []string
-	for _, c := range components {
-		if c.err != nil {
-			failures = append(failures, c.status.Name+": "+c.err.Error())
-		}
-	}
-	return failures
+	return describe(components, component.Failed, func(c component) string { return c.Name() + ": " + c.Failure() })
 }
 
 // rollingOut returns each component that rolls out with its rollout, such
 // as "web (1 of 2 replicas updated)", in their order.
 func rollingOut(components []component) []string {
-	var rollouts []string
-	for _, c := range components {
-		if !c.rollout.Done() {
-			rollouts = append(rollouts, c.status.Name+" ("+c.rollout.String()+")")
-		}
+	return describe(components, component.RollingOut, func(c component) string { return c.Name() + " (" + c.Rollout() + ")" })
+}
+
+// stalled returns the Stalled condition of an Application at generation
+// while a component has a conflict, and nil otherwise.
+func stalled(generation int64, components []component) *meta.Condition {
+	conflicts := conflictsOf(components)
+	if len(conflicts) == 0 {
+		return nil
 	}
-	return rollouts
+	return &meta.Condition{
+		Type:               v1alpha1.StalledCondition,
+		Status:             meta.ConditionTrue,
+		ObservedGeneration: generation,
+		Reason:             v1alpha1.ResourceConflictReason,
+		Message:            strings.Join(conflicts, ", "),
+	}
+}
+
+// conflictsOf returns the conflicts of components, in their order.
+func conflictsOf(components []component) []string {
+	return describe(components, component.Conflicting, component.Conflict)
 }
 
 // ready returns the Ready condition of an Application at generation, true
 // when all its components are ready.
-func ready(generation int64, components []v1alpha1.ComponentStatus) meta.Condition {
+func ready(generation int64, components []component) meta.Condition {
 	condition := meta.Condition{
 		Type:               v1alpha1.ReadyCondition,
 		Status:             meta.ConditionTrue,
@@ -109,17 +119,26 @@ func ready(generation int64, components []v1alpha1.ComponentStatus) meta.Conditi
 		condition.Reason = v1alpha1.ComponentsNotReadyReason
 		condition.Message = "Components not ready: " + strings.Join(notReady, ", ")
 	}
+	if len(conflictsOf(components)) > 0 {
+		condition.Reason = v1alpha1.ResourceConflictReason
+	}
 	return condition
 }
 
 // notReady returns the names of the components that are not ready, in
 // their order.
-func notReady(components []v1alpha1.ComponentStatus) []string {
-	var names []string
+func notReady(components []component) []string {
+	return describe(components, func(c component) bool { return !c.Ready() }, component.Name)
+}
+
+// describe returns what each of the components that match says, in their
+// order.
+func describe(components []component, matches func(component) bool, says func(component) string) []string {
+	var descriptions []string
 	for _, c := range components {
-		if !c.Ready {
-			names = append(names, c.Name)
+		if matches(c) {
+			descriptions = append(descriptions, says(c))
 		}
 	}
-	return names
+	return descriptions
 }

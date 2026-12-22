@@ -55,6 +55,7 @@ func (s Steps) registerStatus(sc *godog.ScenarioContext) {
 	sc.Step(`^the Application "([^"]*)" is not ready, with the reason "([^"]*)" and a message containing "([^"]*)"$`, s.expectNotReady)
 	sc.Step(`^the Application "([^"]*)" is reconciling, with the reason "([^"]*)" and a message containing "([^"]*)"$`, s.expectReconciling)
 	sc.Step(`^the Application "([^"]*)" is not reconciling$`, s.expectNoCondition("Reconciling"))
+	sc.Step(`^the Application "([^"]*)" is stalled, with the reason "([^"]*)"$`, s.expectStalled)
 	sc.Step(`^the Application "([^"]*)" is not stalled$`, s.expectNoCondition("Stalled"))
 	sc.Step(`^the components of the Application "([^"]*)" are:$`, s.expectComponents)
 	sc.Step(`^the details of the component "([^"]*)" of the Application "([^"]*)" are:$`, s.expectDetails)
@@ -87,6 +88,15 @@ func (s Steps) expectReconciling(ctx context.Context, name, reason, text string)
 		HaveField("Status", meta.ConditionTrue),
 		HaveField("Reason", reason),
 		HaveField("Message", ContainSubstring(text)),
+	)
+}
+
+// expectStalled waits until the Application is stalled, as of its latest
+// generation, with the reason.
+func (s Steps) expectStalled(ctx context.Context, name, reason string) error {
+	return s.expectCondition(ctx, name, "Stalled",
+		HaveField("Status", meta.ConditionTrue),
+		HaveField("Reason", reason),
 	)
 }
 

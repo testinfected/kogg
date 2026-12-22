@@ -30,14 +30,20 @@ func notReadyComponent(name string) component {
 	return component{status: v1alpha1.ComponentStatus{Name: name}}
 }
 
-// failedComponent returns a component whose resources failed to apply.
-func failedComponent(name string, err error) component {
-	return component{status: v1alpha1.ComponentStatus{Name: name}, err: err}
+// failedComponent returns a component whose Deployment failed to apply.
+func failedComponent(name string, cause error) component {
+	return component{status: v1alpha1.ComponentStatus{Name: name}, failure: &failure{kind: "Deployment", cause: cause}}
 }
 
 // rollingOutComponent returns a component whose rollout is under way.
 func rollingOutComponent(name string, rollout stateless.Rollout) component {
 	return component{status: v1alpha1.ComponentStatus{Name: name}, rollout: rollout}
+}
+
+// conflictingComponent returns a component that a foreign resource keeps
+// from being deployed.
+func conflictingComponent(name string, with conflict) component {
+	return component{status: v1alpha1.ComponentStatus{Name: name}, conflict: &with}
 }
 
 func TestStatusDescribesTheGenerationOfTheApplication(t *testing.T) {
@@ -115,7 +121,7 @@ func TestApplicationIsReconcilingWhileAComponentFailsToApply(t *testing.T) {
 	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.ReconcilingCondition)).To(HaveValue(And(
 		HaveField("Status", Equal(meta.ConditionTrue)),
 		HaveField("Reason", Equal(v1alpha1.ApplyFailedReason)),
-		HaveField("Message", Equal("Failed to apply mailer: admission webhook denied the request")),
+		HaveField("Message", Equal("Failed to apply mailer: Deployment: admission webhook denied the request")),
 	)))
 }
 
@@ -129,7 +135,7 @@ func TestApplyFailureTakesPrecedenceOverRollouts(t *testing.T) {
 
 	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.ReconcilingCondition)).To(HaveValue(And(
 		HaveField("Reason", Equal(v1alpha1.ApplyFailedReason)),
-		HaveField("Message", Equal("Failed to apply mailer: admission webhook denied the request")),
+		HaveField("Message", Equal("Failed to apply mailer: Deployment: admission webhook denied the request")),
 	)))
 }
 
@@ -140,6 +146,65 @@ func TestApplicationIsNoLongerReconcilingOnceEveryComponentHasRolledOut(t *testi
 	s := status(app, []component{readyComponent("web")})
 
 	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.ReconcilingCondition)).To(BeNil())
+}
+
+func TestApplicationIsNotReadyBecauseOfAConflict(t *testing.T) {
+	g := NewWithT(t)
+
+	s := status(shop(), []component{notReadyComponent("mailer"), conflictingComponent("web", conflict{kind: "Deployment", name: "web"})})
+
+	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.ReadyCondition)).To(HaveValue(And(
+		HaveField("Status", Equal(meta.ConditionFalse)),
+		HaveField("Reason", Equal(v1alpha1.ResourceConflictReason)),
+		HaveField("Message", Equal("Components not ready: mailer, web")),
+	)))
+}
+
+func TestApplicationIsStalledWhileAComponentHasAConflict(t *testing.T) {
+	g := NewWithT(t)
+
+	s := status(shop(), []component{readyComponent("cache"), conflictingComponent("web", conflict{kind: "Deployment", name: "web"})})
+
+	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.StalledCondition)).To(HaveValue(And(
+		HaveField("Status", Equal(meta.ConditionTrue)),
+		HaveField("Reason", Equal(v1alpha1.ResourceConflictReason)),
+		HaveField("Message", Equal(`Deployment "web" exists and the Application doesn't control it`)),
+		HaveField("ObservedGeneration", BeEquivalentTo(3)),
+	)))
+}
+
+func TestStalledNamesEachResourceInTheWay(t *testing.T) {
+	g := NewWithT(t)
+	web := conflict{kind: "Deployment", name: "web"}
+	mailer := conflict{kind: "Service", name: "mailer"}
+
+	s := status(shop(), []component{conflictingComponent("web", web), readyComponent("cache"), conflictingComponent("mailer", mailer)})
+
+	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.StalledCondition)).To(HaveValue(
+		HaveField("Message", Equal(web.String()+", "+mailer.String())),
+	))
+}
+
+func TestStalledApplicationIsNotReconciling(t *testing.T) {
+	g := NewWithT(t)
+
+	s := status(shop(), []component{
+		rollingOutComponent("cache", stateless.Rollout{Updated: 1, Desired: 2}),
+		failedComponent("mailer", errors.New("admission webhook denied the request")),
+		conflictingComponent("web", conflict{kind: "Deployment", name: "web"}),
+	})
+
+	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.StalledCondition)).NotTo(BeNil())
+	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.ReconcilingCondition)).To(BeNil())
+}
+
+func TestApplicationIsNoLongerStalledOnceTheConflictIsGone(t *testing.T) {
+	g := NewWithT(t)
+	app := shop(meta.Condition{Type: v1alpha1.StalledCondition, Status: meta.ConditionTrue})
+
+	s := status(app, []component{readyComponent("web")})
+
+	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.StalledCondition)).To(BeNil())
 }
 
 func TestReadyKeepsItsTransitionTimeWhileItsStatusHolds(t *testing.T) {

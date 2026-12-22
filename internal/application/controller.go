@@ -4,6 +4,7 @@
 package application
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -19,6 +20,7 @@ import (
 	"k8s.io/klog/v2"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
 
 	"github.com/testinfected/kogg/api/v1alpha1"
 	"github.com/testinfected/kogg/internal/component/stateless"
@@ -73,17 +75,16 @@ func namespaceTerminating(err error) bool {
 
 // reconcileComponents applies the resources of each component of app, and
 // returns what each tells about itself, in their order. A component whose
-// resources fail to apply doesn't stop the others: its error is kept with
-// it, naming the resource and the cause, for its status, and returned with
-// the others', naming the component, for the logs.
+// resources fail to apply doesn't stop the others: its failure is kept with
+// it, for its status, and returned with the others', naming the component,
+// for the logs and the retry.
 func (r *Reconciler) reconcileComponents(ctx context.Context, app *v1alpha1.Application) ([]component, error) {
 	components := make([]component, 0, len(app.Spec.Components))
 	var errs []error
 	for _, c := range app.Spec.Components {
-		reconciled, err := r.reconcileComponent(ctx, app, c)
-		if err != nil {
-			reconciled.err = err
-			errs = append(errs, fmt.Errorf("failed to apply component %q: %w", c.Name, err))
+		reconciled := r.reconcileComponent(ctx, app, c)
+		if reconciled.Failed() {
+			errs = append(errs, fmt.Errorf("failed to apply component %q: %w", c.Name, reconciled.failure))
 		}
 		components = append(components, reconciled)
 	}
@@ -114,42 +115,56 @@ func (r *Reconciler) reportStatus(ctx context.Context, app *v1alpha1.Application
 }
 
 // reconcileComponent applies the resources of component c, and returns what
-// it tells about itself: its status and its rollout. A component whose
-// Deployment is foreign is not ready, and has no rollout of Kogg's.
-func (r *Reconciler) reconcileComponent(ctx context.Context, app *v1alpha1.Application, c v1alpha1.Component) (component, error) {
+// it tells about itself: its status and its rollout, or what kept it from
+// being deployed, a conflict or a failure.
+func (r *Reconciler) reconcileComponent(ctx context.Context, app *v1alpha1.Application, c v1alpha1.Component) component {
 	deployment := stateless.Deployment(app.Name, app.Namespace, c).WithOwnerReferences(ownerReference(app))
-	deployed, err := r.applyResources(ctx, app, c, deployment)
-	if err != nil || !deployed {
-		return component{status: v1alpha1.ComponentStatus{Name: c.Name}}, err
+	conflicting, failed := r.applyResources(ctx, app, c, deployment)
+	if conflicting != nil || failed != nil {
+		return notDeployed(c, conflicting, failed)
 	}
 	return reconciled(c, deployment)
 }
 
+// notDeployed returns what component c tells when a conflict or a failure
+// kept it from being deployed: it is not ready, because of the conflict if
+// there is one.
+func notDeployed(c v1alpha1.Component, conflicting *conflict, failed *failure) component {
+	status := v1alpha1.ComponentStatus{Name: c.Name}
+	if conflicting != nil {
+		status.Message = conflicting.String()
+	}
+	return component{status: status, conflict: conflicting, failure: failed}
+}
+
 // applyResources applies deployment, the Deployment of component c, and its
-// Service when it is exposed. It tells whether the Deployment was applied:
-// it isn't when a foreign one has its name.
-func (r *Reconciler) applyResources(ctx context.Context, app *v1alpha1.Application, c v1alpha1.Component, deployment runtime.ApplyConfiguration) (bool, error) {
-	deployed, err := r.apply(ctx, app, &apps.Deployment{Name: c.Name, Namespace: app.Namespace}, deployment)
-	if err != nil || !stateless.Exposed(c) {
-		return deployed, err
+// Service when it is exposed. It returns the first conflict, if a foreign
+// resource has the name of either, and the failure to apply either, if any.
+func (r *Reconciler) applyResources(ctx context.Context, app *v1alpha1.Application, c v1alpha1.Component, deployment runtime.ApplyConfiguration) (*conflict, *failure) {
+	conflicting, failed := r.apply(ctx, app, &apps.Deployment{Name: c.Name, Namespace: app.Namespace}, deployment)
+	if failed != nil || !stateless.Exposed(c) {
+		return conflicting, failed
 	}
 	service := stateless.Service(app.Name, app.Namespace, c).WithOwnerReferences(ownerReference(app))
-	_, err = r.apply(ctx, app, &core.Service{Name: c.Name, Namespace: app.Namespace}, service)
-	return deployed, err
+	conflictingService, failed := r.apply(ctx, app, &core.Service{Name: c.Name, Namespace: app.Namespace}, service)
+	return cmp.Or(conflicting, conflictingService), failed
 }
 
 // reconciled returns the status and the rollout of component c from its
 // Deployment, as the apply returned it: the cache may not have its latest
 // generation yet.
-func reconciled(c v1alpha1.Component, applied runtime.ApplyConfiguration) (component, error) {
+func reconciled(c v1alpha1.Component, applied runtime.ApplyConfiguration) component {
 	var deployment apps.Deployment
 	if err := decode(applied, &deployment); err != nil {
-		return component{status: v1alpha1.ComponentStatus{Name: c.Name}}, fmt.Errorf("%s: failed to read it as applied: %w", kindOf(&deployment), err)
+		return component{
+			status:  v1alpha1.ComponentStatus{Name: c.Name},
+			failure: &failure{kind: kindOf(&deployment), cause: fmt.Errorf("failed to read it as applied: %w", err)},
+		}
 	}
 	return component{
 		status:  stateless.Status(c, &deployment),
 		rollout: stateless.RolloutOf(&deployment),
-	}, nil
+	}
 }
 
 // decode reads the response of an apply, which the client stored in the
@@ -164,24 +179,24 @@ func decode(applied runtime.ApplyConfiguration, into client.Object) error {
 }
 
 // apply applies a resource of a component with server-side apply, as
-// Kogg, taking over the fields others changed, and tells whether it did.
-// A resource of that name the Application doesn't control is left alone.
+// Kogg, taking over the fields others changed. A resource of that name the
+// Application doesn't control is left alone, and returned as a conflict.
 // The client stores the applied resource in resource.
-func (r *Reconciler) apply(ctx context.Context, app *v1alpha1.Application, existing client.Object, resource runtime.ApplyConfiguration) (bool, error) {
+func (r *Reconciler) apply(ctx context.Context, app *v1alpha1.Application, existing client.Object, resource runtime.ApplyConfiguration) (*conflict, *failure) {
 	kind := kindOf(existing)
 	foreign, err := r.isForeign(ctx, app, existing)
 	if err != nil {
-		return false, fmt.Errorf("%s: %w", kind, err)
+		return nil, &failure{kind: kind, cause: err}
 	}
 	if foreign {
 		r.leaveAlone(ctx, app, kind, existing)
-		return false, nil
+		return &conflict{kind: kind, name: existing.GetName()}, nil
 	}
 	if err := r.Apply(ctx, resource, client.FieldOwner(v1alpha1.Manager), client.ForceOwnership); err != nil {
-		return false, fmt.Errorf("%s: %w", kind, err)
+		return nil, &failure{kind: kind, cause: err}
 	}
 	ctrl.LoggerFrom(ctx).V(1).Info("Applied "+kind, kind, klog.KObj(existing))
-	return true, nil
+	return nil, nil
 }
 
 // isForeign reads the resource into existing and tells whether it exists
@@ -201,13 +216,9 @@ func (r *Reconciler) isForeign(ctx context.Context, app *v1alpha1.Application, e
 // doesn't control: in the log, and as a Warning event on app.
 func (r *Reconciler) leaveAlone(ctx context.Context, app *v1alpha1.Application, kind string, existing client.Object) {
 	ctrl.LoggerFrom(ctx).Info("Left alone a "+kind+" the Application doesn't control", kind, klog.KObj(existing))
-	r.Recorder.Eventf(app, existing, core.EventTypeWarning, ConflictReason, "Apply",
+	r.Recorder.Eventf(app, existing, core.EventTypeWarning, v1alpha1.ResourceConflictReason, "Apply",
 		"Left the %s %q unchanged, as this Application doesn't control it", kind, existing.GetName())
 }
-
-// ConflictReason is the reason of the event recorded when a component would
-// take over a resource its Application doesn't control.
-const ConflictReason = "ResourceConflict"
 
 // controlledBy tells whether app is the controller of the resource.
 func controlledBy(resource client.Object, app *v1alpha1.Application) bool {
@@ -244,13 +255,16 @@ func ownerReference(app *v1alpha1.Application) *meta.OwnerReferenceApplyConfigur
 		WithBlockOwnerDeletion(true)
 }
 
-// SetupWithManager registers the reconciler with mgr, watching Applications
-// and the Deployments and Services they own.
+// SetupWithManager registers the reconciler with mgr, watching Applications,
+// the Deployments and Services they own, and those in the way of their
+// components.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		Named("application").
 		For(&v1alpha1.Application{}).
 		Owns(&apps.Deployment{}).
 		Owns(&core.Service{}).
+		Watches(&apps.Deployment{}, handler.EnqueueRequestsFromMapFunc(r.applicationsNeeding)).
+		Watches(&core.Service{}, handler.EnqueueRequestsFromMapFunc(r.applicationsNeeding)).
 		Complete(r)
 }

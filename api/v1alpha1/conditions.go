@@ -9,7 +9,15 @@ const (
 	// ReconcilingCondition is true while the Application moves towards its
 	// latest generation, and absent otherwise.
 	ReconcilingCondition = "Reconciling"
+	// StalledCondition is true while the Application can't become ready
+	// until someone acts, and absent otherwise.
+	StalledCondition = "Stalled"
 )
+
+// ResourceConflictReason is the reason of the Ready and Stalled conditions,
+// and of the event recorded, when a component would take over a resource the
+// Application doesn't control.
+const ResourceConflictReason = "ResourceConflict"
 
 // The reasons of the Ready condition.
 const (

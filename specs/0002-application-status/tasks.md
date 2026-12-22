@@ -200,20 +200,21 @@ suite waits on it.
   - **Controller:** a conflict on a Deployment or a Service makes its
     component not ready, with the message naming the resource, and sets
     `Stalled`; `Reconciling` and `Stalled` are never both set; the watch on
-    Deployments and Services that no Application controls, mapped to the
-    Applications with a component of their name through a field index
+    Deployments and Services, whoever controls them, mapped to the
+    Applications with a component of their name
     ([plan](plan.md#watches)); unit tests; envtest: deleting a foreign
-    Deployment lets the component deploy, and a guard test where only the
-    new watch can wake the Application.
+    Deployment or Service, or the Deployment of another Application, lets
+    the component deploy, in tests where only the new watch can wake the
+    Application.
   - **Acceptance:** the steps `is stalled, with the reason "…"` and, in
     the `deployment` package, `the Deployment "…" is deleted`.
 - **Depends on:** step 4, for `Reconciling`.
 - **Done when:**
-  - [ ] The two scenarios pass, and their `@wip` tags are removed.
-  - [ ] `kubectl wait --for=condition=Stalled application/<name>` returns
+  - [x] The two scenarios pass, and their `@wip` tags are removed.
+  - [x] `kubectl wait --for=condition=Stalled application/<name>` returns
     for a hand-applied Application blocked by a foreign Deployment, and the
     Application becomes ready once that Deployment is deleted.
-  - [ ] `just ci` passes.
+  - [x] `just ci` passes.
 
 ## Step 6 — Close the feature
 
