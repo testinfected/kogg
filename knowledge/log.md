@@ -1,5 +1,12 @@
 # Log
 
+## 2026-12-22
+
+* **Update** [2026-12-22T04:30:05Z]: Updated concept `project/open-questions.md`. — Stuck Applications: whether a passed progress deadline or a denied apply stalls the Application.
+* **Update** [2026-12-22T04:30:05Z]: Updated concept `conventions/definition-of-done.md`. — A test of a reaction waits for the state before the change; the oldest and newest Kubernetes are tested, as in ADR-0006.
+* **Update** [2026-12-22T04:30:05Z]: Updated concept `domain/glossary.md`. — Ready, Reconciling, Stalled, Details and foreign resource say where they are in the code.
+* **Update** [2026-12-22T04:30:05Z]: Updated concept `decisions/0016-report-status-with-kstatus-conditions.md`. — Accepted, as built by spec 0002.
+
 ## 2026-12-18
 
 * **Update** [2026-12-18T04:34:35Z]: Updated concept `conventions/repository.md`. — How an order of mint reads: That, ThatHas and ThatIs, then And, AndHas and AndIs.

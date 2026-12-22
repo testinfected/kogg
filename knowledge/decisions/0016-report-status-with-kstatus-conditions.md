@@ -3,8 +3,9 @@ type: Decision
 title: "ADR-0016: Report status with kstatus conditions"
 description: "Kogg reports the status of its resources with standard conditions rather than a phase: Ready always present, Reconciling and Stalled only while true as kstatus reads them, each with the generation it describes, written by Kogg alone and only when it changes."
 tags: [adr, api, status, conditions, kstatus]
-generated: { by: agent/mcp, at: "2026-12-15T02:51:52Z" }
-status: draft
+generated: { by: agent/mcp, at: "2026-12-22T04:30:05Z" }
+status: stable
+decided: 2026-12-21
 ---
 
 ## Context
@@ -75,7 +76,3 @@ conditions** that `kstatus` reads, and no phase.
   conditions on a Kogg resource, the write moves to server-side apply.
 - Every new resource has to define what *Ready*, *Reconciling* and
   *Stalled* mean for it, in its spec.
-
-## Open questions
-
-- None for now.

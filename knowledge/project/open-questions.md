@@ -3,7 +3,7 @@ type: Fact
 title: Open questions
 description: "Questions about Kogg's purpose, scope, API, implementation and delivery that are not settled yet."
 tags: [project, questions]
-generated: { by: agent/mcp, at: "2026-12-17T04:59:17Z" }
+generated: { by: agent/mcp, at: "2026-12-22T04:30:05Z" }
 status: draft
 ---
 
@@ -89,6 +89,12 @@ is built with `ko` ([ADR-0009](../decisions/0009-images-with-ko-and-podman.md)).
    own `/etc/resolv.conf`, as Knative does, and to fall back to
    `cluster.local`. The manager would learn it once at startup. The choice
    would be an ADR.
+2. **Stuck Applications:** should an Application be
+   [stalled](../domain/glossary.md), rather than reconciling, once a
+   rollout passes its progress deadline, or when the cluster denies an
+   apply? Both last until someone acts. The arguments are in the open
+   questions of spec `0002-application-status`, and the lean is towards
+   stalled.
 
 ## Command line
 

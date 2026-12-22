@@ -3,7 +3,7 @@ type: Process
 title: Definition of done
 description: "What every step of a spec's tasks.md must meet before it is done: a common list for every step, plus additions for the API, the controller and end-to-end tests."
 tags: [conventions, process, quality, sdd]
-generated: { by: agent/claude, at: "2026-12-14T04:05:47Z" }
+generated: { by: agent/mcp, at: "2026-12-22T04:30:05Z" }
 status: draft
 ---
 
@@ -67,5 +67,11 @@ spec `0001`'s `tasks.md`. It changes as we learn, like any concept.
   Godog on a dedicated Kind cluster, never on a real cluster
   ([ADR-0006](../decisions/0006-test-levels-and-acceptance-harness.md)).
 - Controllers and webhooks have integration tests with envtest.
-- One Kubernetes version is tested: the minor of `k8s.io/api` in `go.mod`
+- The oldest and the newest supported Kubernetes versions are tested
   ([ADR-0006](../decisions/0006-test-levels-and-acceptance-harness.md)).
+- A test of how Kogg reacts to a change waits until Kogg has reported the
+  state before it, such as a stalled Application, then makes the change.
+  Otherwise a reconciliation already on its way can see the change, and the
+  test passes without the watch it is meant to prove. In envtest, also wait
+  for the Application to settle, as writing its status reconciles it once
+  more.

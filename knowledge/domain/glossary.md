@@ -3,7 +3,7 @@ type: Fact
 title: Glossary
 description: "The ubiquitous language of Kogg: each domain term, its meaning, and its name in the code."
 tags: [domain, glossary, ubiquitous-language]
-generated: { by: agent/claude, at: "2026-12-14T05:43:47Z" }
+generated: { by: agent/mcp, at: "2026-12-22T04:30:05Z" }
 status: draft
 ---
 
@@ -20,11 +20,11 @@ enters the code, and code uses the term exactly as written here.
 | *Component type* | What a component is an instance of: its parameters, and the resources it creates on the cluster. Named by the component in its `type` field. | `v1alpha1.ComponentType`, the `type` field of a component |
 | *Properties* | The values a component gives to the parameters of its component type, such as `image: nginx:1.27`. The component type declares the parameters; the component gives the properties. | `properties`; `v1alpha1.StatelessProperties` for `stateless` |
 | *stateless* | The built-in component type for a long-running container whose replicas are interchangeable. It creates a Deployment, and a Kubernetes Service when ports are given. A component with ports is a server; one without is a worker. | `v1alpha1.ComponentTypeStateless`, rendered by `internal/component/stateless`; `stateless.Exposed` tells a server |
-| *Foreign resource* | A resource with the name a component would use, that its Application doesn't control: created by someone else, or by another Application. Kogg leaves it unchanged and records a `ResourceConflict` event. | `isForeign` in `internal/application` |
-| *Ready* | Whether something runs what was last applied. A component is ready when every desired replica of its workload is updated and available, zero replicas included; an Application is ready when all its components are. Reported by the `Ready` condition of the Application. | — |
-| *Reconciling* | Whether an Application is still moving towards its latest change: until Kogg has applied it and every replica of each component runs it, available or not. Reported by the `Reconciling` condition, which tools built on `kstatus` read as work in progress. | — |
-| *Stalled* | Whether an Application can't become ready until someone acts, such as when a foreign resource is in the way. A component that is still starting, or whose pods fail, doesn't stall it, as it may recover by itself. Reported by the `Stalled` condition, which tools built on `kstatus` read as a failure. | — |
-| *Details* | Facts a component reports for people to read, as strings chosen by its component type, such as the replicas and the address of a `stateless` component. Tools rely on conditions instead. | — |
+| *Foreign resource* | A resource with the name a component would use, that its Application doesn't control: created by someone else, or by another Application. Kogg leaves it unchanged and records a `ResourceConflict` event. It is reported as a conflict of the component. | `isForeign` and `conflict`, in `internal/application`; `v1alpha1.ResourceConflictReason` |
+| *Ready* | Whether something runs what was last applied. A component is ready when every desired replica of its workload is updated and available, zero replicas included; an Application is ready when all its components are. Reported by the `Ready` condition of the Application. | `v1alpha1.ReadyCondition`; the `ready` field of `v1alpha1.ComponentStatus`, computed by `stateless.Status` |
+| *Reconciling* | Whether an Application is still moving towards its latest change: until Kogg has applied it and every replica of each component runs it, available or not. Reported by the `Reconciling` condition, which tools built on `kstatus` read as work in progress. | `v1alpha1.ReconcilingCondition`, from the `stateless.Rollout` of each component |
+| *Stalled* | Whether an Application can't become ready until someone acts, such as when a foreign resource is in the way. A component that is still starting, or whose pods fail, doesn't stall it, as it may recover by itself. Reported by the `Stalled` condition, which tools built on `kstatus` read as a failure. | `v1alpha1.StalledCondition` |
+| *Details* | Facts a component reports for people to read, as strings chosen by its component type, such as the replicas and the address of a `stateless` component. Tools rely on conditions instead. | The `details` field of `v1alpha1.ComponentStatus` |
 
 **Draft.** OAM terms such as *trait*, *policy* and
 *workflow* are added when a spec first needs them, with the

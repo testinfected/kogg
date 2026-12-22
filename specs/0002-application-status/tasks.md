@@ -35,9 +35,9 @@ done in `knowledge/conventions/definition-of-done.md`. In this spec, also:
 | 1 | Walking skeleton: an Application whose components run is ready | done |
 | 2 | Say which components are not ready, and show it in `kubectl get` | done |
 | 3 | Report the details of components | done |
-| 4 | Report the latest change while it rolls out | todo |
-| 5 | Report conflicts with foreign resources | todo |
-| 6 | Close the feature | todo |
+| 4 | Report the latest change while it rolls out | done |
+| 5 | Report conflicts with foreign resources | done |
+| 6 | Close the feature | done |
 
 ## Step 1 — Walking skeleton: an Application whose components run is ready
 
@@ -229,9 +229,9 @@ suite waits on it.
     into the bundle; ADR-0016 is accepted.
 - **Depends on:** steps 1 to 5.
 - **Done when:**
-  - [ ] No scenario of the spec is tagged `@wip`, and `just ci` passes on a
+  - [x] No scenario of the spec is tagged `@wip`, and `just ci` passes on a
     fresh cluster.
-  - [ ] After the acceptance tests, the manager logs no reconcile error
+  - [x] After the acceptance tests, the manager logs no reconcile error
     that repeats.
-  - [ ] The spec is `done` in the spec and in M1.
-  - [ ] The bundle is current, and `just lint` passes.
+  - [x] The spec is `done` in the spec and in M1.
+  - [x] The bundle is current, and `just lint` passes.

@@ -65,7 +65,7 @@ is under way:
 | Spec | Status |
 | --- | --- |
 | [Application components](specs/0001-application-components/spec.md): the built-in `stateless` type, Deployments and Services, validation | Done |
-| [Application status](specs/0002-application-status/spec.md): `Ready`, `Reconciling` and `Stalled` conditions, per-component status | Specified |
+| [Application status](specs/0002-application-status/spec.md): `Ready`, `Reconciling` and `Stalled` conditions, per-component status | Done |
 | Application lifecycle: changing and removing components | To write |
 
 After M1, component definitions written by platform developers are the

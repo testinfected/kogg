@@ -64,7 +64,7 @@ which is always present
 | `Ready` | `False` | `ComponentsNotReady` | `Components not ready: web, mailer` |
 | `Ready` | `False` | `ResourceConflict`, when a component has a conflict | `Components not ready: web` |
 | `Reconciling` | `True` | `Progressing` | `Rolling out web (1 of 2 replicas updated)`, or `Rolling out web (1 of 1 replicas updated, 1 old replica left)` while pods of an older template remain once all are updated; each component that rolls out is named, in the order of the Application: `Rolling out web (1 of 2 replicas updated), mailer (0 of 1 replicas updated)` |
-| `Reconciling` | `True` | `ApplyFailed`, when applying returned an error | The error |
+| `Reconciling` | `True` | `ApplyFailed`, when a resource failed to apply; it comes before `Progressing` | `Failed to apply mailer: Deployment: <cause>`; each component that failed is named |
 | `Stalled` | `True` | `ResourceConflict` | `Deployment "web" exists and the Application doesn't control it` |
 
 Each condition carries the generation it describes. Components are named
@@ -92,15 +92,17 @@ while applying. Readiness of `stateless` is computed in
 2. For each component, as in spec 0001, check ownership, then apply its
    Deployment and its Service. Keep what each one shows:
    - a **conflict**: the kind and name of the foreign resource;
+   - a **failure**: the kind of the resource that failed to apply, and the
+     cause. It doesn't stop the next component;
    - otherwise the **Deployment returned by the apply**. Server-side apply
      returns the stored object, with the new `metadata.generation` and the
      status the Deployment controller last wrote, so a change that hasn't
      rolled out yet shows as such. The cache would still show the previous
      Deployment, and a stale `observedGeneration` there would read as rolled
      out.
-3. Compute what each component tells about itself, its status with
-   `stateless.Status` and its rollout with `stateless.RolloutOf`, along
-   with the error of its apply, if any. Then compute the Application's
+3. Compute what each component tells about itself: its status with
+   `stateless.Status` and its rollout with `stateless.RolloutOf`, or its
+   conflict or failure. Then compute the Application's
    status from them and the existing conditions, so that
    `lastTransitionTime` only moves when a condition changes
    (`meta.SetStatusCondition`).
@@ -109,8 +111,9 @@ while applying. Readiness of `stateless` is computed in
    read from a stale cache fails the patch with a conflict. That is no
    error: the newer Application is on its way to the cache, and its arrival
    reconciles it again, so the reconciliation ends quietly.
-5. Return the error of step 2, if any, after the status is written, so it
-   is retried with backoff.
+5. Return the failures of step 2, if any, after the status is written, so
+   they are retried with backoff. A conflict isn't retried: the
+   [watches](#watches) tell when it goes away.
 
 Writing the status changes the Application, which reconciles it again.
 That reconciliation computes the same status and writes nothing, so the
@@ -200,7 +203,7 @@ One rule is added to the ClusterRole of spec 0001:
 | --- | --- | --- |
 | Unit | Readiness of `stateless` from Deployment states: ready, rolling out, pods unavailable, zero replicas, stale `observedGeneration`, details and address | `internal/component/stateless` |
 | Unit | Conditions of the Application from component statuses: all ready, not ready, conflict, rolling out, apply failed; `Reconciling` and `Stalled` never both set; `lastTransitionTime` kept when nothing changes | `internal/application` |
-| Integration (envtest) | Status written with `observedGeneration`; the status follows a Deployment status written by the test; a deleted foreign Deployment lets the component deploy; the CRD's columns | `internal/application`, `api/v1alpha1` |
+| Integration (envtest) | Status written with `observedGeneration`; the status follows a Deployment status written by the test; an apply denied by an admission policy is reported and retried; a foreign Deployment or Service stalls the Application, and its deletion lets the component deploy; the CRD's columns | `internal/application`, `api/v1alpha1` |
 | Acceptance (Kind) | All fixtures of the spec | `test/acceptance` |
 
 **Acceptance steps**, in the `application` package unless stated:

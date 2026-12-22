@@ -1,5 +1,5 @@
 ---
-status: in-progress    # draft → in-progress → done
+status: done    # draft → in-progress → done
 ---
 
 # 0002 — Application status
