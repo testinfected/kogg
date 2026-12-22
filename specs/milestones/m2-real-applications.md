@@ -1,0 +1,76 @@
+---
+status: planned        # planned → in-progress → done
+target: —              # target release, or — when not set
+estimate: — d          # most probable (optimistic–pessimistic), in person-days
+---
+
+# M2 — Real applications
+
+## Goal
+
+An application developer runs a real application with Kogg: its services
+are configured and checked as in production, its data is stored, and its
+one-off tasks run, all described in one Application.
+
+## Scope
+
+The scope as a user sees it. Nothing is set in stone: these are working
+assumptions, revised as the specs are written.
+
+| Feature | Content |
+| --- | --- |
+| Component settings | A component takes values from Secrets and ConfigMaps, and sets its health probes, its CPU and memory, its command and its arguments. |
+| Component type `stateful` | A component whose replicas each keep an identity and their own storage, such as a database. |
+| Component type `task` | A component that runs once to completion, such as a database migration. |
+
+## Why types before definitions
+
+Definitions, written in CUE by platform developers, are the next milestone,
+M3. A definition model designed from `stateless` alone would be a guess, so
+M2 first adds two types that behave differently:
+
+- `stateful` stretches what M1 assumes: storage outlives pods, and some
+  fields can't change once the workload exists.
+- `task` breaks it: a task finishes rather than stays available.
+
+Both are written in Go, as `stateless` is, behind the same boundary with the
+controller. When definitions arrive, they are rewritten in CUE, and the
+fixtures of M1 and M2 must pass unchanged.
+
+## Specs
+
+The specs of the milestone, in the order they are built.
+
+| Spec | Value delivered | Depends on | Status |
+| --- | --- | --- | --- |
+| `0004-component-settings` | The application developer configures a component and tells Kubernetes how to check it and what it needs. | `0001` | to write |
+| `0005-stateful-components` | The application developer runs a component that stores data. | `0003`, `0004` | to write |
+| `0006-task-components` | The application developer runs a task once, and sees whether it succeeded. | `0003`, `0004` | to write |
+
+## Questions the specs must settle
+
+- **Data of a removed component:** spec `0003` removes what a component
+  created. Is the storage of a `stateful` component removed with it, or kept
+  until someone deletes it?
+- **Changes Kubernetes refuses:** what happens when a change touches a field
+  that can't change, such as the volumes of a StatefulSet or the pod
+  template of a Job?
+- **Ready for a task:** is a task ready once it has succeeded, and what does
+  the Application report while it runs, or when it fails?
+- **Running a task again:** which changes to the Application run it again?
+
+## Release points
+
+- After each spec: an alpha release, so that each type is tried on real
+  applications before the definition model is designed.
+
+## Out of scope
+
+- Component definitions written by platform developers: M3.
+- `scheduled-task`: it is close to `task`, and a good first type to write
+  as a definition, to prove M3.
+- Traits, such as exposing an application outside the cluster, and policies.
+- Tasks that run before or after other components, which needs an order
+  between components.
+- Versioning and composition of components.
+- Multi-cluster delivery and workflow steps.

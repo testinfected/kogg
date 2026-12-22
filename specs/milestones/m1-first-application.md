@@ -66,11 +66,12 @@ The specs of the milestone, in the order they are built.
 
 ## Out of scope
 
-- Other component types: `stateful`, `task`, `scheduled-task`.
+- Other component types: `stateful` and `task` come in
+  [M2](m2-real-applications.md), `scheduled-task` later.
 - Component definitions written by platform developers, and the CUE template
   shape: a built-in type comes first, so the API and the reconciliation can
-  be settled before the definition model. Definitions are the likely next
-  milestone.
+  be settled before the definition model. Definitions come in M3, after the
+  types of [M2](m2-real-applications.md).
 - Traits and policies.
 - Versioning and composition of components.
 - Multi-cluster delivery and workflow steps.
