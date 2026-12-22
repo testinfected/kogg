@@ -56,9 +56,12 @@ component that no longer has ports.
   shutting down are not reported.
 - While a resource can't be removed, the Application is reconciling, with
   the reason `RemoveFailed` and a message naming the resource, and Kogg
-  tries again. It is not ready either, with the same reason, as a ready
-  Application is never reconciling
+  tries again. It is not ready either, as a ready Application is never
+  reconciling
   ([ADR-0016](../../knowledge/decisions/0016-report-status-with-kstatus-conditions.md)).
+  When all its components are ready, the message says so, for example
+  `All components are ready, but the Service "api" could not be removed:
+  <cause>`.
 - Kogg puts back what someone changes by hand in the fields it manages, and
   creates again a resource someone deletes. Fields it doesn't manage are
   left alone
@@ -66,6 +69,8 @@ component that no longer has ports.
 - Deleting an Application deletes what it controls through owner
   references, without a finalizer
   ([ADR-0007](../../knowledge/decisions/0007-write-resources-with-server-side-apply.md)).
+  Kogg leaves an Application that is being deleted alone, so each
+  `--cascade` option of `kubectl delete` does what it says.
 
 ## Acceptance criteria
 
@@ -79,11 +84,12 @@ component that no longer has ports.
 | While a component has a conflict, what the Application no longer lists keeps running; it is removed once the conflict is gone. | `fixtures/remove-components.feature` |
 | A Deployment changed or deleted by hand is put back as the Application describes it. | `fixtures/undo-manual-changes.feature` |
 | Deleting an Application removes its Deployments and Services, and leaves foreign resources unchanged. | `fixtures/delete-application.feature` |
+| Deleting an Application and waiting for its resources to go, as `kubectl delete --cascade=foreground` does, finishes. | `fixtures/delete-application.feature` |
 
 ## Out of scope
 
-- Keeping the resources of a removed component, or of a deleted
-  Application, on request.
+- Keeping the resources of a removed component on request. For a deleted
+  Application, `kubectl delete --cascade=orphan` does it.
 - Renaming a component without interruption, and removing or deploying
   components in a chosen order.
 - Going back to an earlier version of an Application: applying the earlier
