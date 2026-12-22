@@ -23,7 +23,6 @@ Feature: Remove what an Application no longer lists
       | name | ready |
       | web  | true  |
 
-  @wip
   Scenario: Removing the ports of a component removes its Service
     Given the application developer applied the Application "shop" with the components:
       | name | type      | image      | port |

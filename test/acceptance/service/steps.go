@@ -67,12 +67,15 @@ func (s Steps) expectPorts(ctx context.Context, name string, table *godog.Table)
 	})
 }
 
-// expectNoServices checks that the scenario's namespace has no Service. It
-// follows a step that waited for the component's Deployment, which is
-// applied before its Service, so it doesn't wait.
+// expectNoServices checks that the scenario's namespace has no Service, once
+// those Kogg removes are gone, and that it stays so.
 func (s Steps) expectNoServices(ctx context.Context) error {
-	return harness.Check(func(g Gomega) {
-		g.Expect(s.list(ctx, g)).To(BeEmpty())
+	return harness.Settles(func(g Gomega) {
+		names := []string{}
+		for _, service := range s.list(ctx, g) {
+			names = append(names, service.Name)
+		}
+		g.Expect(names).To(BeEmpty(), "names of the Services")
 	})
 }
 

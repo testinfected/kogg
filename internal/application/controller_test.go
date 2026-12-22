@@ -550,6 +550,39 @@ func TestServiceOfARemovedComponentIsRemoved(t *testing.T) {
 	eventuallyOnly(t, ns, &core.ServiceList{}, "web")
 }
 
+func TestServiceGoesWithThePortsOfItsComponent(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	app := shop(ns, exposedComponent("web", "nginx:1.27"))
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	eventuallyOnly(t, ns, &core.ServiceList{}, "web")
+	var deployment apps.Deployment
+	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "web"}, &deployment)
+
+	change(t, app, component("web", "nginx:1.27"))
+
+	eventuallyOnly(t, ns, &core.ServiceList{})
+	expectSame(t, &deployment)
+}
+
+func TestServiceComesBackWithThePortsOfItsComponent(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	app := shop(ns, exposedComponent("web", "nginx:1.27"))
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	eventuallyOnly(t, ns, &core.ServiceList{}, "web")
+	change(t, app, component("web", "nginx:1.27"))
+	eventuallyOnly(t, ns, &core.ServiceList{})
+
+	change(t, app, exposedComponent("web", "nginx:1.27"))
+
+	var service core.Service
+	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "web"}, &service)
+	eventuallyReady(t, app, meta.ConditionFalse)
+	settle(t, app)
+	expectSame(t, &service)
+}
+
 func TestResourceWithKoggLabelsButNoOwnerIsNotRemoved(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
@@ -619,14 +652,14 @@ func TestLeftoverHandedOverSinceItWasReadIsLeftAlone(t *testing.T) {
 	expectSame(t, &leftover)
 }
 
-// expectSame checks that the Deployment is still there, and is the same one:
-// Kogg could have removed it, then created another of the same name.
-func expectSame(t *testing.T, deployment *apps.Deployment) {
+// expectSame checks that resource is still there, and is the same one: Kogg
+// could have removed it, then created another of the same name.
+func expectSame(t *testing.T, resource client.Object) {
 	t.Helper()
 	g := NewWithT(t)
-	var found apps.Deployment
-	g.Expect(k8s.Get(t.Context(), client.ObjectKeyFromObject(deployment), &found)).To(Succeed())
-	g.Expect(found.UID).To(Equal(deployment.UID), "UID of the Deployment")
+	found := resource.DeepCopyObject().(client.Object)
+	g.Expect(k8s.Get(t.Context(), client.ObjectKeyFromObject(resource), found)).To(Succeed())
+	g.Expect(found.GetUID()).To(Equal(resource.GetUID()), "UID of %s", resource.GetName())
 }
 
 // handover is a client that reads Applications without a component, whose

@@ -33,7 +33,7 @@ done in `knowledge/conventions/definition-of-done.md`. In this spec, also:
 | --- | --- | --- |
 | 0 | Task breakdown | done |
 | 1 | Walking skeleton: a removed component goes, once the others are applied | done |
-| 2 | Stop exposing a component whose ports are removed | todo |
+| 2 | Stop exposing a component whose ports are removed | done |
 | 3 | Delete an Application, whichever way | todo |
 | 4 | Report a removal that fails | todo |
 | 5 | Protect what already works: changes, and changes made by hand | todo |
@@ -96,10 +96,10 @@ A component that stays may no longer need its Service.
     checks that it stays so.
 - **Depends on:** step 1.
 - **Done when:**
-  - [ ] The scenario passes, and is no longer tagged `@wip`.
-  - [ ] Envtest shows that the Service goes and the Deployment stays, and
+  - [x] The scenario passes, and is no longer tagged `@wip`.
+  - [x] Envtest shows that the Service goes and the Deployment stays, and
     that the Service comes back with the ports.
-  - [ ] `just ci` passes.
+  - [x] `just ci` passes.
 
 ## Step 3 — Delete an Application, whichever way
 

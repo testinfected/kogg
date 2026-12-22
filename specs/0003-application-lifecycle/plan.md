@@ -75,6 +75,13 @@ An Application read from a stale cache could miss a component added since,
 and remove its resources. The newer Application then reconciles it and
 creates them again.
 
+**Later:** what a component needs is knowledge of its type, and belongs in
+`internal/component/stateless`. It is in `internal/application` for now, in
+two halves that must agree: `applyResources` applies the Service of an
+exposed component, and `needs` keeps it. Both move to the component type
+together, once `stateful` shows what the two have in common
+([M2](../milestones/m2-real-applications.md)).
+
 ### Deleting an Application
 
 Owner references do the work, without a finalizer

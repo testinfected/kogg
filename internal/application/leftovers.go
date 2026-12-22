@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	apps "k8s.io/api/apps/v1"
 	core "k8s.io/api/core/v1"
@@ -16,6 +17,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/testinfected/kogg/api/v1alpha1"
+	"github.com/testinfected/kogg/internal/component/stateless"
 )
 
 // removeLeftovers removes the resources that app controls and none of its
@@ -49,8 +51,18 @@ func (r *Reconciler) removeLeftoversAmong(ctx context.Context, app *v1alpha1.App
 // tells what app controls: anyone can edit a label (ADR-0015).
 func isLeftover(app *v1alpha1.Application, resource client.Object) bool {
 	return controlledBy(resource, app) &&
-		!hasComponent(*app, resource.GetName()) &&
+		!slices.ContainsFunc(app.Spec.Components, func(c v1alpha1.Component) bool { return needs(c, resource) }) &&
 		resource.GetDeletionTimestamp() == nil
+}
+
+// needs tells whether component c needs resource: its Deployment, and its
+// Service when it is exposed. These are the resources applyResources
+// applies: the two must agree, or Kogg would remove what it applies.
+func needs(c v1alpha1.Component, resource client.Object) bool {
+	if _, service := resource.(*core.Service); service && !stateless.Exposed(c) {
+		return false
+	}
+	return c.Name == resource.GetName()
 }
 
 // remove deletes resource as it was read, so one that was replaced or

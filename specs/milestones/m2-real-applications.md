@@ -37,6 +37,12 @@ Both are written in Go, as `stateless` is, behind the same boundary with the
 controller. When definitions arrive, they are rewritten in CUE, and the
 fixtures of M1 and M2 must pass unchanged.
 
+That boundary isn't complete yet: the controller still decides which
+resources a `stateless` component needs, in `applyResources` and `needs` of
+`internal/application`. Spec `0005` moves that to the component types, as
+`stateful` needs other resources
+([plan of spec 0003](../0003-application-lifecycle/plan.md#removing-leftovers)).
+
 ## Specs
 
 The specs of the milestone, in the order they are built.
