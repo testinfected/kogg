@@ -32,7 +32,7 @@ done in `knowledge/conventions/definition-of-done.md`. In this spec, also:
 | Step | Title | Status |
 | --- | --- | --- |
 | 0 | Task breakdown | done |
-| 1 | Walking skeleton: a removed component goes, once the others are applied | in-progress |
+| 1 | Walking skeleton: a removed component goes, once the others are applied | done |
 | 2 | Stop exposing a component whose ports are removed | todo |
 | 3 | Delete an Application, whichever way | todo |
 | 4 | Report a removal that fails | todo |
@@ -69,18 +69,18 @@ renamed to a name that is taken would leave nothing running.
   - [x] A removed component's Deployment and Service go, the others stay.
   - [x] A resource the Application doesn't control stays, even with Kogg's
     labels, and so does one handed over since Kogg read it.
-  - [ ] Nothing goes while a component has a conflict or fails to apply, and
+  - [x] Nothing goes while a component has a conflict or fails to apply, and
     leftovers go once that is resolved.
 - **Depends on:** —
 - **Done when:**
-  - [ ] The four scenarios pass, and are no longer tagged `@wip`.
-  - [ ] Envtest covers each sub-step, with a conflict and with an apply
+  - [x] The four scenarios pass, and are no longer tagged `@wip`.
+  - [x] Envtest covers each sub-step, with a conflict and with an apply
     denied by an admission policy.
-  - [ ] Taking away the check on the owner, then the one on conflicts and
+  - [x] Taking away the check on the owner, then the one on conflicts and
     failures, makes a test fail each time.
-  - [ ] By hand on the Kind cluster: renaming a component replaces its
+  - [x] By hand on the Kind cluster: renaming a component replaces its
     Deployment, and the manager logs what it removed.
-  - [ ] `just ci` passes.
+  - [x] `just ci` passes.
 
 ## Step 2 — Stop exposing a component whose ports are removed
 

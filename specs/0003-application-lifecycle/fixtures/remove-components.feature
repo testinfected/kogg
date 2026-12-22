@@ -53,7 +53,6 @@ Feature: Remove what an Application no longer lists
       | web  | nginx:1.27 | Application/shop |
       | api  | nginx:1.26 |                  |
 
-  @wip
   Scenario: A renamed component keeps running while its new name is taken
     Given the application developer applied the Application "shop" with the components:
       | name | type      | image      |
@@ -69,16 +68,20 @@ Feature: Remove what an Application no longer lists
       | web      | nginx:1.27 | Application/shop |
       | frontend | nginx:1.26 |                  |
 
-  @wip
   Scenario: A renamed component replaces the old one once its new name is free
     Given the application developer applied the Application "shop" with the components:
       | name | type      | image      |
       | web  | stateless | nginx:1.27 |
+    And the Application "shop" is ready
     And the Deployment "frontend" created without Kogg, running "nginx:1.26"
     And the application developer applies the Application "shop" with the components:
       | name     | type      | image      |
       | frontend | stateless | nginx:1.27 |
     And the Application "shop" is stalled, with the reason "ResourceConflict"
+    And the Deployments are:
+      | name     | image      | owner            |
+      | web      | nginx:1.27 | Application/shop |
+      | frontend | nginx:1.26 |                  |
     When the Deployment "frontend" is deleted
     Then the Deployments are:
       | name     | image      | owner            |

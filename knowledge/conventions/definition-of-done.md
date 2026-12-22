@@ -3,7 +3,7 @@ type: Process
 title: Definition of done
 description: "What every step of a spec's tasks.md must meet before it is done: a common list for every step, plus additions for the API, the controller and end-to-end tests."
 tags: [conventions, process, quality, sdd]
-generated: { by: agent/mcp, at: "2026-12-22T22:23:09Z" }
+generated: { by: agent/mcp, at: "2026-12-22T22:47:18Z" }
 status: draft
 ---
 
@@ -74,6 +74,7 @@ spec `0001`'s `tasks.md`. It changes as we learn, like any concept.
   Otherwise a reconciliation already on its way can see the change, and the
   test passes without the watch it is meant to prove. In envtest, also wait
   for the Application to settle, as writing its status reconciles it once
-  more.
+  more. On Kind, also wait for its components to be ready, as each update of
+  a Deployment that is still starting wakes Kogg.
 - A test that a resource stays compares its UID, not only its name, when
   Kogg could create it again. Otherwise the test passes on a replacement.

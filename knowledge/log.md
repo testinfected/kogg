@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+* **Update** [2026-12-22T22:47:18Z]: Updated concept `conventions/definition-of-done.md`. — On Kind, a test of a reaction also waits for the components to be ready.
 * **Update** [2026-12-22T22:23:09Z]: Updated concept `conventions/definition-of-done.md`. — A test that a resource stays compares its UID, as Kogg may have created it again.
 * **Update** [2026-12-22T21:29:04Z]: Updated concept `domain/glossary.md`. — Leftover says where it is in the code.
 * **Update** [2026-12-22T13:56:07Z]: Updated concept `domain/glossary.md`. — New term from the plan of spec 0003: leftover.

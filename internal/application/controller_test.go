@@ -523,11 +523,18 @@ func TestDeploymentOfARemovedComponentIsRemoved(t *testing.T) {
 	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "web"}, &apps.Deployment{})
 	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "api"}, &apps.Deployment{})
 
-	applied := app.DeepCopy()
-	app.Spec.Components = []v1alpha1.Component{web}
-	g.Expect(k8s.Patch(t.Context(), app, client.MergeFrom(applied))).To(Succeed())
+	change(t, app, web)
 
 	eventuallyOnly(t, ns, &apps.DeploymentList{}, "web")
+}
+
+// change replaces the components of app, as applying it again would. It
+// sends only that change, as Kogg may write the status meanwhile.
+func change(t *testing.T, app *v1alpha1.Application, components ...v1alpha1.Component) {
+	t.Helper()
+	applied := app.DeepCopy()
+	app.Spec.Components = components
+	NewWithT(t).Expect(k8s.Patch(t.Context(), app, client.MergeFrom(applied))).To(Succeed())
 }
 
 func TestServiceOfARemovedComponentIsRemoved(t *testing.T) {
@@ -538,9 +545,7 @@ func TestServiceOfARemovedComponentIsRemoved(t *testing.T) {
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	eventuallyOnly(t, ns, &core.ServiceList{}, "web", "api")
 
-	applied := app.DeepCopy()
-	app.Spec.Components = []v1alpha1.Component{web}
-	g.Expect(k8s.Patch(t.Context(), app, client.MergeFrom(applied))).To(Succeed())
+	change(t, app, web)
 
 	eventuallyOnly(t, ns, &core.ServiceList{}, "web")
 }
@@ -572,9 +577,7 @@ func TestLeftoverBeingDeletedIsNotDeletedAgain(t *testing.T) {
 	created := leftover.DeepCopy()
 	leftover.Finalizers = []string{"example.com/keep"}
 	g.Expect(k8s.Patch(t.Context(), &leftover, client.MergeFrom(created))).To(Succeed())
-	applied := app.DeepCopy()
-	app.Spec.Components = []v1alpha1.Component{web}
-	g.Expect(k8s.Patch(t.Context(), app, client.MergeFrom(applied))).To(Succeed())
+	change(t, app, web)
 	g.Eventually(func(g Gomega) {
 		g.Expect(k8s.Get(t.Context(), client.ObjectKeyFromObject(&leftover), &leftover)).To(Succeed())
 		g.Expect(leftover.DeletionTimestamp).NotTo(BeNil(), "deletion timestamp of the leftover")
@@ -613,10 +616,17 @@ func TestLeftoverHandedOverSinceItWasReadIsLeftAlone(t *testing.T) {
 	_, err := reconciler.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(app)})
 
 	g.Expect(err).NotTo(HaveOccurred())
-	// The controller that runs would create it again: check it is the same
-	var left apps.Deployment
-	eventuallyGet(t, client.ObjectKeyFromObject(&leftover), &left)
-	g.Expect(left.UID).To(Equal(leftover.UID), "UID of the Deployment")
+	expectSame(t, &leftover)
+}
+
+// expectSame checks that the Deployment is still there, and is the same one:
+// Kogg could have removed it, then created another of the same name.
+func expectSame(t *testing.T, deployment *apps.Deployment) {
+	t.Helper()
+	g := NewWithT(t)
+	var found apps.Deployment
+	g.Expect(k8s.Get(t.Context(), client.ObjectKeyFromObject(deployment), &found)).To(Succeed())
+	g.Expect(found.UID).To(Equal(deployment.UID), "UID of the Deployment")
 }
 
 // handover is a client that reads Applications without a component, whose
@@ -644,6 +654,60 @@ func (h *handover) Delete(ctx context.Context, resource client.Object, opts ...c
 		return err
 	}
 	return h.Client.Delete(ctx, resource, opts...)
+}
+
+func TestLeftoverStaysWhileAComponentHasAConflict(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	app := shop(ns, component("web", "nginx:1.27"))
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	var leftover apps.Deployment
+	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "web"}, &leftover)
+	g.Expect(k8s.Create(t.Context(), foreignDeployment(ns, "frontend", "nginx:1.26"))).To(Succeed())
+
+	change(t, app, component("frontend", "nginx:1.27"))
+	eventuallyStalled(t, app, `Deployment "frontend" exists and the Application doesn't control it`)
+	settle(t, app)
+
+	expectSame(t, &leftover)
+}
+
+func TestLeftoverGoesOnceTheConflictIsGone(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	app := shop(ns, component("web", "nginx:1.27"))
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	eventuallyOnly(t, ns, &apps.DeploymentList{}, "web")
+	foreign := foreignDeployment(ns, "frontend", "nginx:1.26")
+	g.Expect(k8s.Create(t.Context(), foreign)).To(Succeed())
+	change(t, app, component("frontend", "nginx:1.27"))
+	eventuallyStalled(t, app, `Deployment "frontend" exists and the Application doesn't control it`)
+	settle(t, app)
+	eventuallyOnly(t, ns, &apps.DeploymentList{}, "web", "frontend")
+
+	g.Expect(k8s.Delete(t.Context(), foreign)).To(Succeed())
+
+	eventuallyOnly(t, ns, &apps.DeploymentList{}, "frontend")
+}
+
+func TestLeftoverStaysWhileAComponentFailsToApply(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	app := shop(ns, component("web", "nginx:1.27"))
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	var leftover apps.Deployment
+	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "web"}, &leftover)
+	deny(t, ns, "frontend")
+
+	change(t, app, component("frontend", "nginx:1.27"))
+	g.Eventually(func(g Gomega) {
+		g.Expect(k8s.Get(t.Context(), client.ObjectKeyFromObject(app), app)).To(Succeed())
+		g.Expect(apimeta.FindStatusCondition(app.Status.Conditions, v1alpha1.ReconcilingCondition)).To(HaveValue(
+			HaveField("Reason", v1alpha1.ApplyFailedReason),
+		), "Reconciling condition of the Application")
+	}).WithTimeout(10 * time.Second).Should(Succeed())
+
+	expectSame(t, &leftover)
 }
 
 // eventuallyOnly waits until the resources of the kind of list in namespace

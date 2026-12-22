@@ -62,7 +62,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		ctrl.LoggerFrom(ctx).V(1).Info("Left alone an Application whose namespace is being deleted")
 		return ctrl.Result{}, nil
 	}
-	err = errors.Join(err, r.removeLeftovers(ctx, &app))
+	// What a blocked change was to replace keeps running (ADR-0017)
+	if !slices.ContainsFunc(components, component.Blocked) {
+		err = errors.Join(err, r.removeLeftovers(ctx, &app))
+	}
 	// The status says what failed, and the error, returned after it, is
 	// retried with backoff
 	return ctrl.Result{}, errors.Join(err, r.reportStatus(ctx, &app, components))

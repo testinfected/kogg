@@ -57,3 +57,9 @@ func (c component) Failed() bool {
 func (c component) Failure() string {
 	return c.failure.Error()
 }
+
+// Blocked tells whether a conflict or a failure kept the component from
+// being applied.
+func (c component) Blocked() bool {
+	return c.Conflicting() || c.Failed()
+}
