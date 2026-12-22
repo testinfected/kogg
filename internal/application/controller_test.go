@@ -606,10 +606,7 @@ func TestLeftoverBeingDeletedIsNotDeletedAgain(t *testing.T) {
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	var leftover apps.Deployment
 	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "api"}, &leftover)
-	// A finalizer keeps it there once deleted
-	created := leftover.DeepCopy()
-	leftover.Finalizers = []string{"example.com/keep"}
-	g.Expect(k8s.Patch(t.Context(), &leftover, client.MergeFrom(created))).To(Succeed())
+	keepOnceDeleted(t, &leftover)
 	change(t, app, web)
 	g.Eventually(func(g Gomega) {
 		g.Expect(k8s.Get(t.Context(), client.ObjectKeyFromObject(&leftover), &leftover)).To(Succeed())
@@ -622,6 +619,15 @@ func TestLeftoverBeingDeletedIsNotDeletedAgain(t *testing.T) {
 
 	g.Expect(err).NotTo(HaveOccurred())
 	g.Expect(recorded.names).To(BeEmpty(), "resources deleted")
+}
+
+// keepOnceDeleted adds a finalizer to resource, which then stays once
+// deleted, marked for deletion.
+func keepOnceDeleted(t *testing.T, resource client.Object) {
+	t.Helper()
+	created := resource.DeepCopyObject().(client.Object)
+	resource.SetFinalizers([]string{"example.com/keep"})
+	NewWithT(t).Expect(k8s.Patch(t.Context(), resource, client.MergeFrom(created))).To(Succeed())
 }
 
 // deletions is a client that records the names of the resources it deletes.
@@ -851,6 +857,29 @@ func TestApplicationIsLeftAloneOnceItsNamespaceIsBeingDeleted(t *testing.T) {
 	_, err := reconciler.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(app)})
 
 	g.Expect(err).NotTo(HaveOccurred())
+}
+
+func TestApplicationBeingDeletedCreatesNothing(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	app := shop(ns, component("web", "nginx:1.27"))
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	// As deleting it in the foreground does, until its resources are gone
+	keepOnceDeleted(t, app)
+	var deployment apps.Deployment
+	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "web"}, &deployment)
+	g.Expect(k8s.Delete(t.Context(), app)).To(Succeed())
+	// Leave the controller that runs the time to see it
+	g.Consistently(func() error { return k8s.Get(t.Context(), client.ObjectKeyFromObject(&deployment), &deployment) }).
+		WithTimeout(time.Second).Should(Succeed())
+
+	// Envtest has no garbage collector to delete it
+	g.Expect(k8s.Delete(t.Context(), &deployment)).To(Succeed())
+	reconciler := &application.Reconciler{Client: k8s}
+	_, err := reconciler.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(app)})
+
+	g.Expect(err).NotTo(HaveOccurred())
+	eventuallyOnly(t, ns, &apps.DeploymentList{})
 }
 
 // eventuallyReady waits until the Ready condition of app has status, for

@@ -70,13 +70,17 @@ func (s Steps) expectDeployments(ctx context.Context, table *godog.Table) error 
 }
 
 // expectNoDeployments checks that the scenario's namespace has no
-// Deployment. It follows a rejected Application, so there's nothing to wait
-// for.
+// Deployment, once those of a deleted Application are gone, and that it
+// stays so.
 func (s Steps) expectNoDeployments(ctx context.Context) error {
-	return harness.Check(func(g Gomega) {
+	return harness.Settles(func(g Gomega) {
 		var list apps.DeploymentList
 		g.Expect(s.Client.List(ctx, &list, client.InNamespace(s.Namespace))).To(Succeed())
-		g.Expect(list.Items).To(BeEmpty())
+		names := []string{}
+		for _, deployment := range list.Items {
+			names = append(names, deployment.Name)
+		}
+		g.Expect(names).To(BeEmpty(), "names of the Deployments")
 	})
 }
 

@@ -91,8 +91,8 @@ What happens depends on how the Application is deleted:
 | `kubectl delete` | What Kubernetes does | Kogg |
 | --- | --- | --- |
 | `--cascade=background`, the default | Deletes the Application, then its resources | Finds no Application, and stops |
-| `--cascade=foreground` | Marks the Application, deletes its resources, then the Application | Must stop at step 2. Today it creates the resources again, and the deletion never finishes |
-| `--cascade=orphan` | Marks the Application, removes the owner references, then deletes it | Must stop at step 2. Today it reports the resources as foreign |
+| `--cascade=foreground` | Marks the Application, deletes its resources, then the Application | Stops at step 2. Otherwise it would create the resources again, and the deletion would never finish |
+| `--cascade=orphan` | Marks the Application, removes the owner references, then deletes it | Stops at step 2. Otherwise it would report the resources as foreign |
 
 #### No condition for the deletion
 

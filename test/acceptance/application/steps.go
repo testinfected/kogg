@@ -51,10 +51,32 @@ func (s Steps) Register(sc *godog.ScenarioContext) {
 	sc.Step(`^the application developer applies the Application "([^"]*)" with the components:$`, s.applyComponents)
 	sc.Step(`^the application developer applied the Application "([^"]*)" with the components:$`, s.appliedComponents)
 	sc.Step(rejectedStep, s.expectRejection)
+	sc.Step(`^the application developer deletes the Application "([^"]*)"$`, s.delete(meta.DeletePropagationBackground))
+	sc.Step(`^the application developer deletes the Application "([^"]*)", waiting for its resources to go$`, s.delete(meta.DeletePropagationForeground))
+	sc.Step(`^the Application "([^"]*)" is gone$`, s.expectGone)
 	s.registerStatus(sc)
 	s.registerListing(sc)
 	sc.StepContext().Before(s.failOnRejection)
 	sc.After(s.failOnUncheckedRejection)
+}
+
+// delete returns a step that deletes an Application, and its resources as
+// propagation says: in the background, as `kubectl delete` does, or in the
+// foreground, as its option `--cascade=foreground` does. The Application then
+// goes last.
+func (s Steps) delete(propagation meta.DeletionPropagation) func(context.Context, string) error {
+	return func(ctx context.Context, name string) error {
+		return s.Dynamic.Resource(Resource).Namespace(s.Namespace).
+			Delete(ctx, name, meta.DeleteOptions{PropagationPolicy: &propagation})
+	}
+}
+
+// expectGone waits until the Application doesn't exist any more.
+func (s Steps) expectGone(ctx context.Context, name string) error {
+	return harness.Eventually(func(g Gomega) {
+		_, err := s.Dynamic.Resource(Resource).Namespace(s.Namespace).Get(ctx, name, meta.GetOptions{})
+		g.Expect(err).To(MatchError(apierrors.IsNotFound, "NotFound"), "reading the Application %q", name)
+	})
 }
 
 // expectRejection checks that the last Application applied was rejected,

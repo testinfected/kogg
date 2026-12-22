@@ -51,8 +51,13 @@ func (r *Reconciler) removeLeftoversAmong(ctx context.Context, app *v1alpha1.App
 // tells what app controls: anyone can edit a label (ADR-0015).
 func isLeftover(app *v1alpha1.Application, resource client.Object) bool {
 	return controlledBy(resource, app) &&
-		!slices.ContainsFunc(app.Spec.Components, func(c v1alpha1.Component) bool { return needs(c, resource) }) &&
-		resource.GetDeletionTimestamp() == nil
+		!neededBy(resource, app) &&
+		!beingDeleted(resource)
+}
+
+// neededBy tells whether a component of app needs resource.
+func neededBy(resource client.Object, app *v1alpha1.Application) bool {
+	return slices.ContainsFunc(app.Spec.Components, func(c v1alpha1.Component) bool { return needs(c, resource) })
 }
 
 // needs tells whether component c needs resource: its Deployment, and its

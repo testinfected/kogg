@@ -10,7 +10,9 @@ done in `knowledge/conventions/definition-of-done.md`. In this spec, also:
   and unit tests ([plan](plan.md#tests)).
 - **Some scenarios pass at once**, as what they check already works or is a
   guard that nothing threatens yet. Such a test must be seen failing once:
-  take away what it protects, watch it fail, and put it back.
+  take away what it protects, watch it fail, and put it back. A scenario on
+  the default deletion is an exception: it relies on the owner references
+  alone, and without them it fails before it reaches the deletion.
 - **Every scenario is tagged `@wip`** until the step that covers it, so
   `just ci` passes after each step. The tags are already in the fixtures.
 - **Envtest has no garbage collector and no Deployment controller:** what
@@ -34,7 +36,7 @@ done in `knowledge/conventions/definition-of-done.md`. In this spec, also:
 | 0 | Task breakdown | done |
 | 1 | Walking skeleton: a removed component goes, once the others are applied | done |
 | 2 | Stop exposing a component whose ports are removed | done |
-| 3 | Delete an Application, whichever way | todo |
+| 3 | Delete an Application, whichever way | done |
 | 4 | Report a removal that fails | todo |
 | 5 | Protect what already works: changes, and changes made by hand | todo |
 | 6 | Close the feature | todo |
@@ -103,8 +105,8 @@ A component that stays may no longer need its Service.
 
 ## Step 3 — Delete an Application, whichever way
 
-The default deletion already works. In the foreground, Kogg creates the
-resources again as they are deleted, and the deletion never finishes.
+The default deletion already worked. In the foreground, Kogg created the
+resources again as they were deleted, and the deletion never finished.
 
 - **Covers:** the story and the rule on deleting an Application; the
   scenarios of
@@ -116,13 +118,13 @@ resources again as they are deleted, and the deletion never finishes.
     Deployments` waits, as `there are no Services` does since step 2.
 - **Depends on:** step 2, for `there are no Services`.
 - **Done when:**
-  - [ ] The three scenarios pass, and are no longer tagged `@wip`. The one
+  - [x] The three scenarios pass, and are no longer tagged `@wip`. The one
     in the foreground was seen failing first.
-  - [ ] Envtest shows that Kogg doesn't create a deleted Deployment again
+  - [x] Envtest shows that Kogg doesn't create a deleted Deployment again
     while its Application is marked for deletion.
-  - [ ] By hand on the Kind cluster: with `--cascade=orphan`, the resources
+  - [x] By hand on the Kind cluster: with `--cascade=orphan`, the resources
     stay, and Kogg reports no conflict.
-  - [ ] `just ci` passes.
+  - [x] `just ci` passes.
 
 ## Step 4 — Report a removal that fails
 

@@ -57,6 +57,12 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	if err := r.Get(ctx, req.NamespacedName, &app); err != nil {
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
+	// The garbage collector deletes or orphans its resources: creating them
+	// again would keep the Application from ever going (ADR-0017)
+	if beingDeleted(&app) {
+		ctrl.LoggerFrom(ctx).V(1).Info("Left alone an Application that is being deleted")
+		return ctrl.Result{}, nil
+	}
 	components, err := r.reconcileComponents(ctx, &app)
 	if namespaceTerminating(err) {
 		ctrl.LoggerFrom(ctx).V(1).Info("Left alone an Application whose namespace is being deleted")
@@ -247,6 +253,12 @@ func controlledBy(resource client.Object, app *v1alpha1.Application) bool {
 		}
 	}
 	return false
+}
+
+// beingDeleted tells whether resource is marked for deletion: it is still
+// there, until its finalizers are done.
+func beingDeleted(resource client.Object) bool {
+	return !resource.GetDeletionTimestamp().IsZero()
 }
 
 // kindOf returns the kind of Deployment or Service, whose type meta a
