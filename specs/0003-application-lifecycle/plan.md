@@ -87,6 +87,23 @@ What happens depends on how the Application is deleted:
 | `--cascade=foreground` | Marks the Application, deletes its resources, then the Application | Must stop at step 2. Today it creates the resources again, and the deletion never finishes |
 | `--cascade=orphan` | Marks the Application, removes the owner references, then deletes it | Must stop at step 2. Today it reports the resources as foreign |
 
+#### No condition for the deletion
+
+An Application being deleted gets no condition that says so:
+
+- **Tools already know.** `kstatus` reads `metadata.deletionTimestamp`
+  before any condition, and `kubectl wait --for=delete` waits for the end.
+- **Kogg would have nothing to add**, as the garbage collector does the
+  work, and would have to keep reconciling an Application that is going.
+
+The price is that `kubectl get applications` may still show `READY True`
+while the resources of an Application deleted in the foreground go.
+
+This is worth another look once Kogg has deletion work of its own, behind a
+finalizer, such as resources in another namespace or the data of a
+`stateful` component. A deletion can then be stuck because of Kogg, and
+only Kogg can say why.
+
 ### Watches
 
 None is added:
