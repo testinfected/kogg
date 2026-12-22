@@ -152,7 +152,8 @@ A conflict on the Deployment or the Service makes the component not ready,
 with the message `<Kind> "<name>" exists and the Application doesn't
 control it`, and no details. When both are foreign, the component reports
 the Deployment first, and the Service once the Deployment is resolved. The
-warning event of spec 0001 stays.
+warning event of spec 0001 stays, recorded when the status doesn't report
+the conflict yet, rather than each time the foreign resource changes.
 
 ### Watches
 

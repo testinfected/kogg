@@ -16,6 +16,7 @@ import (
 	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/rest"
+	record "k8s.io/client-go/tools/events"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
@@ -424,6 +425,22 @@ func TestApplicationIsStalledByAForeignDeployment(t *testing.T) {
 	g.Expect(app.Status.Components).To(HaveExactElements(
 		v1alpha1.ComponentStatus{Name: "web", Ready: false, Message: conflict},
 	))
+}
+
+func TestConflictIsRecordedOnlyOnce(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	g.Expect(k8s.Create(t.Context(), foreignDeployment(ns, "web", "nginx:1.26"))).To(Succeed())
+	app := shop(ns, component("web", "nginx:1.27"))
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	eventuallyStalled(t, app, `Deployment "web" exists and the Application doesn't control it`)
+
+	recorder := record.NewFakeRecorder(1)
+	reconciler := &application.Reconciler{Client: k8s, Recorder: recorder}
+	_, err := reconciler.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(app)})
+
+	g.Expect(err).NotTo(HaveOccurred())
+	g.Expect(recorder.Events).NotTo(Receive(), "event on a conflict the status already reports")
 }
 
 func TestApplicationIsStalledByAForeignService(t *testing.T) {

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	apps "k8s.io/api/apps/v1"
 	core "k8s.io/api/core/v1"
@@ -120,10 +121,21 @@ func (r *Reconciler) reportStatus(ctx context.Context, app *v1alpha1.Application
 func (r *Reconciler) reconcileComponent(ctx context.Context, app *v1alpha1.Application, c v1alpha1.Component) component {
 	deployment := stateless.Deployment(app.Name, app.Namespace, c).WithOwnerReferences(ownerReference(app))
 	conflicting, failed := r.applyResources(ctx, app, c, deployment)
+	if conflicting != nil && !reported(app, c, conflicting) {
+		r.recordConflict(ctx, app, conflicting)
+	}
 	if conflicting != nil || failed != nil {
 		return notDeployed(c, conflicting, failed)
 	}
 	return reconciled(c, deployment)
+}
+
+// reported tells whether the stored status of app already says that
+// component c has this conflict.
+func reported(app *v1alpha1.Application, c v1alpha1.Component, conflicting *conflict) bool {
+	return slices.ContainsFunc(app.Status.Components, func(s v1alpha1.ComponentStatus) bool {
+		return s.Name == c.Name && s.Message == conflicting.String()
+	})
 }
 
 // notDeployed returns what component c tells when a conflict or a failure
@@ -189,8 +201,7 @@ func (r *Reconciler) apply(ctx context.Context, app *v1alpha1.Application, exist
 		return nil, &failure{kind: kind, cause: err}
 	}
 	if foreign {
-		r.leaveAlone(ctx, app, kind, existing)
-		return &conflict{kind: kind, name: existing.GetName()}, nil
+		return &conflict{resource: existing}, nil
 	}
 	if err := r.Apply(ctx, resource, client.FieldOwner(v1alpha1.Manager), client.ForceOwnership); err != nil {
 		return nil, &failure{kind: kind, cause: err}
@@ -212,12 +223,15 @@ func (r *Reconciler) isForeign(ctx context.Context, app *v1alpha1.Application, e
 	return !controlledBy(existing, app), nil
 }
 
-// leaveAlone reports that app's component would take over a resource it
-// doesn't control: in the log, and as a Warning event on app.
-func (r *Reconciler) leaveAlone(ctx context.Context, app *v1alpha1.Application, kind string, existing client.Object) {
-	ctrl.LoggerFrom(ctx).Info("Left alone a "+kind+" the Application doesn't control", kind, klog.KObj(existing))
-	r.Recorder.Eventf(app, existing, core.EventTypeWarning, v1alpha1.ResourceConflictReason, "Apply",
-		"Left the %s %q unchanged, as this Application doesn't control it", kind, existing.GetName())
+// recordConflict records that app's component would take over a resource it
+// doesn't control, which was left alone: in the log, and as a Warning event
+// on app.
+func (r *Reconciler) recordConflict(ctx context.Context, app *v1alpha1.Application, conflicting *conflict) {
+	resource := conflicting.resource
+	kind := kindOf(resource)
+	ctrl.LoggerFrom(ctx).Info("Left alone a "+kind+" the Application doesn't control", kind, klog.KObj(resource))
+	r.Recorder.Eventf(app, resource, core.EventTypeWarning, v1alpha1.ResourceConflictReason, "Apply",
+		"Left the %s %q unchanged, as this Application doesn't control it", kind, resource.GetName())
 }
 
 // controlledBy tells whether app is the controller of the resource.

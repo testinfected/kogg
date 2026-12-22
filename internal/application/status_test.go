@@ -6,6 +6,8 @@ import (
 	"time"
 
 	. "github.com/onsi/gomega"
+	apps "k8s.io/api/apps/v1"
+	core "k8s.io/api/core/v1"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
 
@@ -151,7 +153,7 @@ func TestApplicationIsNoLongerReconcilingOnceEveryComponentHasRolledOut(t *testi
 func TestApplicationIsNotReadyBecauseOfAConflict(t *testing.T) {
 	g := NewWithT(t)
 
-	s := status(shop(), []component{notReadyComponent("mailer"), conflictingComponent("web", conflict{kind: "Deployment", name: "web"})})
+	s := status(shop(), []component{notReadyComponent("mailer"), conflictingComponent("web", conflict{&apps.Deployment{Name: "web"}})})
 
 	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.ReadyCondition)).To(HaveValue(And(
 		HaveField("Status", Equal(meta.ConditionFalse)),
@@ -163,7 +165,7 @@ func TestApplicationIsNotReadyBecauseOfAConflict(t *testing.T) {
 func TestApplicationIsStalledWhileAComponentHasAConflict(t *testing.T) {
 	g := NewWithT(t)
 
-	s := status(shop(), []component{readyComponent("cache"), conflictingComponent("web", conflict{kind: "Deployment", name: "web"})})
+	s := status(shop(), []component{readyComponent("cache"), conflictingComponent("web", conflict{&apps.Deployment{Name: "web"}})})
 
 	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.StalledCondition)).To(HaveValue(And(
 		HaveField("Status", Equal(meta.ConditionTrue)),
@@ -175,8 +177,8 @@ func TestApplicationIsStalledWhileAComponentHasAConflict(t *testing.T) {
 
 func TestStalledNamesEachResourceInTheWay(t *testing.T) {
 	g := NewWithT(t)
-	web := conflict{kind: "Deployment", name: "web"}
-	mailer := conflict{kind: "Service", name: "mailer"}
+	web := conflict{&apps.Deployment{Name: "web"}}
+	mailer := conflict{&core.Service{Name: "mailer"}}
 
 	s := status(shop(), []component{conflictingComponent("web", web), readyComponent("cache"), conflictingComponent("mailer", mailer)})
 
@@ -191,7 +193,7 @@ func TestStalledApplicationIsNotReconciling(t *testing.T) {
 	s := status(shop(), []component{
 		rollingOutComponent("cache", stateless.Rollout{Updated: 1, Desired: 2}),
 		failedComponent("mailer", errors.New("admission webhook denied the request")),
-		conflictingComponent("web", conflict{kind: "Deployment", name: "web"}),
+		conflictingComponent("web", conflict{&apps.Deployment{Name: "web"}}),
 	})
 
 	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.StalledCondition)).NotTo(BeNil())
