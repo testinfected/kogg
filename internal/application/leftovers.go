@@ -7,6 +7,7 @@ import (
 
 	apps "k8s.io/api/apps/v1"
 	core "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -43,19 +44,27 @@ func (r *Reconciler) removeLeftoversAmong(ctx context.Context, app *v1alpha1.App
 	return errors.Join(append(errs, err)...)
 }
 
-// isLeftover tells whether app controls resource and none of its components
-// needs it. Only the owner reference tells what app controls: anyone can
-// edit a label (ADR-0015).
+// isLeftover tells whether app controls resource, none of its components
+// needs it, and it is not being deleted already. Only the owner reference
+// tells what app controls: anyone can edit a label (ADR-0015).
 func isLeftover(app *v1alpha1.Application, resource client.Object) bool {
-	return controlledBy(resource, app) && !hasComponent(*app, resource.GetName())
+	return controlledBy(resource, app) &&
+		!hasComponent(*app, resource.GetName()) &&
+		resource.GetDeletionTimestamp() == nil
 }
 
 // remove deletes resource as it was read, so one that was replaced or
-// handed over since is left alone. One that is already gone is no error.
+// handed over since is left alone. That is no error: the newer resource is
+// on its way to the cache, and its arrival reconciles the Application again.
+// Neither is one that is already gone.
 func (r *Reconciler) remove(ctx context.Context, resource client.Object) error {
 	kind := kindOf(resource)
 	asRead := client.Preconditions{UID: new(resource.GetUID()), ResourceVersion: new(resource.GetResourceVersion())}
 	err := r.Delete(ctx, resource, asRead, client.PropagationPolicy(meta.DeletePropagationBackground))
+	if apierrors.IsConflict(err) {
+		ctrl.LoggerFrom(ctx).V(1).Info("Left a "+kind+" that changed to the next reconcile", kind, klog.KObj(resource))
+		return nil
+	}
 	if client.IgnoreNotFound(err) != nil {
 		return fmt.Errorf("failed to remove %s %q: %w", kind, resource.GetName(), err)
 	}

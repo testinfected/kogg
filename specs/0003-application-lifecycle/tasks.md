@@ -67,8 +67,8 @@ renamed to a name that is taken would leave nothing running.
   - **Spec:** status `in-progress`, in the spec, in M1 and in the README.
 - **Sub-steps:**
   - [x] A removed component's Deployment and Service go, the others stay.
-  - [ ] A resource the Application doesn't control stays, even with Kogg's
-    labels.
+  - [x] A resource the Application doesn't control stays, even with Kogg's
+    labels, and so does one handed over since Kogg read it.
   - [ ] Nothing goes while a component has a conflict or fails to apply, and
     leftovers go once that is resolved.
 - **Depends on:** —

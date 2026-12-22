@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -542,6 +543,107 @@ func TestServiceOfARemovedComponentIsRemoved(t *testing.T) {
 	g.Expect(k8s.Patch(t.Context(), app, client.MergeFrom(applied))).To(Succeed())
 
 	eventuallyOnly(t, ns, &core.ServiceList{}, "web")
+}
+
+func TestResourceWithKoggLabelsButNoOwnerIsNotRemoved(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	foreign := foreignDeployment(ns, "api", "nginx:1.26")
+	foreign.Labels = map[string]string{v1alpha1.ApplicationLabel: "shop", v1alpha1.ComponentLabel: "api"}
+	g.Expect(k8s.Create(t.Context(), foreign)).To(Succeed())
+
+	app := shop(ns, component("web", "nginx:1.27"))
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	eventuallyReady(t, app, meta.ConditionFalse)
+	settle(t, app)
+
+	eventuallyOnly(t, ns, &apps.DeploymentList{}, "web", "api")
+}
+
+func TestLeftoverBeingDeletedIsNotDeletedAgain(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	web, api := component("web", "nginx:1.27"), component("api", "nginx:1.27")
+	app := shop(ns, web, api)
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	var leftover apps.Deployment
+	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "api"}, &leftover)
+	// A finalizer keeps it there once deleted
+	created := leftover.DeepCopy()
+	leftover.Finalizers = []string{"example.com/keep"}
+	g.Expect(k8s.Patch(t.Context(), &leftover, client.MergeFrom(created))).To(Succeed())
+	applied := app.DeepCopy()
+	app.Spec.Components = []v1alpha1.Component{web}
+	g.Expect(k8s.Patch(t.Context(), app, client.MergeFrom(applied))).To(Succeed())
+	g.Eventually(func(g Gomega) {
+		g.Expect(k8s.Get(t.Context(), client.ObjectKeyFromObject(&leftover), &leftover)).To(Succeed())
+		g.Expect(leftover.DeletionTimestamp).NotTo(BeNil(), "deletion timestamp of the leftover")
+	}).WithTimeout(10 * time.Second).Should(Succeed())
+
+	recorded := &deletions{Client: k8s}
+	reconciler := &application.Reconciler{Client: recorded}
+	_, err := reconciler.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(app)})
+
+	g.Expect(err).NotTo(HaveOccurred())
+	g.Expect(recorded.names).To(BeEmpty(), "resources deleted")
+}
+
+// deletions is a client that records the names of the resources it deletes.
+type deletions struct {
+	client.Client
+	names []string
+}
+
+func (d *deletions) Delete(ctx context.Context, resource client.Object, opts ...client.DeleteOption) error {
+	d.names = append(d.names, resource.GetName())
+	return d.Client.Delete(ctx, resource, opts...)
+}
+
+func TestLeftoverHandedOverSinceItWasReadIsLeftAlone(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	app := shop(ns, component("web", "nginx:1.27"), component("api", "nginx:1.27"))
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	var leftover apps.Deployment
+	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "api"}, &leftover)
+	eventuallyReady(t, app, meta.ConditionFalse)
+	settle(t, app)
+
+	reconciler := &application.Reconciler{Client: &handover{Client: k8s, component: "api"}}
+	_, err := reconciler.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(app)})
+
+	g.Expect(err).NotTo(HaveOccurred())
+	// The controller that runs would create it again: check it is the same
+	var left apps.Deployment
+	eventuallyGet(t, client.ObjectKeyFromObject(&leftover), &left)
+	g.Expect(left.UID).To(Equal(leftover.UID), "UID of the Deployment")
+}
+
+// handover is a client that reads Applications without a component, whose
+// resources are then leftovers, and takes the owner of a resource away just
+// before deleting it, as someone else could. Only this client misses the
+// component: the controller that runs would remove the resources first.
+type handover struct {
+	client.Client
+	component string
+}
+
+func (h *handover) Get(ctx context.Context, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+	err := h.Client.Get(ctx, key, obj, opts...)
+	if app, ok := obj.(*v1alpha1.Application); ok {
+		app.Spec.Components = slices.DeleteFunc(app.Spec.Components, func(c v1alpha1.Component) bool { return c.Name == h.component })
+	}
+	return err
+}
+
+func (h *handover) Delete(ctx context.Context, resource client.Object, opts ...client.DeleteOption) error {
+	owned := resource.DeepCopyObject().(client.Object)
+	handedOver := resource.DeepCopyObject().(client.Object)
+	handedOver.SetOwnerReferences(nil)
+	if err := h.Patch(ctx, handedOver, client.MergeFrom(owned)); err != nil {
+		return err
+	}
+	return h.Client.Delete(ctx, resource, opts...)
 }
 
 // eventuallyOnly waits until the resources of the kind of list in namespace

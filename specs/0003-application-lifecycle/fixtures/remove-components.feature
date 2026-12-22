@@ -37,7 +37,6 @@ Feature: Remove what an Application no longer lists
       | name | image      |
       | web  | nginx:1.27 |
 
-  @wip
   Scenario: Removing a component leaves the foreign resource of its name unchanged
     Given the Deployment "api" created without Kogg, running "nginx:1.26"
     And the application developer applies the Application "shop" with the components:
