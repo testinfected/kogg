@@ -32,7 +32,7 @@ done in `knowledge/conventions/definition-of-done.md`. In this spec, also:
 | Step | Title | Status |
 | --- | --- | --- |
 | 0 | Task breakdown | done |
-| 1 | Walking skeleton: a removed component goes, once the others are applied | todo |
+| 1 | Walking skeleton: a removed component goes, once the others are applied | in-progress |
 | 2 | Stop exposing a component whose ports are removed | todo |
 | 3 | Delete an Application, whichever way | todo |
 | 4 | Report a removal that fails | todo |
@@ -66,7 +66,7 @@ renamed to a name that is taken would leave nothing running.
   - **Knowledge:** the glossary says where *Leftover* is in the code.
   - **Spec:** status `in-progress`, in the spec, in M1 and in the README.
 - **Sub-steps:**
-  - [ ] A removed component's Deployment and Service go, the others stay.
+  - [x] A removed component's Deployment and Service go, the others stay.
   - [ ] A resource the Application doesn't control stays, even with Kogg's
     labels.
   - [ ] Nothing goes while a component has a conflict or fails to apply, and

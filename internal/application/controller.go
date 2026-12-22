@@ -45,12 +45,13 @@ func NewReconciler(mgr ctrl.Manager) *Reconciler {
 
 // +kubebuilder:rbac:groups=kogg.io,resources=applications,verbs=get;list;watch
 // +kubebuilder:rbac:groups=kogg.io,resources=applications/status,verbs=get;patch
-// +kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;watch;create;patch
-// +kubebuilder:rbac:groups="",resources=services,verbs=get;list;watch;create;patch
+// +kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;watch;create;patch;delete
+// +kubebuilder:rbac:groups="",resources=services,verbs=get;list;watch;create;patch;delete
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
 
-// Reconcile applies the resources of each component of the Application, and
-// reports whether they are ready in its status.
+// Reconcile applies the resources of each component of the Application,
+// removes those no component needs any more, and reports whether the
+// components are ready in its status.
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	var app v1alpha1.Application
 	if err := r.Get(ctx, req.NamespacedName, &app); err != nil {
@@ -61,6 +62,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		ctrl.LoggerFrom(ctx).V(1).Info("Left alone an Application whose namespace is being deleted")
 		return ctrl.Result{}, nil
 	}
+	err = errors.Join(err, r.removeLeftovers(ctx, &app))
 	// The status says what failed, and the error, returned after it, is
 	// retried with backoff
 	return ctrl.Result{}, errors.Join(err, r.reportStatus(ctx, &app, components))

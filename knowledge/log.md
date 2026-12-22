@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+* **Update** [2026-12-22T21:29:04Z]: Updated concept `domain/glossary.md`. — Leftover says where it is in the code.
 * **Update** [2026-12-22T13:56:07Z]: Updated concept `domain/glossary.md`. — New term from the plan of spec 0003: leftover.
 * **Creation** [2026-12-22T13:56:00Z]: Documented concept `decisions/0017-remove-what-an-application-no-longer-needs.md` (ADR-0017: Remove what an Application no longer needs). — Proposed with the plan of spec 0003.
 * **Update** [2026-12-22T04:30:05Z]: Updated concept `project/open-questions.md`. — Stuck Applications: whether a passed progress deadline or a denied apply stalls the Application.

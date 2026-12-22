@@ -1,5 +1,5 @@
 ---
-status: draft    # draft → in-progress → done
+status: in-progress    # draft → in-progress → done
 ---
 
 # 0003 — Application lifecycle

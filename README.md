@@ -66,7 +66,7 @@ is under way:
 | --- | --- |
 | [Application components](specs/0001-application-components/spec.md): the built-in `stateless` type, Deployments and Services, validation | Done |
 | [Application status](specs/0002-application-status/spec.md): `Ready`, `Reconciling` and `Stalled` conditions, per-component status | Done |
-| [Application lifecycle](specs/0003-application-lifecycle/spec.md): changing and removing components | Draft |
+| [Application lifecycle](specs/0003-application-lifecycle/spec.md): changing and removing components | In progress |
 
 Next comes [M2, Real applications](specs/milestones/m2-real-applications.md),
 with settings such as Secrets and health probes, and the component types

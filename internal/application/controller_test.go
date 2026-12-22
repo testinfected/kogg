@@ -513,6 +513,52 @@ func TestComponentIsDeployedOnceTheOtherApplicationIsGone(t *testing.T) {
 	g.Expect(deployment.OwnerReferences).To(HaveExactElements(HaveField("Name", "shop")))
 }
 
+func TestDeploymentOfARemovedComponentIsRemoved(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	web, api := component("web", "nginx:1.27"), component("api", "nginx:1.27")
+	app := shop(ns, web, api)
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "web"}, &apps.Deployment{})
+	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "api"}, &apps.Deployment{})
+
+	applied := app.DeepCopy()
+	app.Spec.Components = []v1alpha1.Component{web}
+	g.Expect(k8s.Patch(t.Context(), app, client.MergeFrom(applied))).To(Succeed())
+
+	eventuallyOnly(t, ns, &apps.DeploymentList{}, "web")
+}
+
+func TestServiceOfARemovedComponentIsRemoved(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	web, api := exposedComponent("web", "nginx:1.27"), exposedComponent("api", "nginx:1.27")
+	app := shop(ns, web, api)
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	eventuallyOnly(t, ns, &core.ServiceList{}, "web", "api")
+
+	applied := app.DeepCopy()
+	app.Spec.Components = []v1alpha1.Component{web}
+	g.Expect(k8s.Patch(t.Context(), app, client.MergeFrom(applied))).To(Succeed())
+
+	eventuallyOnly(t, ns, &core.ServiceList{}, "web")
+}
+
+// eventuallyOnly waits until the resources of the kind of list in namespace
+// ns are those named, and no others.
+func eventuallyOnly(t *testing.T, ns string, list client.ObjectList, names ...string) {
+	t.Helper()
+	NewWithT(t).Eventually(func(g Gomega) {
+		g.Expect(k8s.List(t.Context(), list, client.InNamespace(ns))).To(Succeed())
+		found := []string{}
+		g.Expect(apimeta.EachListItem(list, func(item runtime.Object) error {
+			found = append(found, item.(client.Object).GetName())
+			return nil
+		})).To(Succeed())
+		g.Expect(found).To(ConsistOf(names))
+	}).WithTimeout(10 * time.Second).Should(Succeed())
+}
+
 // settle waits until Kogg is done with app: writing its status reconciles
 // it once more, which could pass for what a test expects to wake it.
 func settle(t *testing.T, app *v1alpha1.Application) {
@@ -589,8 +635,6 @@ func TestStatusIsWrittenOnlyWhenItChanges(t *testing.T) {
 	}).WithTimeout(2 * time.Second).Should(Succeed())
 }
 
-// eventuallyReady waits until the Ready condition of app has status, for
-// its latest generation, and reads app.
 func TestApplicationIsLeftAloneOnceItsNamespaceIsBeingDeleted(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
@@ -610,6 +654,8 @@ func TestApplicationIsLeftAloneOnceItsNamespaceIsBeingDeleted(t *testing.T) {
 	g.Expect(err).NotTo(HaveOccurred())
 }
 
+// eventuallyReady waits until the Ready condition of app has status, for
+// its latest generation, and reads app.
 func eventuallyReady(t *testing.T, app *v1alpha1.Application, status meta.ConditionStatus) {
 	t.Helper()
 	NewWithT(t).Eventually(func(g Gomega) {

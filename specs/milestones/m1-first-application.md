@@ -51,7 +51,7 @@ The specs of the milestone, in the order they are built.
 | --- | --- | --- | --- |
 | [`0001-application-components`](../0001-application-components/spec.md) | An Application deploys its components with the built-in `stateless` type. | — | done |
 | [`0002-application-status`](../0002-application-status/spec.md) | The application developer sees whether the Application and its components are ready. | `0001` | done |
-| [`0003-application-lifecycle`](../0003-application-lifecycle/spec.md) | The application developer changes or removes components and the cluster follows. | `0001` | draft |
+| [`0003-application-lifecycle`](../0003-application-lifecycle/spec.md) | The application developer changes or removes components and the cluster follows. | `0001` | in-progress |
 
 ## Release points
 

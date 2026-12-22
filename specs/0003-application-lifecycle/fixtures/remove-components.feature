@@ -3,7 +3,6 @@ Feature: Remove what an Application no longer lists
   Application needs any more, once all its components have been applied. It
   never removes a resource the Application doesn't control.
 
-  @wip
   Scenario: Removing a component removes its Deployment and its Service
     Given the application developer applied the Application "shop" with the components:
       | name | type      | image      | port |
