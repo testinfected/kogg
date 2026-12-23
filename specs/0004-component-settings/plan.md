@@ -175,10 +175,9 @@ Deployment, sending only what the component gives:
 - `the Secret "…" with:`, `the Secret "…" is created with:` and
   `the ConfigMap "…" with:`, in a new `configuration` package.
 
-**Fixture to change:** the outline of
-[`reject-invalid-settings.feature`](fixtures/reject-invalid-settings.feature)
-has all its examples in one table. It gets one table for each setting, each
-with its own `@wip` tag, so that a step enables its own examples only.
+**One table of examples for each setting** in
+[`reject-invalid-settings.feature`](fixtures/reject-invalid-settings.feature),
+each with its own `@wip` tag, so that a step enables its own examples only.
 
 ## Decisions
 
