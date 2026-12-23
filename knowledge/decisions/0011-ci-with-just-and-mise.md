@@ -3,7 +3,7 @@ type: Decision
 title: "ADR-0011: CI with just and mise"
 description: "The CI pipeline is a set of just recipes with tools pinned by mise, run the same way locally and on GitHub Actions, whose workflows only install mise and call a recipe."
 tags: [adr, ci, build]
-generated: { by: agent/claude, at: "2026-12-14T05:43:47Z" }
+generated: { by: agent/mcp, at: "2026-12-23T06:44:28Z" }
 status: draft
 ---
 
@@ -63,6 +63,9 @@ by **mise**, and run it on **GitHub Actions** as a thin wrapper:
 - `just lint` checks the workflows with `actionlint`, and the shell of their
   steps with `shellcheck`, which `actionlint` runs.
 - `just release` runs GoReleaser and only runs in CI, on a tag.
+  `.github/workflows/release.yml` first runs the workflow of a change, then
+  calls it in a job of its own: only that job may publish, and it uses no
+  cache.
   `just release-snapshot` runs the same release locally without publishing
   anything.
 - The tool versions in `mise.toml` are pinned, so CI and laptops use the

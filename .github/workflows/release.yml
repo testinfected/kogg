@@ -1,0 +1,41 @@
+# Releases a version when its tag is pushed (ADR-0010), once it passes the
+# same checks as any change: the workflow only installs the tools with mise
+# and calls a recipe.
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  # Apart from the checks, so only this job can publish
+  release:
+    needs: ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      # The GitHub release
+      contents: write
+      # The image, on ghcr.io
+      packages: write
+      # The identity cosign signs with
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The release notes list the commits since the previous tag
+          fetch-depth: 0
+          persist-credentials: false
+      # No cache: nothing that another run saved ends up in a release
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          cache: false
+      - run: just release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

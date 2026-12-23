@@ -123,6 +123,18 @@ ci-runner:
     echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "${GITHUB_ENV:-/dev/null}"
     XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user start podman.socket
 
+# Release the version of the tag that CI runs on: the image, the install file and the GitHub release
+release: only-on-a-tag-in-ci
+    echo "${GITHUB_TOKEN}" | ko login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin
+    PUBLISH=true goreleaser release --clean
+
+[private]
+only-on-a-tag-in-ci:
+    if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${GITHUB_REF_TYPE:-}" != tag ]; then
+        echo "Releases run from CI, when a version tag is pushed. To rehearse one: just release-snapshot" >&2
+        exit 1
+    fi
+
 # Rehearse the release of the last commit, without publishing anything: the result is in bin/release-snapshot
 release-snapshot tag="v0.0.0-snapshot":
     # goreleaser --snapshot writes no release notes: do a real release, in a clone with a tag of its own
@@ -131,15 +143,18 @@ release-snapshot tag="v0.0.0-snapshot":
     git clone --quiet {{ justfile_directory() }} "${clone}"
     cd "${clone}"
     git -c tag.gpgSign=false tag {{ tag }}
-    MISE_TRUSTED_CONFIG_PATHS="${clone}" PUBLISH=false goreleaser release --clean --skip=publish,announce
+    MISE_TRUSTED_CONFIG_PATHS="${clone}" PUBLISH=false goreleaser release --clean --skip=publish,announce,sign
     rm -rf {{ bin_dir }}/release-snapshot
     mkdir -p {{ bin_dir }}/release-snapshot
     cp bin/install.yaml bin/release/checksums.txt bin/release/CHANGELOG.md {{ bin_dir }}/release-snapshot
 
-# Build the image of a release and write bin/install.yaml, which names it by digest: push says whether to publish the image
+# Build the image of a release and write bin/install.yaml, which names it by digest: push says whether to publish and sign the image
 [private]
 install-file tag push: bin-dir
     KO_DOCKER_REPO={{ release_image }} ko resolve {{ install_manifests }} --bare --platform=linux/amd64,linux/arm64 --tags {{ tag }} --push={{ push }} > {{ bin_dir }}/install.yaml
+    if [ {{ push }} = true ]; then
+        cosign sign --yes "$(sed -n 's|^ *image: \({{ release_image }}[:@].*\)$|\1|p' {{ bin_dir }}/install.yaml)"
+    fi
 
 # Run every check a change must pass, the acceptance tests on fresh clusters of their own, with the oldest and newest supported Kubernetes
 ci: lint test ci-acceptance

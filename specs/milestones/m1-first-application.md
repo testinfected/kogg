@@ -73,7 +73,7 @@ one commit, then a review.
 | Step | Title | Status |
 | --- | --- | --- |
 | 1 | Rehearse the release on a laptop | done |
-| 2 | Release from CI, on a tag | todo |
+| 2 | Release from CI, on a tag | done |
 | 3 | Cut `v0.1.0-alpha.1`, and close M1 | todo |
 
 **Step 1 — Rehearse the release on a laptop.** `just release-snapshot`
@@ -100,9 +100,10 @@ everything `just ci` runs, then publishes.
   and the checksums signed.
 - **Depends on:** step 1.
 - **Done when:**
-  - [ ] The workflow passes `just lint`, and holds no logic of its own.
-  - [ ] Nothing is published when `just ci` fails.
-  - [ ] `just release` refuses to run on a laptop.
+  - [x] The workflow passes `just lint`, and holds no logic of its own.
+  - [x] Nothing is published when `just ci` fails: the job that publishes
+    waits for it, and is the only one allowed to.
+  - [x] `just release` refuses to run on a laptop.
 
 **Step 3 — Cut `v0.1.0-alpha.1`, and close M1.** The first tag is also the
 first real run of the workflow. If it fails after publishing something, the

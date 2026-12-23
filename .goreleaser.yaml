@@ -1,11 +1,12 @@
-# A release of Kogg (ADR-0010): `just release-snapshot` rehearses it
+# A release of Kogg (ADR-0010): `just release` publishes it, from CI, and
+# `just release-snapshot` rehearses it
 version: 2
 project_name: kogg
 
 # Under bin/, which git ignores: a release needs a clean repository
 dist: bin/release
 
-# Builds the image, and writes the install file that names it by digest. The
+# Builds the image, signs it when it is published, and writes the install file that names it by digest. The
 # recipes say in PUBLISH whether to push the image
 before:
   hooks:
@@ -19,6 +20,13 @@ checksum:
   name_template: checksums.txt
   extra_files:
     - glob: bin/install.yaml
+
+# Signs with the identity of the workflow, so there is no key to keep
+signs:
+  - cmd: cosign
+    artifacts: checksum
+    signature: '${artifact}.sigstore.json'
+    args: [sign-blob, --yes, '--bundle=${signature}', '${artifact}']
 
 # What changes for the people who use Kogg: commits in no group are left out
 changelog:
