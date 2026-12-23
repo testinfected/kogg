@@ -1,5 +1,5 @@
 ---
-status: in-progress    # planned → in-progress → done
+status: done           # planned → in-progress → done
 target: —              # target release, or — when not set
 estimate: — d          # most probable (optimistic–pessimistic), in person-days
 ---
@@ -74,7 +74,7 @@ one commit, then a review.
 | --- | --- | --- |
 | 1 | Rehearse the release on a laptop | done |
 | 2 | Release from CI, on a tag | done |
-| 3 | Cut `v0.1.0-alpha.1`, and close M1 | todo |
+| 3 | Cut `v0.1.0-alpha.1`, and close M1 | done |
 
 **Step 1 — Rehearse the release on a laptop.** `just release-snapshot`
 produces what a release would publish, and publishes nothing.
@@ -115,12 +115,12 @@ next try is `v0.1.0-alpha.2`.
 - **Depends on:** step 2. GitHub may create the package as private: its
   owner then makes it public, in the settings of the package.
 - **Done when:**
-  - [ ] The image can be pulled without signing in to GitHub.
-  - [ ] On a fresh Kind cluster, `kubectl apply -f` with the address of the
+  - [x] The image can be pulled without signing in to GitHub.
+  - [x] On a fresh Kind cluster, `kubectl apply -f` with the address of the
     released `install.yaml` installs Kogg, and the Application of the README
     gets its Deployments and its Service.
-  - [ ] The manager reports the version `v0.1.0-alpha.1`.
-  - [ ] cosign verifies the image and the checksums, with the commands the
+  - [x] The manager reports the version `v0.1.0-alpha.1`.
+  - [x] cosign verifies the image and the checksums, with the commands the
     README gives.
 
 ## Out of scope

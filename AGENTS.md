@@ -4,8 +4,8 @@ This repository holds Kogg, an Open Application Model (OAM) runtime for
 Kubernetes, similar to KubeVela. It is a clean-slate implementation: not 100%
 compatible with KubeVela, it keeps the good parts with a much cleaner
 implementation and a modernized feature set (ADR-0003). Milestone
-M1 is under way (`specs/milestones/m1-first-application.md`): its specs are
-done, and its first release comes next.
+M1 is done, and released as `v0.1.0-alpha.1`. M2 comes next
+(`specs/milestones/m2-real-applications.md`): its specs are to be written.
 
 ## Where things are
 

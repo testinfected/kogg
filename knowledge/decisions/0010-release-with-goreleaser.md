@@ -3,8 +3,9 @@ type: Decision
 title: "ADR-0010: Release with GoReleaser"
 description: "Releases are cut on a vX.Y.Z tag by GoReleaser from CI: ko resolve builds the image and the install file, and GoReleaser adds the changelog, checksums, cosign signatures and the GitHub release, and later the CLI binaries."
 tags: [adr, release, build]
-generated: { by: agent/mcp, at: "2026-12-23T06:35:01Z" }
-status: draft
+generated: { by: agent/mcp, at: "2026-12-23T07:14:06Z" }
+status: stable
+decided: "2026-12-23"
 ---
 
 ## Context

@@ -2,6 +2,9 @@
 
 ## 2026-12-23
 
+* **Update** [2026-12-23T07:14:57Z]: Updated concept `decisions/0011-ci-with-just-and-mise.md`. — Accepted: every change since the first CI run, and the first release, went through it.
+* **Update** [2026-12-23T07:14:06Z]: Updated concept `project/overview.md`. — Kogg has its first release, v0.1.0-alpha.1.
+* **Update** [2026-12-23T07:14:06Z]: Updated concept `decisions/0010-release-with-goreleaser.md`. — Accepted: v0.1.0-alpha.1 was released this way, and installed from its public address.
 * **Update** [2026-12-23T06:44:28Z]: Updated concept `decisions/0011-ci-with-just-and-mise.md`. — The release workflow runs the checks of a change first, then publishes from a job of its own.
 * **Update** [2026-12-23T06:35:01Z]: Updated concept `decisions/0010-release-with-goreleaser.md`. — A release is rehearsed with just release-snapshot, in a temporary clone.
 * **Update** [2026-12-23T05:58:16Z]: Updated concept `decisions/0010-release-with-goreleaser.md`. — Images go to ghcr.io, versions are chosen by hand, signatures are keyless; ko resolves the manifests just deploy applies.

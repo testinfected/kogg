@@ -3,8 +3,9 @@ type: Decision
 title: "ADR-0011: CI with just and mise"
 description: "The CI pipeline is a set of just recipes with tools pinned by mise, run the same way locally and on GitHub Actions, whose workflows only install mise and call a recipe."
 tags: [adr, ci, build]
-generated: { by: agent/mcp, at: "2026-12-23T06:44:28Z" }
-status: draft
+generated: { by: agent/mcp, at: "2026-12-23T07:14:57Z" }
+status: stable
+decided: "2026-12-23"
 ---
 
 ## Context
