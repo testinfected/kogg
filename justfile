@@ -1,5 +1,7 @@
 #!/usr/bin/env just --justfile
 set default-script
+# A recipe fails when any command of a pipe does, not only the last one
+set script-interpreter := ['bash', '-euo', 'pipefail']
 set lazy
 set unstable
 
@@ -127,9 +129,7 @@ ci-acceptance: (ci-acceptance-on "oldest" oldest_node_image) (ci-acceptance-on "
 
 # Run the acceptance tests on a fresh cluster of their own, from a node image, each line of output labelled with the version
 [private]
-[script("bash")]
 ci-acceptance-on version image:
-    set -euo pipefail
     cluster={{ ci_cluster }}-{{ version }}
     {
         just cluster delete --cluster "${cluster}"
