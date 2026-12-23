@@ -20,8 +20,8 @@ of Applications made of components, with a clean-slate implementation and a
 smaller, modern feature set.
 
 > [!WARNING]
-> Kogg is in early development and has no release yet. Its API,
-> `kogg.io/v1alpha1`, will change.
+> Kogg is in early development: its releases are alphas, for trying it out.
+> Its API, `kogg.io/v1alpha1`, will change.
 
 ## An Application
 
@@ -57,10 +57,54 @@ The Application owns them: deleting it deletes them. An invalid Application
 is rejected when it's applied, and Kogg leaves alone any resource it didn't
 create.
 
+## Install
+
+Kogg is tested on Kubernetes 1.35 and 1.37. Install a
+[release](https://github.com/testinfected/kogg/releases) as an administrator
+of the cluster:
+
+```sh
+VERSION=v0.1.0-alpha.1
+RELEASE=https://github.com/testinfected/kogg/releases/download/$VERSION
+kubectl apply -f $RELEASE/install.yaml
+kubectl -n kogg-system rollout status deployment/kogg-manager
+```
+
+Then save the Application above as `shop.yaml`, with an image of your own for
+`mailer`, as that one doesn't exist, and apply it:
+
+```sh
+kubectl apply -f shop.yaml
+kubectl get applications,deployments,services
+```
+
+To uninstall Kogg, run `kubectl delete -f $RELEASE/install.yaml`. **This also
+deletes every Application of the cluster, and what Kogg created for them.**
+
+### Verify a release
+
+The workflow that builds a release signs its image and its checksums.
+[cosign](https://docs.sigstore.dev/cosign/) checks that they come from this
+repository, at that version:
+
+```sh
+IDENTITY=https://github.com/testinfected/kogg/.github/workflows/release.yml@refs/tags/$VERSION
+ISSUER=https://token.actions.githubusercontent.com
+
+cosign verify ghcr.io/testinfected/kogg:$VERSION \
+  --certificate-identity $IDENTITY --certificate-oidc-issuer $ISSUER
+
+curl -L --remote-name-all \
+  $RELEASE/install.yaml $RELEASE/checksums.txt $RELEASE/checksums.txt.sigstore.json
+cosign verify-blob checksums.txt --bundle checksums.txt.sigstore.json \
+  --certificate-identity $IDENTITY --certificate-oidc-issuer $ISSUER
+sha256sum --check checksums.txt
+```
+
 ## What works today
 
-Milestone [M1, First application](specs/milestones/m1-first-application.md),
-is under way:
+`v0.1.0-alpha.1` is the result of milestone
+[M1, First application](specs/milestones/m1-first-application.md):
 
 | Spec | Status |
 | --- | --- |
@@ -68,17 +112,16 @@ is under way:
 | [Application status](specs/0002-application-status/spec.md): `Ready`, `Reconciling` and `Stalled` conditions, per-component status | Done |
 | [Application lifecycle](specs/0003-application-lifecycle/spec.md): changing and removing components | Done |
 
-What is left of M1 is a first alpha release. Next comes
-[M2, Real applications](specs/milestones/m2-real-applications.md), with
-settings such as Secrets and health probes, and the component types
+Next comes [M2, Real applications](specs/milestones/m2-real-applications.md),
+with settings such as Secrets and health probes, and the component types
 `stateful` and `task`. Component definitions written by platform developers
 follow in M3 ([roadmap](specs/roadmap.md)).
 
-## Try it
+## Try the latest code
 
-Kogg runs on a local [Kind](https://kind.sigs.k8s.io) cluster, on rootless
-Podman. [mise](https://mise.jdx.dev) installs every tool at the pinned
-version, and [just](https://just.systems) runs the tasks:
+Kogg also runs from its source, on a local [Kind](https://kind.sigs.k8s.io)
+cluster, on rootless Podman. [mise](https://mise.jdx.dev) installs every tool at
+the pinned version, and [just](https://just.systems) runs the tasks:
 
 ```sh
 mise install
