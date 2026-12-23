@@ -38,7 +38,7 @@ done in `knowledge/conventions/definition-of-done.md`. In this spec, also:
 | 2 | Stop exposing a component whose ports are removed | done |
 | 3 | Delete an Application, whichever way | done |
 | 4 | Report a removal that fails | done |
-| 5 | Protect what already works: changes, and changes made by hand | todo |
+| 5 | Protect what already works: changes, and changes made by hand | done |
 | 6 | Close the feature | todo |
 
 ## Step 1 — Walking skeleton: a removed component goes, once the others are applied
@@ -162,13 +162,16 @@ Server-side apply and the watches already do this. The scenarios keep it so.
 - **Changes:**
   - **Acceptance:** the step `someone changes the image of the Deployment
     "…" to "…"`.
-  - **Controller:** none expected.
+  - **Envtest:** nothing writes to the Deployment of a component that didn't
+    change.
+  - **Controller:** none.
 - **Depends on:** —
 - **Done when:**
-  - [ ] The four scenarios pass, and are no longer tagged `@wip`.
-  - [ ] Those on changes made by hand were seen failing without the watches
-    on Deployments.
-  - [ ] `just ci` passes.
+  - [x] The four scenarios pass, and are no longer tagged `@wip`.
+  - [x] Each was seen failing. Those on changes made by hand need a Kogg that
+    does nothing more once the Application is ready: without the watches on
+    Deployments, the Application never becomes ready, and they stop there.
+  - [x] `just ci` passes.
 
 ## Step 6 — Close the feature
 

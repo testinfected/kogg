@@ -26,6 +26,7 @@ type Steps struct {
 func (s Steps) Register(sc *godog.ScenarioContext) {
 	sc.Step(`^the Deployment "([^"]*)" created without Kogg, running "([^"]*)"$`, s.createForeign)
 	sc.Step(`^the Deployment "([^"]*)" is deleted$`, s.delete)
+	sc.Step(`^someone changes the image of the Deployment "([^"]*)" to "([^"]*)"$`, s.changeImage)
 	sc.Step(`^the Deployments are:$`, s.expectDeployments)
 	sc.Step(`^there are no Deployments$`, s.expectNoDeployments)
 	sc.Step(`^the container of the Deployment "([^"]*)" has the environment:$`, s.expectEnvironment)
@@ -53,6 +54,18 @@ func (s Steps) createForeign(ctx context.Context, name, image string) error {
 // delete deletes the Deployment.
 func (s Steps) delete(ctx context.Context, name string) error {
 	return s.Client.Delete(ctx, &apps.Deployment{Name: name, Namespace: s.Namespace})
+}
+
+// changeImage changes the image of the container of the Deployment, as
+// kubectl set image does.
+func (s Steps) changeImage(ctx context.Context, name, image string) error {
+	var deployment apps.Deployment
+	if err := s.Client.Get(ctx, client.ObjectKey{Namespace: s.Namespace, Name: name}, &deployment); err != nil {
+		return err
+	}
+	read := deployment.DeepCopy()
+	deployment.Spec.Template.Spec.Containers[0].Image = image
+	return s.Client.Patch(ctx, &deployment, client.StrategicMergeFrom(read))
 }
 
 // expectDeployments checks that the Deployments of the scenario's namespace

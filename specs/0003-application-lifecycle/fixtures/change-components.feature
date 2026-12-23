@@ -2,7 +2,6 @@ Feature: Change the components of an Application
   Applying a changed Application changes what runs on the cluster. The
   components that didn't change are left as they are.
 
-  @wip
   Scenario: Changing a component changes its Deployment and its Service
     Given the application developer applied the Application "shop" with the components:
       | name | type      | image      | port |
@@ -17,7 +16,6 @@ Feature: Change the components of an Application
       | name | port | target port | protocol |
       |      | 8080 | 8080        | TCP      |
 
-  @wip
   Scenario: A component added to an Application is deployed
     Given the application developer applied the Application "shop" with the components:
       | name | type      | image      |

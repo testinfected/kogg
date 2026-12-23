@@ -537,6 +537,25 @@ func change(t *testing.T, app *v1alpha1.Application, components ...v1alpha1.Comp
 	NewWithT(t).Expect(k8s.Patch(t.Context(), app, client.MergeFrom(applied))).To(Succeed())
 }
 
+func TestUnchangedComponentIsLeftAsItIs(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	web, mailer := component("web", "nginx:1.27"), component("mailer", "registry.example.com/mailer:1.4")
+	app := shop(ns, web)
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	var deployment apps.Deployment
+	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "web"}, &deployment)
+	unchanged := deployment.ResourceVersion
+
+	change(t, app, web, mailer)
+	eventuallyOnly(t, ns, &apps.DeploymentList{}, "web", "mailer")
+	eventuallyReady(t, app, meta.ConditionFalse)
+
+	expectSame(t, &deployment)
+	g.Expect(k8s.Get(t.Context(), client.ObjectKeyFromObject(&deployment), &deployment)).To(Succeed())
+	g.Expect(deployment.ResourceVersion).To(Equal(unchanged), "resource version of web: nothing wrote to it")
+}
+
 func TestServiceOfARemovedComponentIsRemoved(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
