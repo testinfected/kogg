@@ -10,18 +10,18 @@ import (
 	"github.com/testinfected/kogg/api/v1alpha1"
 )
 
-// status returns the status of app once its components report theirs: the
+// status returns the status of app from what reconciling it found: the
 // generation it describes, its conditions and its components. A condition
 // keeps its lastTransitionTime unless its status changes (ADR-0016).
-func status(app *v1alpha1.Application, components []component) v1alpha1.ApplicationStatus {
+func status(app *v1alpha1.Application, found reconciliation) v1alpha1.ApplicationStatus {
 	s := v1alpha1.ApplicationStatus{
 		ObservedGeneration: app.Generation,
 		Conditions:         slices.Clone(app.Status.Conditions),
-		Components:         statusesOf(components),
+		Components:         statusesOf(found.components),
 	}
-	apimeta.SetStatusCondition(&s.Conditions, ready(app.Generation, components))
-	setOrRemove(&s.Conditions, v1alpha1.ReconcilingCondition, reconciling(app.Generation, components))
-	setOrRemove(&s.Conditions, v1alpha1.StalledCondition, stalled(app.Generation, components))
+	apimeta.SetStatusCondition(&s.Conditions, ready(app.Generation, found))
+	setOrRemove(&s.Conditions, v1alpha1.ReconcilingCondition, reconciling(app.Generation, found))
+	setOrRemove(&s.Conditions, v1alpha1.StalledCondition, stalled(app.Generation, found.components))
 	return s
 }
 
@@ -47,10 +47,11 @@ func statusesOf(components []component) []v1alpha1.ComponentStatus {
 
 // reconciling returns the Reconciling condition of an Application at
 // generation while the resources of some components fail to apply, or else
-// while some components roll out, and nil otherwise. An Application with a
-// conflict is stalled, and never both.
-func reconciling(generation int64, components []component) *meta.Condition {
-	if len(conflictsOf(components)) > 0 {
+// while some leftovers can't be removed, or else while some components roll
+// out, and nil otherwise. An Application with a conflict is stalled, and
+// never both.
+func reconciling(generation int64, found reconciliation) *meta.Condition {
+	if len(conflictsOf(found.components)) > 0 {
 		return nil
 	}
 	condition := &meta.Condition{
@@ -58,12 +59,17 @@ func reconciling(generation int64, components []component) *meta.Condition {
 		Status:             meta.ConditionTrue,
 		ObservedGeneration: generation,
 	}
-	if failures := failedToApply(components); len(failures) > 0 {
+	if failures := failedToApply(found.components); len(failures) > 0 {
 		condition.Reason = v1alpha1.ApplyFailedReason
 		condition.Message = "Failed to apply " + strings.Join(failures, ", ")
 		return condition
 	}
-	if rollouts := rollingOut(components); len(rollouts) > 0 {
+	if failures := failedToRemove(found.removals); len(failures) > 0 {
+		condition.Reason = v1alpha1.RemoveFailedReason
+		condition.Message = "Failed to remove " + strings.Join(failures, ", ")
+		return condition
+	}
+	if rollouts := rollingOut(found.components); len(rollouts) > 0 {
 		condition.Reason = v1alpha1.ProgressingReason
 		condition.Message = "Rolling out " + strings.Join(rollouts, ", ")
 		return condition
@@ -75,6 +81,12 @@ func reconciling(generation int64, components []component) *meta.Condition {
 // the failure, such as "mailer: Deployment: <cause>", in their order.
 func failedToApply(components []component) []string {
 	return describe(components, component.Failed, func(c component) string { return c.Name() + ": " + c.Failure() })
+}
+
+// failedToRemove returns each resource that couldn't be removed with the
+// cause, such as "Service "api": <cause>", in their order.
+func failedToRemove(removals []removal) []string {
+	return describe(removals, removal.Failed, removal.Failure)
 }
 
 // rollingOut returns each component that rolls out with its rollout, such
@@ -105,8 +117,10 @@ func conflictsOf(components []component) []string {
 }
 
 // ready returns the Ready condition of an Application at generation, true
-// when all its components are ready.
-func ready(generation int64, components []component) meta.Condition {
+// when all its components are ready and no leftover remains that couldn't be
+// removed. Components that are not ready come first: they keep the
+// application from running.
+func ready(generation int64, found reconciliation) meta.Condition {
 	condition := meta.Condition{
 		Type:               v1alpha1.ReadyCondition,
 		Status:             meta.ConditionTrue,
@@ -114,12 +128,16 @@ func ready(generation int64, components []component) meta.Condition {
 		Reason:             v1alpha1.ComponentsReadyReason,
 		Message:            "All components are ready",
 	}
-	if notReady := notReady(components); len(notReady) > 0 {
+	if notReady := notReady(found.components); len(notReady) > 0 {
 		condition.Status = meta.ConditionFalse
 		condition.Reason = v1alpha1.ComponentsNotReadyReason
 		condition.Message = "Components not ready: " + strings.Join(notReady, ", ")
+	} else if failures := failedToRemove(found.removals); len(failures) > 0 {
+		condition.Status = meta.ConditionFalse
+		condition.Reason = v1alpha1.RemoveFailedReason
+		condition.Message = "All components are ready, but failed to remove " + strings.Join(failures, ", ")
 	}
-	if len(conflictsOf(components)) > 0 {
+	if len(conflictsOf(found.components)) > 0 {
 		condition.Reason = v1alpha1.ResourceConflictReason
 	}
 	return condition
@@ -131,13 +149,12 @@ func notReady(components []component) []string {
 	return describe(components, func(c component) bool { return !c.Ready() }, component.Name)
 }
 
-// describe returns what each of the components that match says, in their
-// order.
-func describe(components []component, matches func(component) bool, says func(component) string) []string {
+// describe returns what each of the items that match says, in their order.
+func describe[T any](items []T, matches func(T) bool, says func(T) string) []string {
 	var descriptions []string
-	for _, c := range components {
-		if matches(c) {
-			descriptions = append(descriptions, says(c))
+	for _, item := range items {
+		if matches(item) {
+			descriptions = append(descriptions, says(item))
 		}
 	}
 	return descriptions

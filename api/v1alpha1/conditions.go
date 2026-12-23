@@ -34,4 +34,7 @@ const (
 	// ApplyFailedReason says that the resources of a component failed to
 	// apply.
 	ApplyFailedReason = "ApplyFailed"
+	// RemoveFailedReason says that a resource no component needs any more
+	// couldn't be removed.
+	RemoveFailedReason = "RemoveFailed"
 )

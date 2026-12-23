@@ -21,29 +21,29 @@ import (
 )
 
 // removeLeftovers removes the resources that app controls and none of its
-// components needs any more, of each kind Kogg creates (ADR-0017). One that
-// can't be removed doesn't stop the others.
-func (r *Reconciler) removeLeftovers(ctx context.Context, app *v1alpha1.Application) error {
-	return errors.Join(
-		r.removeLeftoversAmong(ctx, app, &apps.DeploymentList{}),
-		r.removeLeftoversAmong(ctx, app, &core.ServiceList{}),
-	)
+// components needs any more, of each kind Kogg creates (ADR-0017), and
+// returns each removal. One that fails doesn't stop the others. The error is
+// a failure to look for leftovers.
+func (r *Reconciler) removeLeftovers(ctx context.Context, app *v1alpha1.Application) ([]removal, error) {
+	deployments, deploymentsErr := r.removeLeftoversAmong(ctx, app, &apps.DeploymentList{})
+	services, servicesErr := r.removeLeftoversAmong(ctx, app, &core.ServiceList{})
+	return append(deployments, services...), errors.Join(deploymentsErr, servicesErr)
 }
 
 // removeLeftoversAmong removes the leftovers of app of the kind that list
-// holds.
-func (r *Reconciler) removeLeftoversAmong(ctx context.Context, app *v1alpha1.Application, list client.ObjectList) error {
+// holds, and returns each removal.
+func (r *Reconciler) removeLeftoversAmong(ctx context.Context, app *v1alpha1.Application, list client.ObjectList) ([]removal, error) {
 	if err := r.List(ctx, list, client.InNamespace(app.Namespace)); err != nil {
-		return fmt.Errorf("failed to look for leftovers in a %T: %w", list, err)
+		return nil, fmt.Errorf("failed to look for leftovers in a %T: %w", list, err)
 	}
-	var errs []error
+	var removals []removal
 	err := apimeta.EachListItem(list, func(item runtime.Object) error {
 		if resource, ok := item.(client.Object); ok && isLeftover(app, resource) {
-			errs = append(errs, r.remove(ctx, resource))
+			removals = append(removals, r.remove(ctx, resource))
 		}
 		return nil
 	})
-	return errors.Join(append(errs, err)...)
+	return removals, err
 }
 
 // isLeftover tells whether app controls resource, none of its components
@@ -71,22 +71,19 @@ func needs(c v1alpha1.Component, resource client.Object) bool {
 }
 
 // remove deletes resource as it was read, so one that was replaced or
-// handed over since is left alone. That is no error: the newer resource is
+// handed over since is left alone. That is no failure: the newer resource is
 // on its way to the cache, and its arrival reconciles the Application again.
 // Neither is one that is already gone.
-func (r *Reconciler) remove(ctx context.Context, resource client.Object) error {
+func (r *Reconciler) remove(ctx context.Context, resource client.Object) removal {
 	kind := kindOf(resource)
 	asRead := client.Preconditions{UID: new(resource.GetUID()), ResourceVersion: new(resource.GetResourceVersion())}
 	err := r.Delete(ctx, resource, asRead, client.PropagationPolicy(meta.DeletePropagationBackground))
 	if apierrors.IsConflict(err) {
 		ctrl.LoggerFrom(ctx).V(1).Info("Left a "+kind+" that changed to the next reconcile", kind, klog.KObj(resource))
-		return nil
-	}
-	if client.IgnoreNotFound(err) != nil {
-		return fmt.Errorf("failed to remove %s %q: %w", kind, resource.GetName(), err)
+		return removal{resource: resource}
 	}
 	if err == nil {
 		ctrl.LoggerFrom(ctx).Info("Removed "+kind, kind, klog.KObj(resource))
 	}
-	return nil
+	return removal{resource: resource, failure: client.IgnoreNotFound(err)}
 }

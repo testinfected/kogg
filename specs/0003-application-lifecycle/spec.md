@@ -60,8 +60,7 @@ component that no longer has ports.
   reconciling
   ([ADR-0016](../../knowledge/decisions/0016-report-status-with-kstatus-conditions.md)).
   When all its components are ready, the message says so, for example
-  `All components are ready, but the Service "api" could not be removed:
-  <cause>`.
+  `All components are ready, but failed to remove Service "api": <cause>`.
 - Kogg puts back what someone changes by hand in the fields it manages, and
   creates again a resource someone deletes. Fields it doesn't manage are
   left alone

@@ -63,18 +63,19 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		ctrl.LoggerFrom(ctx).V(1).Info("Left alone an Application that is being deleted")
 		return ctrl.Result{}, nil
 	}
-	components, err := r.reconcileComponents(ctx, &app)
-	if namespaceTerminating(err) {
+	found := r.reconcileComponents(ctx, &app)
+	if namespaceTerminating(found.Err()) {
 		ctrl.LoggerFrom(ctx).V(1).Info("Left alone an Application whose namespace is being deleted")
 		return ctrl.Result{}, nil
 	}
 	// What a blocked change was to replace keeps running (ADR-0017)
-	if !slices.ContainsFunc(components, component.Blocked) {
-		err = errors.Join(err, r.removeLeftovers(ctx, &app))
+	var err error
+	if !found.Blocked() {
+		found.removals, err = r.removeLeftovers(ctx, &app)
 	}
 	// The status says what failed, and the error, returned after it, is
 	// retried with backoff
-	return ctrl.Result{}, errors.Join(err, r.reportStatus(ctx, &app, components))
+	return ctrl.Result{}, errors.Join(found.Err(), err, r.reportStatus(ctx, &app, found))
 }
 
 // namespaceTerminating tells whether err is the refusal to create a resource
@@ -88,19 +89,13 @@ func namespaceTerminating(err error) bool {
 // reconcileComponents applies the resources of each component of app, and
 // returns what each tells about itself, in their order. A component whose
 // resources fail to apply doesn't stop the others: its failure is kept with
-// it, for its status, and returned with the others', naming the component,
-// for the logs and the retry.
-func (r *Reconciler) reconcileComponents(ctx context.Context, app *v1alpha1.Application) ([]component, error) {
+// it.
+func (r *Reconciler) reconcileComponents(ctx context.Context, app *v1alpha1.Application) reconciliation {
 	components := make([]component, 0, len(app.Spec.Components))
-	var errs []error
 	for _, c := range app.Spec.Components {
-		reconciled := r.reconcileComponent(ctx, app, c)
-		if reconciled.Failed() {
-			errs = append(errs, fmt.Errorf("failed to apply component %q: %w", c.Name, reconciled.failure))
-		}
-		components = append(components, reconciled)
+		components = append(components, r.reconcileComponent(ctx, app, c))
 	}
-	return components, errors.Join(errs...)
+	return reconciliation{components: components}
 }
 
 // reportStatus writes the status of app, unless it is the one stored, so a
@@ -108,9 +103,9 @@ func (r *Reconciler) reconcileComponents(ctx context.Context, app *v1alpha1.Appl
 // fails the write if app, read from the cache, is stale. That is no error:
 // the newer Application is on its way to the cache, and its arrival
 // reconciles it again.
-func (r *Reconciler) reportStatus(ctx context.Context, app *v1alpha1.Application, components []component) error {
+func (r *Reconciler) reportStatus(ctx context.Context, app *v1alpha1.Application, found reconciliation) error {
 	stored := app.DeepCopy()
-	app.Status = status(app, components)
+	app.Status = status(app, found)
 	if equality.Semantic.DeepEqual(stored.Status, app.Status) {
 		return nil
 	}

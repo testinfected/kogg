@@ -21,7 +21,7 @@ No type or field changes. `api/v1alpha1/conditions.go` gets one reason,
 | Condition | Status | Reason | Message |
 | --- | --- | --- | --- |
 | `Reconciling` | `True` | `RemoveFailed`, when a resource couldn't be removed; it comes before `Progressing` | `Failed to remove Service "api": <cause>`; each resource is named, separated by commas |
-| `Ready` | `False` | `RemoveFailed`, when all components are ready but a resource couldn't be removed | `All components are ready, but the Service "api" could not be removed: <cause>` |
+| `Ready` | `False` | `RemoveFailed`, when all components are ready but a resource couldn't be removed | `All components are ready, but failed to remove Service "api": <cause>`; each resource is named, as for `Reconciling` |
 
 - **When components aren't ready either**, `Ready` keeps the reason
   `ComponentsNotReady` and its message: it says first what keeps the
@@ -47,8 +47,8 @@ The flow of spec 0002, with steps 2 and 4 added:
 
 What a reconciliation found is now more than a list of components, so it
 becomes the type spec 0002 had in mind: a `reconciliation` holds the
-components and the removals that failed. The status is computed from it, and
-it gives the error to return.
+components and the removal of each leftover, failed or not. The status is
+computed from it, and it gives the error to return.
 
 ### Removing leftovers
 
@@ -68,6 +68,9 @@ and the Service of its name when it is exposed.
 - **Changed since it was read:** the preconditions fail with a conflict.
   That is no failure: the newer resource is on its way to the cache, and its
   arrival reconciles the Application again, as for the status.
+- **Failing to list them:** the error is returned, so it is logged and
+  retried, but the status doesn't report it, as it is about no resource. The
+  lists come from the cache, so this is not expected.
 - **Log:** one line at the info level for each resource removed, with its
   kind and name.
 

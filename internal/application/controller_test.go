@@ -781,34 +781,8 @@ func settle(t *testing.T, app *v1alpha1.Application) {
 func deny(t *testing.T, ns, name string) {
 	t.Helper()
 	g := NewWithT(t)
-	policy := &admission.ValidatingAdmissionPolicy{
-		Name: "deny-" + ns,
-		Spec: admission.ValidatingAdmissionPolicySpec{
-			MatchConstraints: &admission.MatchResources{ResourceRules: []admission.NamedRuleWithOperations{{
-				Operations:  []admission.OperationType{admission.Create, admission.Update},
-				APIGroups:   []string{"apps"},
-				APIVersions: []string{"v1"},
-				Resources:   []string{"deployments"},
-			}}},
-			Validations: []admission.Validation{{
-				Expression: fmt.Sprintf("!(object.metadata.namespace == %q && object.metadata.name == %q)", ns, name),
-				Message:    "denied by the test",
-			}},
-		},
-	}
-	binding := &admission.ValidatingAdmissionPolicyBinding{
-		Name: "deny-" + ns,
-		Spec: admission.ValidatingAdmissionPolicyBindingSpec{
-			PolicyName:        policy.Name,
-			ValidationActions: []admission.ValidationAction{admission.Deny},
-		},
-	}
-	g.Expect(k8s.Create(t.Context(), policy)).To(Succeed())
-	g.Expect(k8s.Create(t.Context(), binding)).To(Succeed())
-	t.Cleanup(func() {
-		_ = k8s.Delete(context.Background(), binding)
-		_ = k8s.Delete(context.Background(), policy)
-	})
+	addPolicy(t, ns, fmt.Sprintf("!(object.metadata.namespace == %q && object.metadata.name == %q)", ns, name),
+		admission.Create, admission.Update)
 
 	labels := map[string]string{"app": name}
 	deployment := &apps.Deployment{
@@ -823,6 +797,82 @@ func deny(t *testing.T, ns, name string) {
 	}
 	g.Eventually(func() error { return k8s.Create(t.Context(), deployment.DeepCopy(), client.DryRunAll) }).
 		WithTimeout(10 * time.Second).Should(MatchError(ContainSubstring("denied by the test")))
+}
+
+// denyRemoval makes the API server refuse to delete the Deployment name in
+// namespace ns, and waits until it does. It returns a function that allows
+// it again.
+func denyRemoval(t *testing.T, ns, name string) (allow func()) {
+	t.Helper()
+	allow = addPolicy(t, ns, fmt.Sprintf("!(request.namespace == %q && request.name == %q)", ns, name), admission.Delete)
+
+	deployment := &apps.Deployment{Name: name, Namespace: ns}
+	NewWithT(t).Eventually(func() error { return k8s.Delete(t.Context(), deployment, client.DryRunAll) }).
+		WithTimeout(10 * time.Second).Should(MatchError(ContainSubstring("denied by the test")))
+	return allow
+}
+
+// addPolicy adds a policy that denies these operations on Deployments unless
+// expression is true, for the time of the test. It is named after namespace
+// ns. It returns a function that removes the policy earlier.
+func addPolicy(t *testing.T, ns, expression string, operations ...admission.OperationType) (remove func()) {
+	t.Helper()
+	g := NewWithT(t)
+	policy := &admission.ValidatingAdmissionPolicy{
+		Name: "deny-" + ns,
+		Spec: admission.ValidatingAdmissionPolicySpec{
+			MatchConstraints: &admission.MatchResources{ResourceRules: []admission.NamedRuleWithOperations{{
+				Operations:  operations,
+				APIGroups:   []string{"apps"},
+				APIVersions: []string{"v1"},
+				Resources:   []string{"deployments"},
+			}}},
+			Validations: []admission.Validation{{Expression: expression, Message: "denied by the test"}},
+		},
+	}
+	binding := &admission.ValidatingAdmissionPolicyBinding{
+		Name: "deny-" + ns,
+		Spec: admission.ValidatingAdmissionPolicyBindingSpec{
+			PolicyName:        policy.Name,
+			ValidationActions: []admission.ValidationAction{admission.Deny},
+		},
+	}
+	g.Expect(k8s.Create(t.Context(), policy)).To(Succeed())
+	g.Expect(k8s.Create(t.Context(), binding)).To(Succeed())
+	remove = func() {
+		_ = k8s.Delete(context.Background(), binding)
+		_ = k8s.Delete(context.Background(), policy)
+	}
+	t.Cleanup(remove)
+	return remove
+}
+
+func TestApplicationIsNotReadyUntilItsLeftoversAreRemoved(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	web, api := component("web", "nginx:1.27"), component("api", "nginx:1.27")
+	app := shop(ns, web, api)
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	rollOut(t, client.ObjectKey{Namespace: ns, Name: "web"})
+	rollOut(t, client.ObjectKey{Namespace: ns, Name: "api"})
+	eventuallyReady(t, app, meta.ConditionTrue)
+	allow := denyRemoval(t, ns, "api")
+
+	change(t, app, web)
+
+	g.Eventually(func(g Gomega) {
+		g.Expect(k8s.Get(t.Context(), client.ObjectKeyFromObject(app), app)).To(Succeed())
+		g.Expect(apimeta.FindStatusCondition(app.Status.Conditions, v1alpha1.ReconcilingCondition)).To(HaveValue(And(
+			HaveField("Reason", v1alpha1.RemoveFailedReason),
+			HaveField("Message", HavePrefix(`Failed to remove Deployment "api": deployments.apps "api" is forbidden`)),
+		)), "Reconciling condition of the Application")
+	}).WithTimeout(10 * time.Second).Should(Succeed())
+	eventuallyReady(t, app, meta.ConditionFalse)
+
+	allow()
+
+	eventuallyOnly(t, ns, &apps.DeploymentList{}, "web")
+	eventuallyReady(t, app, meta.ConditionTrue)
 }
 
 func TestStatusIsWrittenOnlyWhenItChanges(t *testing.T) {

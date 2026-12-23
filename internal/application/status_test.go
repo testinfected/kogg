@@ -10,6 +10,7 @@ import (
 	core "k8s.io/api/core/v1"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/testinfected/kogg/api/v1alpha1"
 	"github.com/testinfected/kogg/internal/component/stateless"
@@ -22,6 +23,11 @@ func shop(conditions ...meta.Condition) *v1alpha1.Application {
 		Generation: 3,
 		Status:     v1alpha1.ApplicationStatus{Conditions: conditions},
 	}
+}
+
+// found returns a reconciliation that found components.
+func found(components ...component) reconciliation {
+	return reconciliation{components: components}
 }
 
 func readyComponent(name string) component {
@@ -48,10 +54,16 @@ func conflictingComponent(name string, with conflict) component {
 	return component{status: v1alpha1.ComponentStatus{Name: name}, conflict: &with}
 }
 
+// denied returns the failed removal of resource, which an admission webhook
+// denied.
+func denied(resource client.Object) removal {
+	return removal{resource: resource, failure: errors.New("admission webhook denied the request")}
+}
+
 func TestStatusDescribesTheGenerationOfTheApplication(t *testing.T) {
 	g := NewWithT(t)
 
-	s := status(shop(), []component{readyComponent("web")})
+	s := status(shop(), found(readyComponent("web")))
 
 	g.Expect(s.ObservedGeneration).To(BeEquivalentTo(3))
 	g.Expect(s.Conditions).To(HaveExactElements(HaveField("ObservedGeneration", BeEquivalentTo(3))))
@@ -59,9 +71,8 @@ func TestStatusDescribesTheGenerationOfTheApplication(t *testing.T) {
 
 func TestStatusReportsTheComponents(t *testing.T) {
 	g := NewWithT(t)
-	components := []component{readyComponent("web"), notReadyComponent("mailer")}
 
-	s := status(shop(), components)
+	s := status(shop(), found(readyComponent("web"), notReadyComponent("mailer")))
 
 	g.Expect(s.Components).To(Equal([]v1alpha1.ComponentStatus{{Name: "web", Ready: true}, {Name: "mailer"}}))
 }
@@ -69,7 +80,7 @@ func TestStatusReportsTheComponents(t *testing.T) {
 func TestApplicationIsReadyWhenAllItsComponentsAre(t *testing.T) {
 	g := NewWithT(t)
 
-	s := status(shop(), []component{readyComponent("web"), readyComponent("mailer")})
+	s := status(shop(), found(readyComponent("web"), readyComponent("mailer")))
 
 	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.ReadyCondition)).To(HaveValue(And(
 		HaveField("Status", Equal(meta.ConditionTrue)),
@@ -80,7 +91,7 @@ func TestApplicationIsReadyWhenAllItsComponentsAre(t *testing.T) {
 func TestApplicationIsNotReadyWhileAComponentIsNot(t *testing.T) {
 	g := NewWithT(t)
 
-	s := status(shop(), []component{notReadyComponent("web"), readyComponent("cache"), notReadyComponent("mailer")})
+	s := status(shop(), found(notReadyComponent("web"), readyComponent("cache"), notReadyComponent("mailer")))
 
 	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.ReadyCondition)).To(HaveValue(And(
 		HaveField("Status", Equal(meta.ConditionFalse)),
@@ -89,12 +100,27 @@ func TestApplicationIsNotReadyWhileAComponentIsNot(t *testing.T) {
 	)))
 }
 
+func TestApplicationIsNotReadyWhileALeftoverCannotBeRemoved(t *testing.T) {
+	g := NewWithT(t)
+
+	s := status(shop(), reconciliation{
+		components: []component{readyComponent("web")},
+		removals:   []removal{denied(&core.Service{Name: "api"})},
+	})
+
+	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.ReadyCondition)).To(HaveValue(And(
+		HaveField("Status", Equal(meta.ConditionFalse)),
+		HaveField("Reason", Equal(v1alpha1.RemoveFailedReason)),
+		HaveField("Message", Equal(`All components are ready, but failed to remove Service "api": admission webhook denied the request`)),
+	)))
+}
+
 func TestApplicationIsReconcilingWhileAComponentRollsOut(t *testing.T) {
 	g := NewWithT(t)
 
 	rollout := stateless.Rollout{Updated: 1, Desired: 2}
 
-	s := status(shop(), []component{readyComponent("cache"), rollingOutComponent("web", rollout)})
+	s := status(shop(), found(readyComponent("cache"), rollingOutComponent("web", rollout)))
 
 	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.ReconcilingCondition)).To(HaveValue(And(
 		HaveField("Status", Equal(meta.ConditionTrue)),
@@ -108,7 +134,7 @@ func TestReconcilingNamesEachComponentThatRollsOutWithItsRollout(t *testing.T) {
 	web := stateless.Rollout{Updated: 1, Desired: 2}
 	mailer := stateless.Rollout{Updated: 1, Desired: 1, Old: 1}
 
-	s := status(shop(), []component{rollingOutComponent("web", web), readyComponent("cache"), rollingOutComponent("mailer", mailer)})
+	s := status(shop(), found(rollingOutComponent("web", web), readyComponent("cache"), rollingOutComponent("mailer", mailer)))
 
 	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.ReconcilingCondition)).To(HaveValue(
 		HaveField("Message", Equal("Rolling out web ("+web.String()+"), mailer ("+mailer.String()+")")),
@@ -118,7 +144,7 @@ func TestReconcilingNamesEachComponentThatRollsOutWithItsRollout(t *testing.T) {
 func TestApplicationIsReconcilingWhileAComponentFailsToApply(t *testing.T) {
 	g := NewWithT(t)
 
-	s := status(shop(), []component{readyComponent("web"), failedComponent("mailer", errors.New("admission webhook denied the request"))})
+	s := status(shop(), found(readyComponent("web"), failedComponent("mailer", errors.New("admission webhook denied the request"))))
 
 	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.ReconcilingCondition)).To(HaveValue(And(
 		HaveField("Status", Equal(meta.ConditionTrue)),
@@ -130,10 +156,10 @@ func TestApplicationIsReconcilingWhileAComponentFailsToApply(t *testing.T) {
 func TestApplyFailureTakesPrecedenceOverRollouts(t *testing.T) {
 	g := NewWithT(t)
 
-	s := status(shop(), []component{
+	s := status(shop(), found(
 		rollingOutComponent("web", stateless.Rollout{Updated: 1, Desired: 2}),
 		failedComponent("mailer", errors.New("admission webhook denied the request")),
-	})
+	))
 
 	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.ReconcilingCondition)).To(HaveValue(And(
 		HaveField("Reason", Equal(v1alpha1.ApplyFailedReason)),
@@ -141,11 +167,77 @@ func TestApplyFailureTakesPrecedenceOverRollouts(t *testing.T) {
 	)))
 }
 
+func TestApplicationIsReconcilingWhileALeftoverCannotBeRemoved(t *testing.T) {
+	g := NewWithT(t)
+
+	s := status(shop(), reconciliation{
+		components: []component{readyComponent("web")},
+		removals:   []removal{denied(&core.Service{Name: "api"})},
+	})
+
+	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.ReconcilingCondition)).To(HaveValue(And(
+		HaveField("Status", Equal(meta.ConditionTrue)),
+		HaveField("Reason", Equal(v1alpha1.RemoveFailedReason)),
+		HaveField("Message", Equal(`Failed to remove Service "api": admission webhook denied the request`)),
+	)))
+}
+
+func TestComponentsNotReadyTakePrecedenceOverAFailedRemoval(t *testing.T) {
+	g := NewWithT(t)
+
+	s := status(shop(), reconciliation{
+		components: []component{notReadyComponent("web")},
+		removals:   []removal{denied(&core.Service{Name: "api"})},
+	})
+
+	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.ReadyCondition)).To(HaveValue(And(
+		HaveField("Reason", Equal(v1alpha1.ComponentsNotReadyReason)),
+		HaveField("Message", Equal("Components not ready: web")),
+	)))
+	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.ReconcilingCondition)).To(HaveValue(
+		HaveField("Reason", Equal(v1alpha1.RemoveFailedReason)),
+	))
+}
+
+func TestFailedRemovalTakesPrecedenceOverRollouts(t *testing.T) {
+	g := NewWithT(t)
+	service := denied(&core.Service{Name: "api"})
+
+	s := status(shop(), reconciliation{
+		components: []component{rollingOutComponent("web", stateless.Rollout{Updated: 1, Desired: 2})},
+		removals:   []removal{service},
+	})
+
+	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.ReconcilingCondition)).To(HaveValue(And(
+		HaveField("Reason", Equal(v1alpha1.RemoveFailedReason)),
+		HaveField("Message", Equal("Failed to remove "+service.Failure())),
+	)))
+}
+
+func TestConditionsNameEachResourceThatCannotBeRemoved(t *testing.T) {
+	g := NewWithT(t)
+	deployment := denied(&apps.Deployment{Name: "api"})
+	service := denied(&core.Service{Name: "api"})
+
+	s := status(shop(), reconciliation{
+		components: []component{readyComponent("web")},
+		removals:   []removal{deployment, service},
+	})
+
+	both := deployment.Failure() + ", " + service.Failure()
+	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.ReconcilingCondition)).To(HaveValue(
+		HaveField("Message", Equal("Failed to remove "+both)),
+	))
+	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.ReadyCondition)).To(HaveValue(
+		HaveField("Message", Equal("All components are ready, but failed to remove "+both)),
+	))
+}
+
 func TestApplicationIsNoLongerReconcilingOnceEveryComponentHasRolledOut(t *testing.T) {
 	g := NewWithT(t)
 	app := shop(meta.Condition{Type: v1alpha1.ReconcilingCondition, Status: meta.ConditionTrue})
 
-	s := status(app, []component{readyComponent("web")})
+	s := status(app, found(readyComponent("web")))
 
 	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.ReconcilingCondition)).To(BeNil())
 }
@@ -153,7 +245,7 @@ func TestApplicationIsNoLongerReconcilingOnceEveryComponentHasRolledOut(t *testi
 func TestApplicationIsNotReadyBecauseOfAConflict(t *testing.T) {
 	g := NewWithT(t)
 
-	s := status(shop(), []component{notReadyComponent("mailer"), conflictingComponent("web", conflict{&apps.Deployment{Name: "web"}})})
+	s := status(shop(), found(notReadyComponent("mailer"), conflictingComponent("web", conflict{&apps.Deployment{Name: "web"}})))
 
 	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.ReadyCondition)).To(HaveValue(And(
 		HaveField("Status", Equal(meta.ConditionFalse)),
@@ -165,7 +257,7 @@ func TestApplicationIsNotReadyBecauseOfAConflict(t *testing.T) {
 func TestApplicationIsStalledWhileAComponentHasAConflict(t *testing.T) {
 	g := NewWithT(t)
 
-	s := status(shop(), []component{readyComponent("cache"), conflictingComponent("web", conflict{&apps.Deployment{Name: "web"}})})
+	s := status(shop(), found(readyComponent("cache"), conflictingComponent("web", conflict{&apps.Deployment{Name: "web"}})))
 
 	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.StalledCondition)).To(HaveValue(And(
 		HaveField("Status", Equal(meta.ConditionTrue)),
@@ -180,7 +272,7 @@ func TestStalledNamesEachResourceInTheWay(t *testing.T) {
 	web := conflict{&apps.Deployment{Name: "web"}}
 	mailer := conflict{&core.Service{Name: "mailer"}}
 
-	s := status(shop(), []component{conflictingComponent("web", web), readyComponent("cache"), conflictingComponent("mailer", mailer)})
+	s := status(shop(), found(conflictingComponent("web", web), readyComponent("cache"), conflictingComponent("mailer", mailer)))
 
 	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.StalledCondition)).To(HaveValue(
 		HaveField("Message", Equal(web.String()+", "+mailer.String())),
@@ -190,11 +282,11 @@ func TestStalledNamesEachResourceInTheWay(t *testing.T) {
 func TestStalledApplicationIsNotReconciling(t *testing.T) {
 	g := NewWithT(t)
 
-	s := status(shop(), []component{
+	s := status(shop(), found(
 		rollingOutComponent("cache", stateless.Rollout{Updated: 1, Desired: 2}),
 		failedComponent("mailer", errors.New("admission webhook denied the request")),
 		conflictingComponent("web", conflict{&apps.Deployment{Name: "web"}}),
-	})
+	))
 
 	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.StalledCondition)).NotTo(BeNil())
 	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.ReconcilingCondition)).To(BeNil())
@@ -204,7 +296,7 @@ func TestApplicationIsNoLongerStalledOnceTheConflictIsGone(t *testing.T) {
 	g := NewWithT(t)
 	app := shop(meta.Condition{Type: v1alpha1.StalledCondition, Status: meta.ConditionTrue})
 
-	s := status(app, []component{readyComponent("web")})
+	s := status(app, found(readyComponent("web")))
 
 	g.Expect(apimeta.FindStatusCondition(s.Conditions, v1alpha1.StalledCondition)).To(BeNil())
 }
@@ -218,7 +310,7 @@ func TestReadyKeepsItsTransitionTimeWhileItsStatusHolds(t *testing.T) {
 		LastTransitionTime: since,
 	})
 
-	s := status(app, []component{readyComponent("web")})
+	s := status(app, found(readyComponent("web")))
 
 	g.Expect(s.Conditions).To(HaveExactElements(HaveField("LastTransitionTime", Equal(since))))
 }
@@ -227,7 +319,7 @@ func TestStatusLeavesTheConditionsOfTheApplicationUnchanged(t *testing.T) {
 	g := NewWithT(t)
 	app := shop(meta.Condition{Type: v1alpha1.ReadyCondition, Status: meta.ConditionTrue})
 
-	status(app, []component{notReadyComponent("web")})
+	status(app, found(notReadyComponent("web")))
 
 	g.Expect(app.Status.Conditions).To(HaveExactElements(HaveField("Status", Equal(meta.ConditionTrue))))
 }

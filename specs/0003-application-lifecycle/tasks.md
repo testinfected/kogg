@@ -27,7 +27,7 @@ done in `knowledge/conventions/definition-of-done.md`. In this spec, also:
 | How Kogg finds leftovers, and when it removes them | Decided in the plan: list what the Application controls, once every component is applied ([ADR-0017](../../knowledge/decisions/0017-remove-what-an-application-no-longer-needs.md), proposed) | step 1 |
 | Where the protection of a blocked change goes | Decided: in step 1, so no step removes what still has to run | step 1 |
 | Whether a condition says that the Application is being deleted | Decided in the [plan](plan.md#no-condition-for-the-deletion): no, until Kogg has deletion work of its own | step 3 |
-| Shape of the `reconciliation` type | Its components and the removals that failed; settled with the first test that needs it | step 4 |
+| Shape of the `reconciliation` type | Decided: its components and the removal of each leftover, each telling whether it failed | step 4 |
 
 ## Steps
 
@@ -37,7 +37,7 @@ done in `knowledge/conventions/definition-of-done.md`. In this spec, also:
 | 1 | Walking skeleton: a removed component goes, once the others are applied | done |
 | 2 | Stop exposing a component whose ports are removed | done |
 | 3 | Delete an Application, whichever way | done |
-| 4 | Report a removal that fails | todo |
+| 4 | Report a removal that fails | done |
 | 5 | Protect what already works: changes, and changes made by hand | todo |
 | 6 | Close the feature | todo |
 
@@ -128,8 +128,8 @@ resources again as they were deleted, and the deletion never finished.
 
 ## Step 4 — Report a removal that fails
 
-Until now, a failed removal is only in the logs, and the Application may say
-it is ready.
+Until this step, a failed removal was only in the logs, and the Application
+could say it was ready.
 
 - **Covers:** the rule on a resource that can't be removed. It has no
   scenario, as making a removal fail takes a policy on the cluster: envtest
@@ -137,19 +137,19 @@ it is ready.
 - **Changes:**
   - **API:** the reason `RemoveFailed`.
   - **Controller:** the `reconciliation` type holds the components and the
-    removals that failed, and gives the error to return. The status is
+    removal of each leftover, and gives the error to return. The status is
     computed from it, with the conditions of the
     [plan](plan.md#api).
 - **Depends on:** step 1.
 - **Done when:**
-  - [ ] Unit tests cover each row of the plan's table, a component that is
+  - [x] Unit tests cover each row of the plan's table, a component that is
     not ready at the same time, one that rolls out, and several failures.
-  - [ ] Envtest shows a removal denied by an admission policy: the
+  - [x] Envtest shows a removal denied by an admission policy: the
     Application is reconciling and not ready, with the message of the spec,
     then ready once the policy is gone and the leftover removed.
-  - [ ] By hand on the Kind cluster: `kubectl wait --for=condition=Ready`
+  - [x] By hand on the Kind cluster: `kubectl wait --for=condition=Ready`
     waits while a removal is denied.
-  - [ ] `just ci` passes.
+  - [x] `just ci` passes.
 
 ## Step 5 — Protect what already works: changes, and changes made by hand
 

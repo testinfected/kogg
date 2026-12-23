@@ -1,6 +1,8 @@
 package application
 
 import (
+	"fmt"
+
 	"github.com/testinfected/kogg/api/v1alpha1"
 	"github.com/testinfected/kogg/internal/component/stateless"
 )
@@ -56,6 +58,15 @@ func (c component) Failed() bool {
 // it has Failed.
 func (c component) Failure() string {
 	return c.failure.Error()
+}
+
+// Err returns the failure of the component as an error that names it, or nil
+// when it hasn't Failed.
+func (c component) Err() error {
+	if !c.Failed() {
+		return nil
+	}
+	return fmt.Errorf("failed to apply component %q: %w", c.Name(), c.failure)
 }
 
 // Blocked tells whether a conflict or a failure kept the component from
