@@ -30,6 +30,10 @@ func Connect(kubeconfig string) (*Cluster, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to read kubeconfig %s: %w", kubeconfig, err)
 	}
+	// By default the client holds requests back beyond a few per second.
+	// Scenarios running at once would then look at the cluster less often
+	// than their checks say
+	cfg.QPS = -1
 	httpClient, err := rest.HTTPClientFor(cfg)
 	if err != nil {
 		return nil, err

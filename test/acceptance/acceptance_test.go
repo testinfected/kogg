@@ -14,6 +14,10 @@ import (
 	"github.com/testinfected/kogg/test/acceptance/harness"
 )
 
+// concurrency is how many scenarios run at once. They mostly wait, but CI
+// runs the suite on two clusters at the same time, on a small machine.
+const concurrency = 4
+
 func TestFixtures(t *testing.T) {
 	kubeconfig := os.Getenv("KUBECONFIG")
 	if kubeconfig == "" {
@@ -34,11 +38,12 @@ func TestFixtures(t *testing.T) {
 			newScenario(c).register(sc)
 		},
 		Options: &godog.Options{
-			Format:   "pretty",
-			Paths:    fixtures,
-			Tags:     "~@wip",
-			Strict:   true,
-			TestingT: t,
+			Format:      "pretty",
+			Paths:       fixtures,
+			Tags:        "~@wip",
+			Strict:      true,
+			Concurrency: concurrency,
+			TestingT:    t,
 		},
 	}
 	if suite.Run() != 0 {

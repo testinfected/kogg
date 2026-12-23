@@ -55,13 +55,16 @@ func (s scenario) createNamespace(ctx context.Context, _ *godog.Scenario) (conte
 }
 
 // cleanUp deletes the scenario's namespace. When the scenario failed, it
-// first prints what the namespace holds, and keeps the namespace if
-// KEEP_NAMESPACE is set.
+// first logs what the namespace holds, and keeps the namespace if
+// KEEP_NAMESPACE is set. It logs to the test of the scenario: what is
+// printed could pass for the output of another one, running at the same
+// time, and be hidden with it.
 func (s scenario) cleanUp(ctx context.Context, sc *godog.Scenario, err error) (context.Context, error) {
 	if err != nil {
-		fmt.Print(s.dump(ctx, sc.Name))
+		t := godog.T(ctx)
+		t.Log(s.dump(ctx, sc.Name))
 		if os.Getenv("KEEP_NAMESPACE") != "" {
-			fmt.Printf("Kept namespace %s of scenario %q\n", s.Namespace, sc.Name)
+			t.Logf("Kept namespace %s of scenario %q", s.Namespace, sc.Name)
 			return ctx, nil
 		}
 	}
@@ -70,7 +73,8 @@ func (s scenario) cleanUp(ctx context.Context, sc *godog.Scenario, err error) (c
 }
 
 // dump returns the Applications, events and Deployments of the scenario's
-// namespace, and the manager's latest logs.
+// namespace, and what the manager logged about it: other scenarios run at
+// the same time.
 func (s scenario) dump(ctx context.Context, name string) string {
 	var w strings.Builder
 	fmt.Fprintf(&w, "\n=== Scenario %q failed, in namespace %s\n", name, s.Namespace)
@@ -108,15 +112,25 @@ func (s scenario) dump(ctx context.Context, name string) string {
 		return w.String()
 	}
 	for _, pod := range pods.Items {
-		logs, err := s.Clientset.CoreV1().Pods(managerNamespace).
-			GetLogs(pod.Name, &core.PodLogOptions{TailLines: new(int64(50))}).DoRaw(ctx)
+		logs, err := s.Clientset.CoreV1().Pods(managerNamespace).GetLogs(pod.Name, &core.PodLogOptions{}).DoRaw(ctx)
 		if err != nil {
 			fmt.Fprintln(&w, err)
 			continue
 		}
-		fmt.Fprintf(&w, "%s:\n%s\n", pod.Name, logs)
+		fmt.Fprintf(&w, "%s:\n%s\n", pod.Name, linesAbout(s.Namespace, string(logs)))
 	}
 	return w.String()
+}
+
+// linesAbout returns the lines of logs that mention namespace.
+func linesAbout(namespace, logs string) string {
+	var lines strings.Builder
+	for line := range strings.Lines(logs) {
+		if strings.Contains(line, namespace) {
+			lines.WriteString(line)
+		}
+	}
+	return lines.String()
 }
 
 func section(w *strings.Builder, title string, obj any, err error) {
