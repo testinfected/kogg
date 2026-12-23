@@ -102,7 +102,8 @@ func (r *Reconciler) reconcileComponents(ctx context.Context, app *v1alpha1.Appl
 // status write doesn't start another one (ADR-0016). The optimistic lock
 // fails the write if app, read from the cache, is stale. That is no error:
 // the newer Application is on its way to the cache, and its arrival
-// reconciles it again.
+// reconciles it again. Neither is an Application deleted since it was read:
+// it has no status to write any more.
 func (r *Reconciler) reportStatus(ctx context.Context, app *v1alpha1.Application, found reconciliation) error {
 	stored := app.DeepCopy()
 	app.Status = status(app, found)
@@ -112,6 +113,10 @@ func (r *Reconciler) reportStatus(ctx context.Context, app *v1alpha1.Application
 	err := r.Status().Patch(ctx, app, client.MergeFromWithOptions(stored, client.MergeFromWithOptimisticLock{}))
 	if apierrors.IsConflict(err) {
 		ctrl.LoggerFrom(ctx).V(1).Info("Left the status of a stale Application to the next reconcile")
+		return nil
+	}
+	if apierrors.IsNotFound(err) {
+		ctrl.LoggerFrom(ctx).V(1).Info("Left the status of an Application that is gone")
 		return nil
 	}
 	if err != nil {

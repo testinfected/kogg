@@ -890,6 +890,38 @@ func TestStatusIsWrittenOnlyWhenItChanges(t *testing.T) {
 	}).WithTimeout(2 * time.Second).Should(Succeed())
 }
 
+func TestApplicationDeletedBeforeItsStatusIsWrittenIsNoFailure(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	app := shop(ns, component("web", "nginx:1.27"))
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+
+	reconciler := &application.Reconciler{Client: &deletedOnceRead{Client: k8s}}
+	_, err := reconciler.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(app)})
+
+	g.Expect(err).NotTo(HaveOccurred())
+}
+
+// deletedOnceRead is a client that deletes an Application as soon as it has
+// read it, as someone else could. It reads it without its status, which is
+// then still to be written: the controller that runs may have written it
+// already.
+type deletedOnceRead struct {
+	client.Client
+}
+
+func (d *deletedOnceRead) Get(ctx context.Context, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+	if err := d.Client.Get(ctx, key, obj, opts...); err != nil {
+		return err
+	}
+	app, ok := obj.(*v1alpha1.Application)
+	if !ok {
+		return nil
+	}
+	app.Status = v1alpha1.ApplicationStatus{}
+	return d.Delete(ctx, app.DeepCopy())
+}
+
 func TestApplicationIsLeftAloneOnceItsNamespaceIsBeingDeleted(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
