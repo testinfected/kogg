@@ -1,0 +1,42 @@
+# A release of Kogg (ADR-0010): `just release-snapshot` rehearses it
+version: 2
+project_name: kogg
+
+# Under bin/, which git ignores: a release needs a clean repository
+dist: bin/release
+
+# Builds the image, and writes the install file that names it by digest. The
+# recipes say in PUBLISH whether to push the image
+before:
+  hooks:
+    - just install-file {{ .Tag }} {{ .Env.PUBLISH }}
+
+# ko builds the manager, and there is no CLI yet
+builds:
+  - skip: true
+
+checksum:
+  name_template: checksums.txt
+  extra_files:
+    - glob: bin/install.yaml
+
+# What changes for the people who use Kogg: commits in no group are left out
+changelog:
+  use: git
+  abbrev: 7
+  groups:
+    - title: Features
+      regexp: '^.*?feat(\(.+\))??!?:.+$'
+      order: 0
+    - title: Fixes
+      regexp: '^.*?fix(\(.+\))??!?:.+$'
+      order: 1
+  filters:
+    exclude:
+      - '^fix\(test\):'
+
+release:
+  # v0.1.0-alpha.1 is a pre-release, v0.1.0 is not
+  prerelease: auto
+  extra_files:
+    - glob: bin/install.yaml

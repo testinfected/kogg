@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+* **Update** [2026-12-23T06:35:01Z]: Updated concept `decisions/0010-release-with-goreleaser.md`. — A release is rehearsed with just release-snapshot, in a temporary clone.
 * **Update** [2026-12-23T05:58:16Z]: Updated concept `decisions/0010-release-with-goreleaser.md`. — Images go to ghcr.io, versions are chosen by hand, signatures are keyless; ko resolves the manifests just deploy applies.
 * **Update** [2026-12-23T04:58:24Z]: Updated concept `project/open-questions.md`. — Whether listing what an Application controls is still enough once definitions create any kind.
 * **Update** [2026-12-23T04:58:24Z]: Updated concept `project/overview.md`. — What Kogg does today, now that there is code.

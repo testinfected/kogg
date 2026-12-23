@@ -3,7 +3,7 @@ type: Decision
 title: "ADR-0010: Release with GoReleaser"
 description: "Releases are cut on a vX.Y.Z tag by GoReleaser from CI: ko resolve builds the image and the install file, and GoReleaser adds the changelog, checksums, cosign signatures and the GitHub release, and later the CLI binaries."
 tags: [adr, release, build]
-generated: { by: agent/mcp, at: "2026-12-23T05:58:16Z" }
+generated: { by: agent/mcp, at: "2026-12-23T06:35:01Z" }
 status: draft
 ---
 
@@ -74,4 +74,6 @@ version tag `vX.Y.Z`:
   permission to write releases and packages, and to ask GitHub for the
   identity cosign signs with, but no stored secret.
 - Releases depend on CI ([ADR-0011](0011-ci-with-just-and-mise.md)), and
-  can be rehearsed locally with `goreleaser release --snapshot`.
+  can be rehearsed locally with `just release-snapshot`. It runs a real
+  release without publishing, in a temporary clone with a tag of its own, as
+  GoReleaser writes no release notes with `--snapshot`.

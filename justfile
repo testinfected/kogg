@@ -20,6 +20,9 @@ use_envtest(print) := shell(f'{{ bin_dir }}/setup-envtest use {{ kube_version(mo
 # The manifests to install, in the order they apply: the namespace first
 install_manifests := "-f config/namespace.yaml -f config/crd -f config/rbac -f config/manager"
 
+# The manager image of a release (ADR-0010)
+release_image := "ghcr.io/testinfected/kogg"
+
 # The cluster `just ci` creates and deletes, apart from the one you work with
 # The CI clusters are named after this, and the version they test
 ci_cluster := "kogg-ci"
@@ -35,12 +38,13 @@ mod cluster "just/cluster.just"
 _:
     just --list --list-submodules
 
-# Lint the knowledge bundle, the specs, the Go code and the GitHub workflows
+# Lint the knowledge bundle, the specs, the Go code, the GitHub workflows and the release
 lint:
     okf validate knowledge --strict
     rumdl check knowledge specs README.md
     golangci-lint run --build-tags acceptance
     actionlint
+    goreleaser check --quiet
 
 # Build the manager binary into bin/
 build: bin-dir
@@ -118,6 +122,24 @@ ci-runner:
     # Later steps reach the user's systemd and Podman socket, which ko builds into
     echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "${GITHUB_ENV:-/dev/null}"
     XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user start podman.socket
+
+# Rehearse the release of the last commit, without publishing anything: the result is in bin/release-snapshot
+release-snapshot tag="v0.0.0-snapshot":
+    # goreleaser --snapshot writes no release notes: do a real release, in a clone with a tag of its own
+    clone=$(mktemp -d)
+    trap 'rm -rf "${clone}"' EXIT
+    git clone --quiet {{ justfile_directory() }} "${clone}"
+    cd "${clone}"
+    git -c tag.gpgSign=false tag {{ tag }}
+    MISE_TRUSTED_CONFIG_PATHS="${clone}" PUBLISH=false goreleaser release --clean --skip=publish,announce
+    rm -rf {{ bin_dir }}/release-snapshot
+    mkdir -p {{ bin_dir }}/release-snapshot
+    cp bin/install.yaml bin/release/checksums.txt bin/release/CHANGELOG.md {{ bin_dir }}/release-snapshot
+
+# Build the image of a release and write bin/install.yaml, which names it by digest: push says whether to publish the image
+[private]
+install-file tag push: bin-dir
+    KO_DOCKER_REPO={{ release_image }} ko resolve {{ install_manifests }} --bare --platform=linux/amd64,linux/arm64 --tags {{ tag }} --push={{ push }} > {{ bin_dir }}/install.yaml
 
 # Run every check a change must pass, the acceptance tests on fresh clusters of their own, with the oldest and newest supported Kubernetes
 ci: lint test ci-acceptance

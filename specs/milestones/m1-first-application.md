@@ -72,32 +72,32 @@ one commit, then a review.
 
 | Step | Title | Status |
 | --- | --- | --- |
-| 1 | Rehearse the release on a laptop | todo |
+| 1 | Rehearse the release on a laptop | done |
 | 2 | Release from CI, on a tag | todo |
 | 3 | Cut `v0.1.0-alpha.1`, and close M1 | todo |
 
 **Step 1 — Rehearse the release on a laptop.** `just release-snapshot`
 produces what a release would publish, and publishes nothing.
 
-- **Changes:** GoReleaser and cosign in `mise.toml`; the GoReleaser
-  configuration, with the changelog grouped by commit type, the checksums,
-  and alphas marked as pre-releases; the recipe `release-snapshot`;
-  `install.yaml` resolved from the manifests `just deploy` applies.
+- **Changes:** GoReleaser in `mise.toml`; the GoReleaser configuration, with the
+  changelog grouped by commit type, the checksums, and alphas marked as
+  pre-releases; the recipe `release-snapshot`; `install.yaml` resolved from the
+  manifests `just deploy` applies.
 - **Done when:**
-  - [ ] `just release-snapshot` gives an `install.yaml`, its checksum and the
+  - [x] `just release-snapshot` gives an `install.yaml`, its checksum and the
     release notes, and pushes nothing.
-  - [ ] The image is built for `amd64` and `arm64`, and `install.yaml` names
+  - [x] The image is built for `amd64` and `arm64`, and `install.yaml` names
     it by digest.
-  - [ ] `just lint` checks the GoReleaser configuration, and `just ci`
+  - [x] `just lint` checks the GoReleaser configuration, and `just ci`
     passes.
 
 **Step 2 — Release from CI, on a tag.** Pushing a tag `vX.Y.Z` runs
 everything `just ci` runs, then publishes.
 
 - **Changes:** the recipe `release`, which refuses to run outside CI; a
-  workflow for tags that calls it, with only the permissions it needs; the
-  image pushed to `ghcr.io/testinfected/kogg`; the image and the checksums
-  signed.
+  workflow for tags that calls it, with only the permissions it needs; cosign
+  in `mise.toml`; the image pushed to `ghcr.io/testinfected/kogg`; the image
+  and the checksums signed.
 - **Depends on:** step 1.
 - **Done when:**
   - [ ] The workflow passes `just lint`, and holds no logic of its own.
