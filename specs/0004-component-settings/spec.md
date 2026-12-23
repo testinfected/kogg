@@ -59,8 +59,9 @@ spec:
             limit: 256Mi
 ```
 
-Every setting is optional, so the Applications of M1 work unchanged, except
-those with a variable that has no value: it now has to say `value: ""`.
+Every setting is optional, and the Applications of M1 keep working. Only a
+variable without a value is no longer accepted in a new Application: it has to
+say `value: ""`.
 
 ## Stories
 
@@ -102,7 +103,7 @@ those with a variable that has no value: it now has to say `value: ""`.
   - `timeout`, the time a check may take, `1s` unless given;
   - `failures`, how many checks in a row must fail, `3` unless given.
 - Durations have a unit, such as `20s` or `1m`, and are whole seconds, as
-  Kubernetes takes nothing finer.
+  Kubernetes takes nothing finer, up to 24 hours.
 - **Resources:** `cpu` and `memory` each take a `request`, what the component
   needs, and a `limit`, the most it may use, written as Kubernetes quantities.
   A request can't be above its limit. Without a request, Kubernetes takes the
