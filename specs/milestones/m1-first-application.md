@@ -61,8 +61,66 @@ The specs of the milestone, in the order they are built.
   plain YAML manifests
   ([ADR-0005](../../knowledge/decisions/0005-controller-runtime.md),
   [ADR-0009](../../knowledge/decisions/0009-images-with-ko-and-podman.md)).
-  Setting up the release is part of the milestone; its registry and CI are
-  open questions of ADR-0010.
+  Setting up the release is part of the milestone.
+
+### Release tasks
+
+The release has no spec, as it changes nothing in what Kogg does. Each step
+follows the step rules of
+[ADR-0002](../../knowledge/decisions/0002-spec-driven-development-workflow.md):
+one commit, then a review.
+
+| Step | Title | Status |
+| --- | --- | --- |
+| 1 | Rehearse the release on a laptop | todo |
+| 2 | Release from CI, on a tag | todo |
+| 3 | Cut `v0.1.0-alpha.1`, and close M1 | todo |
+
+**Step 1 — Rehearse the release on a laptop.** `just release-snapshot`
+produces what a release would publish, and publishes nothing.
+
+- **Changes:** GoReleaser and cosign in `mise.toml`; the GoReleaser
+  configuration, with the changelog grouped by commit type, the checksums,
+  and alphas marked as pre-releases; the recipe `release-snapshot`;
+  `install.yaml` resolved from the manifests `just deploy` applies.
+- **Done when:**
+  - [ ] `just release-snapshot` gives an `install.yaml`, its checksum and the
+    release notes, and pushes nothing.
+  - [ ] The image is built for `amd64` and `arm64`, and `install.yaml` names
+    it by digest.
+  - [ ] `just lint` checks the GoReleaser configuration, and `just ci`
+    passes.
+
+**Step 2 — Release from CI, on a tag.** Pushing a tag `vX.Y.Z` runs
+everything `just ci` runs, then publishes.
+
+- **Changes:** the recipe `release`, which refuses to run outside CI; a
+  workflow for tags that calls it, with only the permissions it needs; the
+  image pushed to `ghcr.io/testinfected/kogg`; the image and the checksums
+  signed.
+- **Depends on:** step 1.
+- **Done when:**
+  - [ ] The workflow passes `just lint`, and holds no logic of its own.
+  - [ ] Nothing is published when `just ci` fails.
+  - [ ] `just release` refuses to run on a laptop.
+
+**Step 3 — Cut `v0.1.0-alpha.1`, and close M1.** The first tag is also the
+first real run of the workflow. If it fails after publishing something, the
+next try is `v0.1.0-alpha.2`.
+
+- **Changes:** the tag, pushed once a person has agreed; the README says how
+  to install Kogg and how to verify a release; ADR-0010 is accepted; M1 is
+  `done`, here and in the [roadmap](../roadmap.md).
+- **Depends on:** step 2. GitHub may create the package as private: its
+  owner then makes it public, in the settings of the package.
+- **Done when:**
+  - [ ] The image can be pulled without signing in to GitHub.
+  - [ ] On a fresh Kind cluster, `kubectl apply -f` with the address of the
+    released `install.yaml` installs Kogg, and the Application of the README
+    gets its Deployments and its Service.
+  - [ ] The manager reports the version `v0.1.0-alpha.1`.
+  - [ ] cosign verifies the image and the checksums, with the commands the
+    README gives.
 
 ## Out of scope
 

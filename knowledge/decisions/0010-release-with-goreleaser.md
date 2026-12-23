@@ -3,7 +3,7 @@ type: Decision
 title: "ADR-0010: Release with GoReleaser"
 description: "Releases are cut on a vX.Y.Z tag by GoReleaser from CI: ko resolve builds the image and the install file, and GoReleaser adds the changelog, checksums, cosign signatures and the GitHub release, and later the CLI binaries."
 tags: [adr, release, build]
-generated: { by: agent/claude, at: "2026-12-14T05:43:47Z" }
+generated: { by: agent/mcp, at: "2026-12-23T05:58:16Z" }
 status: draft
 ---
 
@@ -42,12 +42,22 @@ Milestone M1 ends with a first alpha release
 We will release with **GoReleaser**, using its free edition, on a semantic
 version tag `vX.Y.Z`:
 
-- A `before` hook runs `ko resolve -f config/` into `install.yaml`, which
-  builds and pushes the multi-architecture manager image and pins it by
-  digest.
+- A person chooses the version when tagging. While there are few releases
+  and the API still changes, a tool that derives it from the commits is
+  more to maintain than it saves.
+- A `before` hook runs `ko resolve` into `install.yaml`, on the manifests
+  that `just deploy` applies and in the same order, the namespace first. It
+  builds the manager image for `amd64` and `arm64`, pushes it, and pins it
+  by digest.
+- The image goes to GitHub's registry, as `ghcr.io/testinfected/kogg`,
+  tagged with the version. CI publishes there with the token GitHub gives
+  each run, so there is no account or secret to manage.
+- cosign signs the image and the checksums without a key, with the identity
+  of the workflow that ran.
 - GoReleaser groups the changelog by Conventional Commit type, computes
-  checksums, signs the artifacts with cosign, and publishes the GitHub
-  release with `install.yaml` attached.
+  checksums, and publishes the GitHub release with `install.yaml` attached.
+- A published version is never replaced: a release that turns out wrong is
+  followed by a new one.
 - When a `kogg` CLI exists, its binaries are built and archived by the
   same GoReleaser configuration.
 - Releases run from CI, not from a laptop
@@ -60,15 +70,8 @@ version tag `vX.Y.Z`:
   entry away.
 - Images and the install file keep coming from `ko`, so the manifests used
   for the acceptance tests and for a release are resolved the same way.
-- GoReleaser and cosign are installed with mise, and the release needs
-  registry and signing credentials in CI.
+- GoReleaser and cosign are installed with mise. The release workflow needs
+  permission to write releases and packages, and to ask GitHub for the
+  identity cosign signs with, but no stored secret.
 - Releases depend on CI ([ADR-0011](0011-ci-with-just-and-mise.md)), and
   can be rehearsed locally with `goreleaser release --snapshot`.
-
-## Open questions
-
-1. **Registry:** `ghcr.io`, if the code is hosted on GitHub, or another
-   registry?
-2. **Version bumps:** is the next version chosen by hand when tagging, or
-   derived from the Conventional Commits by a tool such as `svu` or
-   release-please?
