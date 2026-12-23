@@ -3,8 +3,9 @@ type: Decision
 title: "ADR-0017: Remove what an Application no longer needs"
 description: "Kogg finds the resources an Application no longer needs by listing those it controls, without a record of what it applied, removes them only once every component is applied, and leaves an Application being deleted to the garbage collector."
 tags: [adr, reconciliation, ownership]
-generated: { by: agent/mcp, at: "2026-12-22T13:56:00Z" }
-status: draft
+generated: { by: agent/mcp, at: "2026-12-23T04:58:24Z" }
+status: stable
+decided: 2026-12-22
 ---
 
 ## Context
@@ -48,6 +49,9 @@ controls, and keep no record of what was applied.
   failure. It doesn't wait for them to be ready.
 - Each removal carries the UID and the resource version that Kogg read,
   so a resource replaced or handed over since is left alone.
+- A resource that can't be removed keeps the Application reconciling and
+  not ready ([ADR-0016](0016-report-status-with-kstatus-conditions.md)), and
+  Kogg tries again.
 - Kogg does nothing for an Application marked for deletion: the garbage
   collector removes, or orphans, its resources as the person asked.
 

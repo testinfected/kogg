@@ -39,7 +39,7 @@ done in `knowledge/conventions/definition-of-done.md`. In this spec, also:
 | 3 | Delete an Application, whichever way | done |
 | 4 | Report a removal that fails | done |
 | 5 | Protect what already works: changes, and changes made by hand | done |
-| 6 | Close the feature | todo |
+| 6 | Close the feature | done |
 
 ## Step 1 — Walking skeleton: a removed component goes, once the others are applied
 
@@ -175,22 +175,23 @@ Server-side apply and the watches already do this. The scenarios keep it so.
 
 ## Step 6 — Close the feature
 
-This also completes milestone M1.
+This is the last spec of milestone M1, which stays in progress until its
+first release is out.
 
 - **Covers:** the spec as a whole.
 - **Changes:**
   - **Spec:** status `done`; the spec, plan and fixtures describe what was
     built.
   - **Milestone:** spec `0003` is `done` in
-    [M1](../milestones/m1-first-application.md), and so is M1, there and in
-    the [roadmap](../roadmap.md). The README follows.
+    [M1](../milestones/m1-first-application.md) and in the README. M1 stays
+    `in-progress`, as its release is part of it.
   - **Knowledge:** ADR-0017 is accepted; what we learned goes into the
     bundle.
 - **Depends on:** steps 1 to 5.
 - **Done when:**
-  - [ ] No scenario of the spec is tagged `@wip`, and `just ci` passes on a
+  - [x] No scenario of the spec is tagged `@wip`, and `just ci` passes on a
     fresh cluster.
-  - [ ] After the acceptance tests, the manager logs no reconcile error
+  - [x] After the acceptance tests, the manager logs no reconcile error
     that repeats.
-  - [ ] The spec is `done` in the spec and in M1.
-  - [ ] The bundle is current, and `just lint` passes.
+  - [x] The spec is `done` in the spec and in M1.
+  - [x] The bundle is current, and `just lint` passes.

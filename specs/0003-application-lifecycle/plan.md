@@ -42,7 +42,8 @@ The flow of spec 0002, with steps 2 and 4 added:
 3. Apply the resources of each component, and keep its conflict or failure.
 4. **If no component has a conflict or a failure, remove the leftovers**
    ([Removing leftovers](#removing-leftovers)), and keep each failure.
-5. Compute the status, and write it if it changed.
+5. Compute the status, and write it if it changed. An Application deleted
+   meanwhile has no status to write, which is no failure.
 6. Return the failures of steps 3 and 4, so they are retried with backoff.
 
 What a reconciliation found is now more than a list of components, so it
@@ -144,8 +145,8 @@ The ClusterRole gets one verb:
 
 | Level | What | Where |
 | --- | --- | --- |
-| Unit | Conditions when a removal failed: alone, with a component rolling out, with a component not ready; several failures; the error returned | `internal/application` |
-| Integration (envtest) | The leftovers of a removed component and of removed ports go; a resource the Application doesn't control stays, even with Kogg's labels; nothing goes while a component has a conflict or fails to apply; a removal denied by an admission policy is reported, then retried; an Application marked for deletion creates nothing | `internal/application` |
+| Unit | Conditions when a removal failed: alone, with a component rolling out, with a component not ready; several failures | `internal/application` |
+| Integration (envtest) | The leftovers of a removed component and of removed ports go; a resource the Application doesn't control stays, even with Kogg's labels; nothing goes while a component has a conflict or fails to apply; a removal denied by an admission policy is reported, then retried; an Application marked for deletion creates nothing; one deleted before its status is written is no failure; nothing writes to the Deployment of an unchanged component | `internal/application` |
 | Acceptance (Kind) | All fixtures of the spec | `test/acceptance` |
 
 **An Application marked for deletion** is made in envtest with a finalizer

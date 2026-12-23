@@ -3,7 +3,7 @@ type: Fact
 title: Open questions
 description: "Questions about Kogg's purpose, scope, API, implementation and delivery that are not settled yet."
 tags: [project, questions]
-generated: { by: agent/mcp, at: "2026-12-22T04:30:05Z" }
+generated: { by: agent/mcp, at: "2026-12-23T04:58:24Z" }
 status: draft
 ---
 
@@ -95,6 +95,12 @@ is built with `ko` ([ADR-0009](../decisions/0009-images-with-ko-and-podman.md)).
    apply? Both last until someone acts. The arguments are in the open
    questions of spec `0002-application-status`, and the lean is towards
    stalled.
+3. **Finding what to remove:** Kogg lists the resources an Application
+   controls, and keeps no record of what it applied
+   ([ADR-0017](../decisions/0017-remove-what-an-application-no-longer-needs.md)).
+   Is that still enough once definitions can create any kind of resource,
+   or resources go to another namespace or cluster? To revisit at the latest
+   with the definitions of M3. A change would be a new ADR.
 
 ## Command line
 

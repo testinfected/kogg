@@ -3,7 +3,7 @@ type: Process
 title: Definition of done
 description: "What every step of a spec's tasks.md must meet before it is done: a common list for every step, plus additions for the API, the controller and end-to-end tests."
 tags: [conventions, process, quality, sdd]
-generated: { by: agent/mcp, at: "2026-12-22T22:47:18Z" }
+generated: { by: agent/mcp, at: "2026-12-23T04:58:24Z" }
 status: draft
 ---
 
@@ -78,3 +78,9 @@ spec `0001`'s `tasks.md`. It changes as we learn, like any concept.
   a Deployment that is still starting wakes Kogg.
 - A test that a resource stays compares its UID, not only its name, when
   Kogg could create it again. Otherwise the test passes on a replacement.
+- A test that passes at once is seen failing once, by breaking what it
+  protects. It must fail on the assertion that matters, not on an earlier
+  step: read the message, not only the result. Break a copy of the file
+  rather than the file itself: `go test -overlay` takes it, and so does
+  `just deploy` with `GOFLAGS=-overlay=<file>`. Then deploy the real build
+  again.

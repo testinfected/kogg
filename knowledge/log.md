@@ -1,5 +1,13 @@
 # Log
 
+## 2026-12-23
+
+* **Update** [2026-12-23T04:58:24Z]: Updated concept `project/open-questions.md`. — Whether listing what an Application controls is still enough once definitions create any kind.
+* **Update** [2026-12-23T04:58:24Z]: Updated concept `project/overview.md`. — What Kogg does today, now that there is code.
+* **Update** [2026-12-23T04:58:24Z]: Updated concept `conventions/definition-of-done.md`. — A test that passes at once is seen failing on the assertion that matters, against a broken copy.
+* **Update** [2026-12-23T04:58:24Z]: Updated concept `domain/glossary.md`. — Ready and Reconciling take into account a leftover that can't be removed.
+* **Update** [2026-12-23T04:58:24Z]: Updated concept `decisions/0017-remove-what-an-application-no-longer-needs.md`. — Accepted, as built by spec 0003, with what happens when a removal fails.
+
 ## 2026-12-22
 
 * **Update** [2026-12-22T22:47:18Z]: Updated concept `conventions/definition-of-done.md`. — On Kind, a test of a reaction also waits for the components to be ready.
