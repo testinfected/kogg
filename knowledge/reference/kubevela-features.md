@@ -3,7 +3,7 @@ type: Fact
 title: KubeVela features
 description: "What KubeVela (master, 1.12 pre-release) and the OAM spec offer, by area, marking what ships, what is new in 1.12, what is behind a feature gate and what is only proposed: a reference for deciding what Kogg keeps, changes or drops."
 tags: [reference, kubevela, oam]
-generated: { by: agent/claude, at: "2026-12-14T05:43:47Z" }
+generated: { by: agent/mcp, at: "2026-12-23T20:21:28Z" }
 status: stable
 ---
 
@@ -191,7 +191,13 @@ top and, in 1.12, became the primary way to pin.
 - Multi-stage component apply (default since v1.11); pre-dispatch dry run.
 - Native `helmchart` component (no FluxCD). *1.12:* Kustomize and CUE
   post-rendering, named Helm registries, installs on the topology's
-  clusters as the Application's user.
+  clusters as the Application's user. The Helm library installs or upgrades
+  the release while the CUE template renders, when the chart's version or
+  the hash of its values changed, then KubeVela applies the same objects
+  itself. In v1.12, the code seems not to run a chart's delete hooks when an
+  Application is deleted.
+- `k8s-objects` passes its objects through, and counts them as healthy once
+  applied unless `kstatus` is enabled.
 - Terraform cloud resources with connection secrets, through the external
   terraform-controller.
 

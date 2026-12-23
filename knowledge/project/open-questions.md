@@ -3,7 +3,7 @@ type: Fact
 title: Open questions
 description: "Questions about Kogg's purpose, scope, API, implementation and delivery that are not settled yet."
 tags: [project, questions]
-generated: { by: agent/mcp, at: "2026-12-23T04:58:24Z" }
+generated: { by: agent/mcp, at: "2026-12-23T20:21:28Z" }
 status: draft
 ---
 
@@ -100,7 +100,34 @@ is built with `ko` ([ADR-0009](../decisions/0009-images-with-ko-and-podman.md)).
    ([ADR-0017](../decisions/0017-remove-what-an-application-no-longer-needs.md)).
    Is that still enough once definitions can create any kind of resource,
    or resources go to another namespace or cluster? To revisit at the latest
-   with the definitions of M3. A change would be a new ADR.
+   with the definitions of M3. An owner reference can't name an Application
+   from a cluster-wide resource, or from another namespace, and Helm charts
+   often have such resources. The likely answer is a record of what was
+   applied, and a finalizer. A change would be a new ADR.
+4. **Permissions:** Kogg may only manage Deployments and Services. Once a
+   definition, a manifest or a chart can create any kind of resource,
+   whoever writes an Application would get all the permissions of Kogg.
+   Does it act as a service account chosen for the Application, as Flux
+   does, and who chooses it?
+
+## Existing software
+
+An application developer will include raw Kubernetes resources and Helm
+charts as components, in milestone M4 (`specs/roadmap.md`).
+
+1. **Raw resources:** objects written in the Application are applied like
+   any other, with the same conflict checks. Is their health always judged
+   with the rules of `kstatus`? The lean is yes, where KubeVela makes it
+   optional.
+2. **Helm charts:** who owns the objects of a chart? The lean is to embed
+   the Helm library and let Helm own them, while Kogg owns the release:
+   install, upgrade, uninstall and health, as Flux's helm-controller does.
+   Rendering the chart and applying it ourselves is simpler, but leaves us
+   the hooks, and charts that generate a password may change it at each
+   render. KubeVela does both, and needs code to keep them from clashing
+   ([KubeVela features](../reference/kubevela-features.md)).
+3. **Flux:** for platforms that run it, is a definition that creates a
+   `HelmRelease` enough? It would need M3 and no Helm code in Kogg.
 
 ## Command line
 

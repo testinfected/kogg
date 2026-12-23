@@ -2,6 +2,8 @@
 
 ## 2026-12-23
 
+* **Update** [2026-12-23T20:21:28Z]: Updated concept `reference/kubevela-features.md`. — How helmchart and k8s-objects work, read from the code of v1.12.
+* **Update** [2026-12-23T20:21:28Z]: Updated concept `project/open-questions.md`. — Raw resources, Helm charts and the permissions they need, for M4.
 * **Update** [2026-12-23T07:14:57Z]: Updated concept `decisions/0011-ci-with-just-and-mise.md`. — Accepted: every change since the first CI run, and the first release, went through it.
 * **Update** [2026-12-23T07:14:06Z]: Updated concept `project/overview.md`. — Kogg has its first release, v0.1.0-alpha.1.
 * **Update** [2026-12-23T07:14:06Z]: Updated concept `decisions/0010-release-with-goreleaser.md`. — Accepted: v0.1.0-alpha.1 was released this way, and installed from its public address.
