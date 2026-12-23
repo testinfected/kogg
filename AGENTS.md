@@ -5,7 +5,8 @@ Kubernetes, similar to KubeVela. It is a clean-slate implementation: not 100%
 compatible with KubeVela, it keeps the good parts with a much cleaner
 implementation and a modernized feature set (ADR-0003). Milestone
 M1 is done, and released as `v0.1.0-alpha.1`. M2 comes next
-(`specs/milestones/m2-real-applications.md`): its specs are to be written.
+(`specs/milestones/m2-real-applications.md`): its first spec, `0004`, is
+drafted.
 
 ## Where things are
 

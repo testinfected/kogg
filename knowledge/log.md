@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+* **Creation** [2026-12-23T21:37:59Z]: Documented concept `decisions/0018-shape-of-the-api.md` (ADR-0018: Shape of the API). — Proposed while drafting spec 0004, whose settings first copied the shape of the Kubernetes API.
 * **Update** [2026-12-23T20:21:28Z]: Updated concept `reference/kubevela-features.md`. — How helmchart and k8s-objects work, read from the code of v1.12.
 * **Update** [2026-12-23T20:21:28Z]: Updated concept `project/open-questions.md`. — Raw resources, Helm charts and the permissions they need, for M4.
 * **Update** [2026-12-23T07:14:57Z]: Updated concept `decisions/0011-ci-with-just-and-mise.md`. — Accepted: every change since the first CI run, and the first release, went through it.

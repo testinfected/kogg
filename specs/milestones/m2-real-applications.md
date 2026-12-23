@@ -20,6 +20,7 @@ assumptions, revised as the specs are written.
 | Feature | Content |
 | --- | --- |
 | Component settings | A component takes values from Secrets and ConfigMaps, and sets its health probes, its CPU and memory, its command and its arguments. |
+| Startup failures | The status says why the pods of a component don't start, such as a missing Secret or an image that can't be pulled. |
 | Component type `stateful` | A component whose replicas each keep an identity and their own storage, such as a database. |
 | Component type `task` | A component that runs once to completion, such as a database migration. |
 
@@ -45,11 +46,13 @@ resources a `stateless` component needs, in `applyResources` and `needs` of
 
 ## Specs
 
-The specs of the milestone, in the order they are built.
+The specs of the milestone, in the order they are built, which isn't the
+order of their numbers.
 
 | Spec | Value delivered | Depends on | Status |
 | --- | --- | --- | --- |
-| `0004-component-settings` | The application developer configures a component and tells Kubernetes how to check it and what it needs. | `0001` | to write |
+| [`0004-component-settings`](../0004-component-settings/spec.md) | The application developer configures a component and tells Kubernetes how to check it and what it needs. | `0001` | draft |
+| `0007-startup-failures` | The application developer reads in the status why a component doesn't start, without looking at its pods. | `0002`, `0004` | to write |
 | `0005-stateful-components` | The application developer runs a component that stores data. | `0003`, `0004` | to write |
 | `0006-task-components` | The application developer runs a task once, and sees whether it succeeded. | `0003`, `0004` | to write |
 
