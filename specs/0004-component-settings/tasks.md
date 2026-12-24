@@ -76,7 +76,7 @@ scenarios of step 2 use it to show the values a container receives.
     `configuration` package, and `the application developer applied the
     Application:`.
 - **Sub-steps:**
-  - [ ] A container receives values from a Secret and a ConfigMap.
+  - [x] A container receives values from a Secret and a ConfigMap.
   - [ ] A component whose Secret is missing isn't ready, nor stalled, and
     becomes ready once it exists.
   - [ ] Invalid variables are rejected.
@@ -85,7 +85,7 @@ scenarios of step 2 use it to show the values a container receives.
   - [ ] The two scenarios and the examples *Environment* pass, and are no
     longer tagged `@wip`.
   - [ ] Unit tests cover each source, an empty value and no value.
-  - [ ] By hand on the Kind cluster: `kubectl auth can-i` says that the
+  - [x] By hand on the Kind cluster: `kubectl auth can-i` says that the
     manager's service account can read neither Secrets nor ConfigMaps.
   - [ ] By hand on the Kind cluster: an Application stored with a variable
     without a value keeps working after the upgrade, and can still change.

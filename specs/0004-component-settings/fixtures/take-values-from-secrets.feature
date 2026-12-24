@@ -3,7 +3,6 @@ Feature: Take values from Secrets and ConfigMaps
   ConfigMap in the namespace of the Application. Kubernetes gives the value
   to the container: Kogg never reads it.
 
-  @wip
   Scenario: A container receives values from a Secret and a ConfigMap
     Given the Secret "credentials" with:
       | key      | value  |

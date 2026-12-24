@@ -16,6 +16,7 @@ import (
 	"sigs.k8s.io/yaml"
 
 	"github.com/testinfected/kogg/test/acceptance/application"
+	"github.com/testinfected/kogg/test/acceptance/configuration"
 	"github.com/testinfected/kogg/test/acceptance/deployment"
 	"github.com/testinfected/kogg/test/acceptance/harness"
 	"github.com/testinfected/kogg/test/acceptance/pod"
@@ -41,6 +42,7 @@ func (s scenario) register(sc *godog.ScenarioContext) {
 	sc.After(s.cleanUp)
 
 	application.Steps{Scenario: s.Scenario}.Register(sc)
+	configuration.Steps{Scenario: s.Scenario}.Register(sc)
 	deployment.Steps{Scenario: s.Scenario}.Register(sc)
 	service.Steps{Scenario: s.Scenario}.Register(sc)
 	resource.Steps{Scenario: s.Scenario}.Register(sc)

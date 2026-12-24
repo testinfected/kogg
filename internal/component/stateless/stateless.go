@@ -85,15 +85,6 @@ func servicePorts(ports []v1alpha1.Port) []*core.ServicePortApplyConfiguration {
 	return result
 }
 
-// env returns the environment variables of the container, in their order.
-func env(vars []v1alpha1.EnvVar) []*core.EnvVarApplyConfiguration {
-	env := make([]*core.EnvVarApplyConfiguration, 0, len(vars))
-	for _, v := range vars {
-		env = append(env, core.EnvVar().WithName(v.Name).WithValue(v.Value))
-	}
-	return env
-}
-
 func selector(application, component string) map[string]string {
 	return map[string]string{
 		v1alpha1.ApplicationLabel: application,

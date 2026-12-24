@@ -90,6 +90,24 @@ spec:
                           items:
                             description: EnvVar is an environment variable of a container.
                             properties:
+                              from:
+                                description: From is where the variable takes its
+                                  value from, instead of Value.
+                                properties:
+                                  configMap:
+                                    description: ConfigMap is the name of the ConfigMap
+                                      that holds the key.
+                                    type: string
+                                  key:
+                                    description: Key is the key that holds the value.
+                                    type: string
+                                  secret:
+                                    description: Secret is the name of the Secret
+                                      that holds the key.
+                                    type: string
+                                required:
+                                - key
+                                type: object
                               name:
                                 description: Name is the name of the variable.
                                 minLength: 1

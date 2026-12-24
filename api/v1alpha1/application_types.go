@@ -193,4 +193,27 @@ type EnvVar struct {
 	//
 	// +optional
 	Value string `json:"value,omitempty"`
+
+	// From is where the variable takes its value from, instead of Value.
+	//
+	// +optional
+	From *ValueSource `json:"from,omitempty"`
+}
+
+// ValueSource is a key that holds a value, in the namespace of the
+// Application. Kubernetes gives the value to the container: Kogg never reads
+// it.
+type ValueSource struct {
+	// Secret is the name of the Secret that holds the key.
+	//
+	// +optional
+	Secret string `json:"secret,omitempty"`
+
+	// ConfigMap is the name of the ConfigMap that holds the key.
+	//
+	// +optional
+	ConfigMap string `json:"configMap,omitempty"`
+
+	// Key is the key that holds the value.
+	Key string `json:"key"`
 }

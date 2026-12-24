@@ -129,6 +129,45 @@ func TestContainerHasTheEnvironmentOfTheComponent(t *testing.T) {
 	))
 }
 
+func TestContainerTakesTheValueOfAVariableFromASecret(t *testing.T) {
+	g := NewWithT(t)
+
+	mailer := aComponent.ThatHas(env, []v1alpha1.EnvVar{
+		{Name: "SMTP_PASSWORD", From: &v1alpha1.ValueSource{Secret: "smtp-credentials", Key: "password"}},
+	})
+
+	d := stateless.Deployment("shop", "demo", Mint(mailer))
+
+	g.Expect(d.Spec.Template.Spec.Containers[0].Env).To(HaveExactElements(
+		And(
+			HaveField("Name", HaveValue(Equal("SMTP_PASSWORD"))),
+			HaveField("Value", BeNil()),
+			HaveField("ValueFrom.SecretKeyRef.Name", HaveValue(Equal("smtp-credentials"))),
+			HaveField("ValueFrom.SecretKeyRef.Key", HaveValue(Equal("password"))),
+		),
+	))
+}
+
+func TestContainerTakesTheValueOfAVariableFromAConfigMap(t *testing.T) {
+	g := NewWithT(t)
+
+	mailer := aComponent.ThatHas(env, []v1alpha1.EnvVar{
+		{Name: "SMTP_HOST", From: &v1alpha1.ValueSource{ConfigMap: "smtp-settings", Key: "host"}},
+	})
+
+	d := stateless.Deployment("shop", "demo", Mint(mailer))
+
+	g.Expect(d.Spec.Template.Spec.Containers[0].Env).To(HaveExactElements(
+		And(
+			HaveField("Name", HaveValue(Equal("SMTP_HOST"))),
+			HaveField("Value", BeNil()),
+			HaveField("ValueFrom.SecretKeyRef", BeNil()),
+			HaveField("ValueFrom.ConfigMapKeyRef.Name", HaveValue(Equal("smtp-settings"))),
+			HaveField("ValueFrom.ConfigMapKeyRef.Key", HaveValue(Equal("host"))),
+		),
+	))
+}
+
 func TestContainerHasNoEnvironmentWhenNotGiven(t *testing.T) {
 	g := NewWithT(t)
 
