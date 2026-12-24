@@ -150,6 +150,18 @@ type StatelessProperties struct {
 	// +listMapKey=name
 	// +kubebuilder:validation:MaxItems=256
 	Env []EnvVar `json:"env,omitempty"`
+
+	// Command is the program the container runs, with its first arguments,
+	// the entrypoint of the image unless given.
+	//
+	// +optional
+	Command []string `json:"command,omitempty"`
+
+	// Args are the arguments of the command. Unless given, they are those of
+	// the image, or none when the component gives its own command.
+	//
+	// +optional
+	Args []string `json:"args,omitempty"`
 }
 
 // Port is a port a container listens on, exposed by the Service of its

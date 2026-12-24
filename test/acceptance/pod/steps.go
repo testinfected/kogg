@@ -7,6 +7,7 @@ package pod
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/cucumber/godog"
 	. "github.com/onsi/gomega"
@@ -28,13 +29,31 @@ type Steps struct {
 
 // Register registers the steps for a scenario.
 func (s Steps) Register(sc *godog.ScenarioContext) {
-	sc.Step(`^a pod in the namespace gets an answer from "([^"]*)"$`, s.getAnswer)
+	sc.Step(`^a pod in the namespace gets an answer from "([^"]*)"$`, s.expectAnyAnswer)
+	sc.Step(`^a pod in the namespace gets the answer "([^"]*)" from "([^"]*)"$`, s.expectAnswer)
 }
 
-// getAnswer runs curl in a pod of the scenario's namespace and checks that
-// it gets a successful answer from url.
-func (s Steps) getAnswer(ctx context.Context, url string) error {
+// expectAnyAnswer checks that a pod of the scenario's namespace gets a
+// successful answer from url, whatever it says.
+func (s Steps) expectAnyAnswer(ctx context.Context, url string) error {
+	return s.call(ctx, s.curl(url), url)
+}
+
+// expectAnswer checks that a pod of the scenario's namespace gets a
+// successful answer from url, and that it says text.
+func (s Steps) expectAnswer(ctx context.Context, text, url string) error {
 	pod := s.curl(url)
+	if err := s.call(ctx, pod, url); err != nil {
+		return err
+	}
+	return harness.Check(func(g Gomega) {
+		g.Expect(answer(pod)).To(Equal(text), "answer from %s", url)
+	})
+}
+
+// call runs pod, which calls url, and waits until it gets a successful
+// answer.
+func (s Steps) call(ctx context.Context, pod *core.Pod, url string) error {
 	if err := s.Client.Create(ctx, pod); err != nil {
 		return err
 	}
@@ -45,6 +64,12 @@ func (s Steps) getAnswer(ctx context.Context, url string) error {
 		}
 		g.Expect(pod.Status.Phase).To(Equal(core.PodSucceeded), "phase of the pod %s", pod.Name)
 	})
+}
+
+// answer returns what a pod that ran curl got, without the line break it may
+// end with.
+func answer(pod *core.Pod) string {
+	return strings.TrimSpace(pod.Status.ContainerStatuses[0].State.Terminated.Message)
 }
 
 // curl returns a pod that runs curl once against url.
@@ -78,7 +103,7 @@ func (s Steps) curl(url string) *core.Pod {
 func curlArgs(url string) []string {
 	return []string{
 		"--fail", "--silent", "--show-error", // an HTTP error fails; only errors are printed
-		"--output", "/dev/null",
+		"--output", core.TerminationMessagePathDefault, // the answer ends up in the pod's status, apart from the errors in its logs
 		"--max-time", "3", // each attempt
 		"--retry", "20", "--retry-delay", "1", "--retry-all-errors", // until the component is ready
 		"--retry-max-time", "20", // well within the step's wait

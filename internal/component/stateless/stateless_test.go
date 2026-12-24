@@ -22,6 +22,10 @@ var (
 	replicas = NewAttribute[v1alpha1.Component, int32]()
 	// env is the environment the component runs with.
 	env = NewAttribute[v1alpha1.Component, []v1alpha1.EnvVar]()
+	// command is the command the component runs.
+	command = NewAttribute[v1alpha1.Component, []string]()
+	// args are the arguments of the command the component runs.
+	args = NewAttribute[v1alpha1.Component, []string]()
 )
 
 // exposed is the state of a component that listens on a port, so Kogg
@@ -37,9 +41,11 @@ var aComponent = A(func(f *Facts[v1alpha1.Component]) v1alpha1.Component {
 		Name: f.Get(name, "web"),
 		Type: v1alpha1.ComponentTypeStateless,
 		Properties: v1alpha1.StatelessProperties{
-			Image: f.Get(image, "nginx:1.27"),
-			Ports: f.Get(ports, nil),
-			Env:   f.Get(env, nil),
+			Image:   f.Get(image, "nginx:1.27"),
+			Ports:   f.Get(ports, nil),
+			Env:     f.Get(env, nil),
+			Command: f.Get(command, nil),
+			Args:    f.Get(args, nil),
 		},
 	}
 	if f.Given(replicas) {
@@ -129,6 +135,49 @@ func TestContainerHasNoEnvironmentWhenNotGiven(t *testing.T) {
 	d := stateless.Deployment("shop", "demo", Mint(aComponent))
 
 	g.Expect(d.Spec.Template.Spec.Containers[0].Env).To(BeEmpty())
+}
+
+func TestContainerRunsTheCommandAndTheArgumentsOfTheComponent(t *testing.T) {
+	g := NewWithT(t)
+
+	mailer := aComponent.ThatHas(command, []string{"/bin/mailer", "serve"}).
+		AndHas(args, []string{"--verbose"})
+
+	d := stateless.Deployment("shop", "demo", Mint(mailer))
+
+	g.Expect(d.Spec.Template.Spec.Containers[0].Command).To(HaveExactElements("/bin/mailer", "serve"))
+	g.Expect(d.Spec.Template.Spec.Containers[0].Args).To(HaveExactElements("--verbose"))
+}
+
+func TestContainerRunsTheCommandWithoutArgumentsWhenGivenAlone(t *testing.T) {
+	g := NewWithT(t)
+
+	mailer := aComponent.ThatHas(command, []string{"/bin/mailer", "serve"})
+
+	d := stateless.Deployment("shop", "demo", Mint(mailer))
+
+	g.Expect(d.Spec.Template.Spec.Containers[0].Command).To(HaveExactElements("/bin/mailer", "serve"))
+	g.Expect(d.Spec.Template.Spec.Containers[0].Args).To(BeEmpty())
+}
+
+func TestContainerPassesTheArgumentsToTheCommandOfTheImageWhenGivenAlone(t *testing.T) {
+	g := NewWithT(t)
+
+	mailer := aComponent.ThatHas(args, []string{"--verbose"})
+
+	d := stateless.Deployment("shop", "demo", Mint(mailer))
+
+	g.Expect(d.Spec.Template.Spec.Containers[0].Command).To(BeEmpty())
+	g.Expect(d.Spec.Template.Spec.Containers[0].Args).To(HaveExactElements("--verbose"))
+}
+
+func TestContainerRunsTheCommandOfTheImageWhenNotGiven(t *testing.T) {
+	g := NewWithT(t)
+
+	d := stateless.Deployment("shop", "demo", Mint(aComponent))
+
+	g.Expect(d.Spec.Template.Spec.Containers[0].Command).To(BeEmpty())
+	g.Expect(d.Spec.Template.Spec.Containers[0].Args).To(BeEmpty())
 }
 
 func TestContainerListensOnThePortsOfTheComponent(t *testing.T) {

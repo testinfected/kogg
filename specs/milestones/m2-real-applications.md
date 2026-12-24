@@ -1,5 +1,5 @@
 ---
-status: planned        # planned → in-progress → done
+status: in-progress    # planned → in-progress → done
 target: —              # target release, or — when not set
 estimate: — d          # most probable (optimistic–pessimistic), in person-days
 ---
@@ -51,7 +51,7 @@ order of their numbers.
 
 | Spec | Value delivered | Depends on | Status |
 | --- | --- | --- | --- |
-| [`0004-component-settings`](../0004-component-settings/spec.md) | The application developer configures a component and tells Kubernetes how to check it and what it needs. | `0001` | draft |
+| [`0004-component-settings`](../0004-component-settings/spec.md) | The application developer configures a component and tells Kubernetes how to check it and what it needs. | `0001` | in-progress |
 | `0007-startup-failures` | The application developer reads in the status why a component doesn't start, without looking at its pods. | `0002`, `0004` | to write |
 | `0005-stateful-components` | The application developer runs a component that stores data. | `0003`, `0004` | to write |
 | `0006-task-components` | The application developer runs a task once, and sees whether it succeeded. | `0003`, `0004` | to write |

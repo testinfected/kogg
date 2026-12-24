@@ -48,16 +48,16 @@ scenarios of step 2 use it to show the values a container receives.
   - **API:** `command` and `args`.
   - **Rendering:** both go to the container, and are left out when not given.
   - **Acceptance:** `a pod in the namespace gets the answer "…" from "…"`,
-    which reads what the pod received from its logs.
+    which reads what the pod received from its termination message.
   - **Spec:** status `in-progress`, in the spec and in M2; M2 is
     `in-progress` too.
 - **Depends on:** —
 - **Done when:**
-  - [ ] The scenario passes, and is no longer tagged `@wip`.
-  - [ ] Unit tests cover a command and arguments, each alone, and neither.
-  - [ ] By hand on the Kind cluster: upgrading Kogg from
+  - [x] The scenario passes, and is no longer tagged `@wip`.
+  - [x] Unit tests cover a command and arguments, each alone, and neither.
+  - [x] By hand on a Kind cluster: upgrading Kogg from
     `v0.1.0-alpha.1` doesn't restart the pods of an Application.
-  - [ ] `just ci` passes.
+  - [x] `just ci` passes.
 
 ## Step 2 — Take values from Secrets and ConfigMaps
 

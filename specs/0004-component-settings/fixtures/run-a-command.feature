@@ -2,7 +2,6 @@ Feature: Run a command
   A component runs the command of its image, unless it gives its own command
   and arguments.
 
-  @wip
   Scenario: A container runs the command and the arguments of its component
     When the application developer applies the Application:
       """yaml

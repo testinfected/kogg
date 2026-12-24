@@ -71,6 +71,20 @@ spec:
                         Properties are the values the component gives to the parameters of its
                         type.
                       properties:
+                        args:
+                          description: |-
+                            Args are the arguments of the command. Unless given, they are those of
+                            the image, or none when the component gives its own command.
+                          items:
+                            type: string
+                          type: array
+                        command:
+                          description: |-
+                            Command is the program the container runs, with its first arguments,
+                            the entrypoint of the image unless given.
+                          items:
+                            type: string
+                          type: array
                         env:
                           description: Env are the environment variables of the container.
                           items:

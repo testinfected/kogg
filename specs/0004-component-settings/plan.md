@@ -167,7 +167,8 @@ Deployment, sending only what the component gives:
 - `the application developer applied the Application:`, in the `application`
   package.
 - `a pod in the namespace gets the answer "…" from "…"`, in the `pod` package.
-  The curl pod drops the body today; this step reads it from its logs.
+  The curl pod writes the body as its termination message, which the step
+  reads from the status of the pod, apart from the errors in its logs.
 - `the container of the component "…" is restarted`, in the `pod` package.
 - `the container of the Deployment "…" has a readiness probe that checks "…"`,
   `… has the resources:` and `… has no requests and no limits`, in the
