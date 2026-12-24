@@ -117,8 +117,8 @@ func TestContainerHasTheEnvironmentOfTheComponent(t *testing.T) {
 	g := NewWithT(t)
 
 	mailer := aComponent.ThatHas(env, []v1alpha1.EnvVar{
-		{Name: "SMTP_HOST", Value: "smtp.example.com"},
-		{Name: "SMTP_PORT", Value: "587"},
+		{Name: "SMTP_HOST", Value: new("smtp.example.com")},
+		{Name: "SMTP_PORT", Value: new("587")},
 	})
 
 	d := stateless.Deployment("shop", "demo", Mint(mailer))
@@ -126,6 +126,18 @@ func TestContainerHasTheEnvironmentOfTheComponent(t *testing.T) {
 	g.Expect(d.Spec.Template.Spec.Containers[0].Env).To(HaveExactElements(
 		And(HaveField("Name", HaveValue(Equal("SMTP_HOST"))), HaveField("Value", HaveValue(Equal("smtp.example.com")))),
 		And(HaveField("Name", HaveValue(Equal("SMTP_PORT"))), HaveField("Value", HaveValue(Equal("587")))),
+	))
+}
+
+func TestContainerHasAnEmptyVariableWhenItsValueIsEmpty(t *testing.T) {
+	g := NewWithT(t)
+
+	mailer := aComponent.ThatHas(env, []v1alpha1.EnvVar{{Name: "SMTP_USER", Value: new("")}})
+
+	d := stateless.Deployment("shop", "demo", Mint(mailer))
+
+	g.Expect(d.Spec.Template.Spec.Containers[0].Env).To(HaveExactElements(
+		And(HaveField("Name", HaveValue(Equal("SMTP_USER"))), HaveField("Value", HaveValue(BeEmpty()))),
 	))
 }
 

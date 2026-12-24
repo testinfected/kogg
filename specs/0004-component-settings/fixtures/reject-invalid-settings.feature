@@ -20,7 +20,6 @@ Feature: Reject invalid settings
     Then the Application is rejected with a message containing "<message>"
     And there are no Deployments
 
-    @wip
     Examples: Environment
       | case                     | setting                                                       | message                        |
       | value and source         | env: [{ name: A, value: b, from: { secret: s, key: k } }]     | either a value or from         |

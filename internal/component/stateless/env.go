@@ -21,7 +21,13 @@ func envVar(v v1alpha1.EnvVar) *core.EnvVarApplyConfiguration {
 	if v.From != nil {
 		return core.EnvVar().WithName(v.Name).WithValueFrom(valueFrom(*v.From))
 	}
-	return core.EnvVar().WithName(v.Name).WithValue(v.Value)
+	return core.EnvVar().WithName(v.Name).WithValue(value(v))
+}
+
+// value returns the value of variable v, which the schema requires when it
+// has no source.
+func value(v v1alpha1.EnvVar) string {
+	return *v.Value
 }
 
 // valueFrom returns the reference to the key that holds the value of a

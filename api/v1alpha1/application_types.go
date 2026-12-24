@@ -183,16 +183,18 @@ type Port struct {
 }
 
 // EnvVar is an environment variable of a container.
+//
+// +kubebuilder:validation:XValidation:rule="has(self.value) != has(self.from)",message="a variable takes either a value or from"
 type EnvVar struct {
 	// Name is the name of the variable.
 	//
 	// +kubebuilder:validation:MinLength=1
 	Name string `json:"name"`
 
-	// Value is the value of the variable, empty unless given.
+	// Value is the value of the variable, which may be empty.
 	//
 	// +optional
-	Value string `json:"value,omitempty"`
+	Value *string `json:"value,omitempty"`
 
 	// From is where the variable takes its value from, instead of Value.
 	//
@@ -203,17 +205,24 @@ type EnvVar struct {
 // ValueSource is a key that holds a value, in the namespace of the
 // Application. Kubernetes gives the value to the container: Kogg never reads
 // it.
+//
+// +kubebuilder:validation:XValidation:rule="has(self.secret) != has(self.configMap)",message="from takes either a secret or a configMap"
 type ValueSource struct {
 	// Secret is the name of the Secret that holds the key.
 	//
 	// +optional
+	// +kubebuilder:validation:MinLength=1
 	Secret string `json:"secret,omitempty"`
 
 	// ConfigMap is the name of the ConfigMap that holds the key.
 	//
 	// +optional
+	// +kubebuilder:validation:MinLength=1
 	ConfigMap string `json:"configMap,omitempty"`
 
 	// Key is the key that holds the value.
+	//
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Pattern=`^[-._a-zA-Z0-9]+$`
 	Key string `json:"key"`
 }

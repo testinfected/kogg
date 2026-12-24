@@ -97,28 +97,38 @@ spec:
                                   configMap:
                                     description: ConfigMap is the name of the ConfigMap
                                       that holds the key.
+                                    minLength: 1
                                     type: string
                                   key:
                                     description: Key is the key that holds the value.
+                                    maxLength: 253
+                                    pattern: ^[-._a-zA-Z0-9]+$
                                     type: string
                                   secret:
                                     description: Secret is the name of the Secret
                                       that holds the key.
+                                    minLength: 1
                                     type: string
                                 required:
                                 - key
                                 type: object
+                                x-kubernetes-validations:
+                                - message: from takes either a secret or a configMap
+                                  rule: has(self.secret) != has(self.configMap)
                               name:
                                 description: Name is the name of the variable.
                                 minLength: 1
                                 type: string
                               value:
-                                description: Value is the value of the variable, empty
-                                  unless given.
+                                description: Value is the value of the variable, which
+                                  may be empty.
                                 type: string
                             required:
                             - name
                             type: object
+                            x-kubernetes-validations:
+                            - message: a variable takes either a value or from
+                              rule: has(self.value) != has(self.from)
                           maxItems: 256
                           type: array
                           x-kubernetes-list-map-keys:

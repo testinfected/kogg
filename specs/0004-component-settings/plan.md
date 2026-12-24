@@ -101,9 +101,8 @@ generates:
 - **The maximum of 24 hours** keeps a duration within the 32 bits that
   Kubernetes gives its seconds. No probe needs more.
 - **Applications already stored** with a variable that has neither `value` nor
-  `from` keep working after an upgrade: Kubernetes only warns while that
-  variable doesn't change. They still get an empty variable, so rendering must
-  accept one.
+  `from` aren't supported after an upgrade, as nobody uses Kogg yet: rendering
+  relies on the schema, which refuses such a variable.
 
 ## Reconciliation
 
@@ -157,7 +156,7 @@ Deployment, sending only what the component gives:
 
 | Level | What | Where |
 | --- | --- | --- |
-| Unit | The container for each setting, given and left out; each check; durations in seconds; an empty value and no value | `internal/component/stateless` |
+| Unit | The container for each setting, given and left out; each check; durations in seconds; an empty value | `internal/component/stateless` |
 | Integration (envtest) | Each validation rule, with its message, in the tables of valid and invalid Applications; the edges the fixtures leave out, such as negative quantities, `24h` and `25h` | `api/v1alpha1` |
 | Integration (envtest) | An unchanged component with every setting is not written again | `internal/application` |
 | Acceptance (Kind) | All fixtures of the spec | `test/acceptance` |

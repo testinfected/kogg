@@ -3,6 +3,7 @@ package v1alpha1_test
 import (
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 
 	. "github.com/onsi/gomega"
@@ -10,6 +11,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/yaml"
 
+	"github.com/testinfected/kogg/api/v1alpha1"
+	"github.com/testinfected/kogg/internal/scheme"
 	"github.com/testinfected/kogg/internal/testenv"
 )
 
@@ -27,7 +30,12 @@ func run(m *testing.M) int {
 		return 1
 	}
 	defer stop()
-	if k8s, err = client.New(cfg, client.Options{}); err != nil {
+	scheme, err := scheme.New()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	if k8s, err = client.New(cfg, client.Options{Scheme: scheme}); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
@@ -66,6 +74,47 @@ func TestValidApplicationIsAccepted(t *testing.T) {
 	g.Expect(create(t, app)).To(Succeed())
 }
 
+func TestValidVariablesAreAccepted(t *testing.T) {
+	cases := []struct {
+		variable string
+		name     string
+		env      string
+	}{
+		{"empty value", "empty-value", `{name: A, value: ""}`},
+		{"value from a Secret", "from-secret", `{name: A, from: {secret: credentials, key: tls.key}}`},
+		{"value from a ConfigMap", "from-config-map", `{name: A, from: {configMap: settings, key: LOG_level-1}}`},
+		{"key of 253 characters", "longest-key", `{name: A, from: {secret: s, key: ` + strings.Repeat("k", 253) + `}}`},
+	}
+	for _, c := range cases {
+		t.Run(c.variable, func(t *testing.T) {
+			g := NewWithT(t)
+
+			app := application(t, c.name, `[{name: web, type: stateless, properties: {image: nginx:1.27, env: [`+c.env+`]}}]`)
+
+			g.Expect(create(t, app)).To(Succeed())
+		})
+	}
+}
+
+func TestEmptyValueOfAVariableIsAcceptedFromGo(t *testing.T) {
+	g := NewWithT(t)
+
+	app := &v1alpha1.Application{
+		Namespace: "default",
+		Name:      "empty-value-from-go",
+		Spec: v1alpha1.ApplicationSpec{Components: []v1alpha1.Component{{
+			Name: "web",
+			Type: v1alpha1.ComponentTypeStateless,
+			Properties: v1alpha1.StatelessProperties{
+				Image: "nginx:1.27",
+				Env:   []v1alpha1.EnvVar{{Name: "A", Value: new("")}},
+			},
+		}}},
+	}
+
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+}
+
 func TestInvalidApplicationsAreRejected(t *testing.T) {
 	cases := []struct {
 		mistake    string
@@ -83,6 +132,15 @@ func TestInvalidApplicationsAreRejected(t *testing.T) {
 		{"invalid name", "invalid-name", `[{name: Web, type: stateless, properties: {image: nginx:1.27}}]`, "spec.components[0].name in body should match"},
 		{"unnamed ports", "unnamed-ports", `[{name: web, type: stateless, properties: {image: nginx:1.27, ports: [{port: 80}, {port: 443}]}}]`, "spec.components[0].properties.ports: Invalid value: ports must all be named when there are several"},
 		{"invalid port name", "invalid-port-name", `[{name: web, type: stateless, properties: {image: nginx:1.27, ports: [{port: 80, name: HTTP}]}}]`, "spec.components[0].properties.ports[0].name in body should match"},
+		{"variable with a value and a source", "value-and-source", `[{name: web, type: stateless, properties: {image: nginx:1.27, env: [{name: A, value: b, from: {secret: s, key: k}}]}}]`, "spec.components[0].properties.env[0]: Invalid value: a variable takes either a value or from"},
+		{"variable with neither a value nor a source", "no-value-nor-source", `[{name: web, type: stateless, properties: {image: nginx:1.27, env: [{name: A}]}}]`, "spec.components[0].properties.env[0]: Invalid value: a variable takes either a value or from"},
+		{"source with a Secret and a ConfigMap", "secret-and-config-map", `[{name: web, type: stateless, properties: {image: nginx:1.27, env: [{name: A, from: {secret: s, configMap: c, key: k}}]}}]`, "spec.components[0].properties.env[0].from: Invalid value: from takes either a secret or a configMap"},
+		{"source with neither a Secret nor a ConfigMap", "no-secret-nor-config-map", `[{name: web, type: stateless, properties: {image: nginx:1.27, env: [{name: A, from: {key: k}}]}}]`, "spec.components[0].properties.env[0].from: Invalid value: from takes either a secret or a configMap"},
+		{"empty name of a Secret", "empty-secret-name", `[{name: web, type: stateless, properties: {image: nginx:1.27, env: [{name: A, from: {secret: "", key: k}}]}}]`, "spec.components[0].properties.env[0].from.secret in body should be at least 1 chars long"},
+		{"empty name of a ConfigMap", "empty-config-map-name", `[{name: web, type: stateless, properties: {image: nginx:1.27, env: [{name: A, from: {configMap: "", key: k}}]}}]`, "spec.components[0].properties.env[0].from.configMap in body should be at least 1 chars long"},
+		{"empty key", "empty-key", `[{name: web, type: stateless, properties: {image: nginx:1.27, env: [{name: A, from: {secret: s, key: ""}}]}}]`, "spec.components[0].properties.env[0].from.key in body should match"},
+		{"key with a character Kubernetes refuses", "invalid-key", `[{name: web, type: stateless, properties: {image: nginx:1.27, env: [{name: A, from: {secret: s, key: tls/key}}]}}]`, "spec.components[0].properties.env[0].from.key in body should match"},
+		{"key above 253 characters", "key-too-long", `[{name: web, type: stateless, properties: {image: nginx:1.27, env: [{name: A, from: {secret: s, key: ` + strings.Repeat("k", 254) + `}}]}}]`, "spec.components[0].properties.env[0].from.key: Too long: may not be more than 253 bytes"},
 		{"no components", "no-components", `[]`, "spec.components in body should have at least 1 items"},
 		{"duplicate component names", "duplicate-names", `[{name: web, type: stateless, properties: {image: nginx:1.27}}, {name: web, type: stateless, properties: {image: nginx:1.28}}]`, `spec.components[1]: Duplicate value: {"name":"web"}`},
 		{"name longer than a label value", "a-name-that-is-much-longer-than-sixty-three-characters-the-label-limit", `[{name: web, type: stateless, properties: {image: nginx:1.27}}]`, "the name of an Application must be at most 63 characters"},

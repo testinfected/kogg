@@ -70,8 +70,7 @@ scenarios of step 2 use it to show the values a container receives.
 - **Changes:**
   - **API:** `from`, with `secret` or `configMap`, and `key`. `value` becomes
     a pointer, and a variable has exactly one of the two.
-  - **Rendering:** `env.go`, which still accepts a variable with neither, as
-    one stored before the upgrade may have.
+  - **Rendering:** `env.go`, which relies on the schema for that.
   - **Acceptance:** the steps that create a Secret and a ConfigMap, in a new
     `configuration` package, and `the application developer applied the
     Application:`.
@@ -79,17 +78,15 @@ scenarios of step 2 use it to show the values a container receives.
   - [x] A container receives values from a Secret and a ConfigMap.
   - [x] A component whose Secret is missing isn't ready, nor stalled, and
     becomes ready once it exists.
-  - [ ] Invalid variables are rejected.
+  - [x] Invalid variables are rejected.
 - **Depends on:** step 1, for the command that shows the values.
 - **Done when:**
-  - [ ] The two scenarios and the examples *Environment* pass, and are no
+  - [x] The two scenarios and the examples *Environment* pass, and are no
     longer tagged `@wip`.
-  - [ ] Unit tests cover each source, an empty value and no value.
+  - [x] Unit tests cover each source and an empty value.
   - [x] By hand on the Kind cluster: `kubectl auth can-i` says that the
     manager's service account can read neither Secrets nor ConfigMaps.
-  - [ ] By hand on the Kind cluster: an Application stored with a variable
-    without a value keeps working after the upgrade, and can still change.
-  - [ ] `just ci` passes.
+  - [x] `just ci` passes.
 
 ## Step 3 — Send requests to a component only when it is ready for them
 

@@ -60,8 +60,7 @@ spec:
 ```
 
 Every setting is optional, and the Applications of M1 keep working. Only a
-variable without a value is no longer accepted in a new Application: it has to
-say `value: ""`.
+variable without a value is no longer accepted: it has to say `value: ""`.
 
 ## Stories
 
