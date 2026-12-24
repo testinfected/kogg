@@ -1,5 +1,10 @@
 # Log
 
+## 2026-12-24
+
+* **Update** [2026-12-24T19:45:59Z]: Updated concept `decisions/0019-website-on-github-pages.md`. — The site waits for M3 at least: the README is enough until then.
+* **Creation** [2026-12-24T19:43:31Z]: Documented concept `decisions/0019-website-on-github-pages.md` (ADR-0019: Website on GitHub Pages). — Proposed: Hugo, GitHub Pages, and Cloudflare for DNS only.
+
 ## 2026-12-23
 
 * **Creation** [2026-12-23T21:37:59Z]: Documented concept `decisions/0018-shape-of-the-api.md` (ADR-0018: Shape of the API). — Proposed while drafting spec 0004, whose settings first copied the shape of the Kubernetes API.
