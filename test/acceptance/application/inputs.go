@@ -47,6 +47,15 @@ func newInputs(table *godog.Table) (inputs, error) {
 	return inputs{t}, nil
 }
 
+// names returns the names of the components of the table.
+func (e inputs) names() []string {
+	names := make([]string, 0, len(e.Rows))
+	for _, row := range e.Rows {
+		names = append(names, row["name"])
+	}
+	return names
+}
+
 // components returns the components of the table, as plain YAML.
 func (e inputs) components() ([]any, error) {
 	components := make([]any, 0, len(e.Rows))

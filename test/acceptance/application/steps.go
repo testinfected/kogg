@@ -17,6 +17,7 @@ import (
 	apps "k8s.io/api/apps/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -48,6 +49,7 @@ type Steps struct {
 func (s Steps) Register(sc *godog.ScenarioContext) {
 	s.rejection = new(error)
 	sc.Step(`^the application developer applies the Application:$`, s.applyDocument)
+	sc.Step(`^the application developer applied the Application:$`, s.appliedDocument)
 	sc.Step(`^the application developer applies the Application "([^"]*)" with the components:$`, s.applyComponents)
 	sc.Step(`^the application developer applied the Application "([^"]*)" with the components:$`, s.appliedComponents)
 	sc.Step(rejectedStep, s.expectRejection)
@@ -122,13 +124,45 @@ func (s Steps) rejected() error {
 
 // applyDocument applies the Application of a YAML document.
 func (s Steps) applyDocument(ctx context.Context, doc *godog.DocString) error {
-	var app map[string]any
-	if err := yaml.Unmarshal([]byte(doc.Content), &app); err != nil {
-		return fmt.Errorf("the Application isn't valid YAML: %w", err)
+	app, err := readDocument(doc)
+	if err != nil {
+		return err
 	}
-	metadata, _ := app["metadata"].(map[string]any)
-	name, _ := metadata["name"].(string)
-	return s.apply(ctx, name, app)
+	return s.apply(ctx, app.GetName(), app.Object)
+}
+
+// appliedDocument applies the Application of a YAML document, and waits
+// until it is in place.
+func (s Steps) appliedDocument(ctx context.Context, doc *godog.DocString) error {
+	if err := s.applyDocument(ctx, doc); err != nil {
+		return err
+	}
+	app, err := readDocument(doc)
+	if err != nil {
+		return err
+	}
+	return s.expectInPlace(ctx, app.GetName(), componentNames(app))
+}
+
+// readDocument reads the Application of a YAML document.
+func readDocument(doc *godog.DocString) (*unstructured.Unstructured, error) {
+	var app unstructured.Unstructured
+	if err := yaml.Unmarshal([]byte(doc.Content), &app.Object); err != nil {
+		return nil, fmt.Errorf("the Application isn't valid YAML: %w", err)
+	}
+	return &app, nil
+}
+
+// componentNames returns the names of the components of an Application.
+func componentNames(app *unstructured.Unstructured) []string {
+	var names []string
+	components, _, _ := unstructured.NestedSlice(app.Object, "spec", "components")
+	for _, c := range components {
+		component, _ := c.(map[string]any)
+		name, _ := component["name"].(string)
+		names = append(names, name)
+	}
+	return names
 }
 
 // applyComponents applies an Application with the components of a table.
@@ -150,25 +184,31 @@ func (s Steps) applyComponents(ctx context.Context, name string, table *godog.Ta
 }
 
 // appliedComponents applies an Application with the components of a table,
-// and waits until Kogg has reconciled it: each component has its
-// Deployment, controlled by the Application. A scenario then starts from an
-// Application in place.
+// and waits until it is in place.
 func (s Steps) appliedComponents(ctx context.Context, name string, table *godog.Table) error {
 	if err := s.applyComponents(ctx, name, table); err != nil {
-		return err
-	}
-	if err := s.rejected(); err != nil {
 		return err
 	}
 	inputs, err := newInputs(table)
 	if err != nil {
 		return err
 	}
+	return s.expectInPlace(ctx, name, inputs.names())
+}
+
+// expectInPlace checks that the last Application applied was accepted, and
+// waits until Kogg has reconciled it: each of its components has its
+// Deployment, controlled by the Application. A scenario then starts from
+// there.
+func (s Steps) expectInPlace(ctx context.Context, name string, components []string) error {
+	if err := s.rejected(); err != nil {
+		return err
+	}
 	return harness.Eventually(func(g Gomega) {
-		for _, row := range inputs.Rows {
+		for _, component := range components {
 			var deployment apps.Deployment
-			g.Expect(s.Client.Get(ctx, client.ObjectKey{Namespace: s.Namespace, Name: row["name"]}, &deployment)).To(Succeed())
-			g.Expect(harness.Owner(&deployment)).To(Equal("Application/"+name), "owner of the Deployment %s", row["name"])
+			g.Expect(s.Client.Get(ctx, client.ObjectKey{Namespace: s.Namespace, Name: component}, &deployment)).To(Succeed())
+			g.Expect(harness.Owner(&deployment)).To(Equal("Application/"+name), "owner of the Deployment %s", component)
 		}
 	})
 }

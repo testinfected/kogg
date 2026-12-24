@@ -39,7 +39,6 @@ Feature: Take values from Secrets and ConfigMaps
       """
     Then a pod in the namespace gets the answer "Hello s3cr3t" from "http://web:80"
 
-  @wip
   Scenario: A component starts once the Secret it needs exists
     Given the application developer applied the Application:
       """yaml

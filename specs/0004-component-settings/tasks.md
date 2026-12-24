@@ -77,7 +77,7 @@ scenarios of step 2 use it to show the values a container receives.
     Application:`.
 - **Sub-steps:**
   - [x] A container receives values from a Secret and a ConfigMap.
-  - [ ] A component whose Secret is missing isn't ready, nor stalled, and
+  - [x] A component whose Secret is missing isn't ready, nor stalled, and
     becomes ready once it exists.
   - [ ] Invalid variables are rejected.
 - **Depends on:** step 1, for the command that shows the values.

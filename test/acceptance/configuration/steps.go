@@ -20,7 +20,7 @@ type Steps struct {
 
 // Register registers the steps for a scenario.
 func (s Steps) Register(sc *godog.ScenarioContext) {
-	sc.Step(`^the Secret "([^"]*)" with:$`, s.createSecret)
+	sc.Step(`^the Secret "([^"]*)" (?:with|is created with):$`, s.createSecret)
 	sc.Step(`^the ConfigMap "([^"]*)" with:$`, s.createConfigMap)
 }
 
