@@ -9,6 +9,7 @@ import (
 	"time"
 
 	. "github.com/onsi/gomega"
+	"github.com/onsi/gomega/types"
 	admission "k8s.io/api/admissionregistration/v1"
 	apps "k8s.io/api/apps/v1"
 	core "k8s.io/api/core/v1"
@@ -16,6 +17,7 @@ import (
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/client-go/rest"
 	record "k8s.io/client-go/tools/events"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -554,6 +556,43 @@ func TestUnchangedComponentIsLeftAsItIs(t *testing.T) {
 	expectSame(t, &deployment)
 	g.Expect(k8s.Get(t.Context(), client.ObjectKeyFromObject(&deployment), &deployment)).To(Succeed())
 	g.Expect(deployment.ResourceVersion).To(Equal(unchanged), "resource version of web: nothing wrote to it")
+}
+
+func TestNothingIsLeftOfTheReadinessProbeAComponentHadBefore(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	web := client.ObjectKey{Namespace: ns, Name: "web"}
+	app := shop(ns, probedComponent("web", v1alpha1.Probe{HTTP: &v1alpha1.HTTPCheck{Path: "/", Port: 80}}))
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	eventuallyProbed(t, web, HaveField("ProbeHandler", core.ProbeHandler{
+		HTTPGet: &core.HTTPGetAction{Path: "/", Port: intstr.FromInt32(80), Scheme: core.URISchemeHTTP},
+	}))
+
+	change(t, app, probedComponent("web", v1alpha1.Probe{TCP: &v1alpha1.TCPCheck{Port: 80}}))
+	eventuallyProbed(t, web, HaveField("ProbeHandler", core.ProbeHandler{
+		TCPSocket: &core.TCPSocketAction{Port: intstr.FromInt32(80)},
+	}))
+
+	change(t, app, component("web", "nginx:1.27"))
+	eventuallyProbed(t, web, BeNil())
+}
+
+// probedComponent returns a stateless component with a readiness probe.
+func probedComponent(name string, readiness v1alpha1.Probe) v1alpha1.Component {
+	probed := component(name, "nginx:1.27")
+	probed.Properties.Probes = &v1alpha1.Probes{Readiness: &readiness}
+	return probed
+}
+
+// eventuallyProbed waits until the readiness probe of the container of the
+// Deployment of key matches expected.
+func eventuallyProbed(t *testing.T, key client.ObjectKey, expected types.GomegaMatcher) {
+	t.Helper()
+	NewWithT(t).Eventually(func(g Gomega) {
+		var deployment apps.Deployment
+		g.Expect(k8s.Get(t.Context(), key, &deployment)).To(Succeed())
+		g.Expect(deployment.Spec.Template.Spec.Containers[0].ReadinessProbe).To(expected)
+	}).WithTimeout(10 * time.Second).Should(Succeed())
 }
 
 func TestServiceOfARemovedComponentIsRemoved(t *testing.T) {

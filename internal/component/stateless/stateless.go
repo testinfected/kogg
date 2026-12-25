@@ -27,6 +27,7 @@ func Deployment(application, namespace string, c v1alpha1.Component) *apps.Deplo
 					WithImage(c.Properties.Image).
 					WithCommand(c.Properties.Command...).
 					WithArgs(c.Properties.Args...).
+					WithReadinessProbe(readinessProbe(c.Properties.Probes)).
 					WithPorts(containerPorts(c.Properties.Ports)...).
 					WithEnv(env(c.Properties.Env)...))))
 	if c.Properties.Replicas != nil {

@@ -173,6 +173,60 @@ spec:
                           x-kubernetes-validations:
                           - message: ports must all be named when there are several
                             rule: self.size() <= 1 || self.all(p, has(p.name))
+                        probes:
+                          description: Probes are how Kubernetes checks the health
+                            of the component.
+                          properties:
+                            readiness:
+                              description: |-
+                                Readiness tells that the component can answer requests: it receives
+                                none while this probe fails.
+                              properties:
+                                command:
+                                  description: Command succeeds when this command,
+                                    run in the container, does.
+                                  items:
+                                    type: string
+                                  minItems: 1
+                                  type: array
+                                http:
+                                  description: HTTP succeeds when a request gets a
+                                    successful answer.
+                                  properties:
+                                    path:
+                                      description: Path is the path to request.
+                                      pattern: ^/
+                                      type: string
+                                    port:
+                                      description: Port is the port to send the request
+                                        to.
+                                      format: int32
+                                      maximum: 65535
+                                      minimum: 1
+                                      type: integer
+                                  required:
+                                  - path
+                                  - port
+                                  type: object
+                                tcp:
+                                  description: TCP succeeds when a connection opens.
+                                  properties:
+                                    port:
+                                      description: Port is the port to connect to.
+                                      format: int32
+                                      maximum: 65535
+                                      minimum: 1
+                                      type: integer
+                                  required:
+                                  - port
+                                  type: object
+                              type: object
+                              x-kubernetes-validations:
+                              - message: 'a probe makes exactly one check: http, tcp
+                                  or command'
+                                rule: '[has(self.http), has(self.tcp), has(self.command)].exists_one(given,
+                                  given)'
+                          type: object
                         replicas:
                           default: 1
                           description: Replicas is the number of pods to run, 1 unless

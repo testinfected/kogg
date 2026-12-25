@@ -104,14 +104,14 @@ scenarios of step 2 use it to show the values a container receives.
 - **Depends on:** step 2, for `the application developer applied the
   Application:`.
 - **Done when:**
-  - [ ] The scenarios and the examples *Probes* pass, and are no longer
+  - [x] The scenarios and the examples *Probes* pass, and are no longer
     tagged `@wip`.
-  - [ ] *A change whose readiness probe fails doesn't replace what runs* was
+  - [x] *A change whose readiness probe fails doesn't replace what runs* was
     seen failing without the probe.
-  - [ ] Unit tests cover each check, and no probe.
-  - [ ] Envtest shows that going from one check to another, then to none,
+  - [x] Unit tests cover each check, and no probe.
+  - [x] Envtest shows that going from one check to another, then to none,
     leaves nothing of the old one.
-  - [ ] `just ci` passes.
+  - [x] `just ci` passes.
 
 ## Step 4 — Restart a component that hangs
 

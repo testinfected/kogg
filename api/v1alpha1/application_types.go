@@ -162,6 +162,11 @@ type StatelessProperties struct {
 	//
 	// +optional
 	Args []string `json:"args,omitempty"`
+
+	// Probes are how Kubernetes checks the health of the component.
+	//
+	// +optional
+	Probes *Probes `json:"probes,omitempty"`
 }
 
 // Port is a port a container listens on, exposed by the Service of its
@@ -225,4 +230,57 @@ type ValueSource struct {
 	// +kubebuilder:validation:MaxLength=253
 	// +kubebuilder:validation:Pattern=`^[-._a-zA-Z0-9]+$`
 	Key string `json:"key"`
+}
+
+// Probes are how Kubernetes checks the health of a component.
+type Probes struct {
+	// Readiness tells that the component can answer requests: it receives
+	// none while this probe fails.
+	//
+	// +optional
+	Readiness *Probe `json:"readiness,omitempty"`
+}
+
+// Probe is a check that Kubernetes makes again and again on a container.
+//
+// +kubebuilder:validation:XValidation:rule="[has(self.http), has(self.tcp), has(self.command)].exists_one(given, given)",message="a probe makes exactly one check: http, tcp or command"
+type Probe struct {
+	// HTTP succeeds when a request gets a successful answer.
+	//
+	// +optional
+	HTTP *HTTPCheck `json:"http,omitempty"`
+
+	// TCP succeeds when a connection opens.
+	//
+	// +optional
+	TCP *TCPCheck `json:"tcp,omitempty"`
+
+	// Command succeeds when this command, run in the container, does.
+	//
+	// +kubebuilder:validation:MinItems=1
+	// +optional
+	Command []string `json:"command,omitempty"`
+}
+
+// HTTPCheck is a request to a container.
+type HTTPCheck struct {
+	// Path is the path to request.
+	//
+	// +kubebuilder:validation:Pattern=`^/`
+	Path string `json:"path"`
+
+	// Port is the port to send the request to.
+	//
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Maximum=65535
+	Port int32 `json:"port"`
+}
+
+// TCPCheck is a connection to a container.
+type TCPCheck struct {
+	// Port is the port to connect to.
+	//
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Maximum=65535
+	Port int32 `json:"port"`
 }

@@ -28,7 +28,6 @@ Feature: Reject invalid settings
       | neither of them          | env: [{ name: A, from: { key: k } }]                          | either a secret or a configMap |
       | Secret without a key     | env: [{ name: A, from: { secret: s } }]                       | key: Required value            |
 
-    @wip
     Examples: Probes
       | case                    | setting                                                     | message                    |
       | probe without a check   | probes: { readiness: {} }                                   | exactly one check          |

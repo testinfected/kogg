@@ -2,7 +2,6 @@ Feature: Check the health of components
   A component says how Kubernetes tells that it can answer requests, with its
   readiness probe, and that it hangs, with its liveness probe.
 
-  @wip
   Scenario Outline: A component whose readiness probe succeeds is ready
     When the application developer applies the Application:
       """yaml
@@ -28,7 +27,6 @@ Feature: Check the health of components
       | tcp     | { tcp: { port: 80 } }               |
       | command | { command: [test, -d, /etc/nginx] } |
 
-  @wip
   Scenario: A change whose readiness probe fails doesn't replace what runs
     Given the application developer applied the Application "shop" with the components:
       | name | type      | image      | port |

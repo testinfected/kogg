@@ -96,6 +96,31 @@ func TestValidVariablesAreAccepted(t *testing.T) {
 	}
 }
 
+func TestValidProbesAreAccepted(t *testing.T) {
+	cases := []struct {
+		probe     string
+		name      string
+		readiness string
+	}{
+		{"request", "http-probe", `{http: {path: /, port: 80}}`},
+		{"request with a query", "http-probe-with-query", `{http: {path: "/ready?full=1", port: 80}}`},
+		{"request to the lowest port", "http-probe-lowest-port", `{http: {path: /, port: 1}}`},
+		{"request to the highest port", "http-probe-highest-port", `{http: {path: /, port: 65535}}`},
+		{"connection to the lowest port", "tcp-probe-lowest-port", `{tcp: {port: 1}}`},
+		{"connection to the highest port", "tcp-probe-highest-port", `{tcp: {port: 65535}}`},
+		{"command", "command-probe", `{command: [ls]}`},
+	}
+	for _, c := range cases {
+		t.Run(c.probe, func(t *testing.T) {
+			g := NewWithT(t)
+
+			app := application(t, c.name, `[{name: web, type: stateless, properties: {image: nginx:1.27, probes: {readiness: `+c.readiness+`}}}]`)
+
+			g.Expect(create(t, app)).To(Succeed())
+		})
+	}
+}
+
 func TestEmptyValueOfAVariableIsAcceptedFromGo(t *testing.T) {
 	g := NewWithT(t)
 
@@ -141,6 +166,15 @@ func TestInvalidApplicationsAreRejected(t *testing.T) {
 		{"empty key", "empty-key", `[{name: web, type: stateless, properties: {image: nginx:1.27, env: [{name: A, from: {secret: s, key: ""}}]}}]`, "spec.components[0].properties.env[0].from.key in body should match"},
 		{"key with a character Kubernetes refuses", "invalid-key", `[{name: web, type: stateless, properties: {image: nginx:1.27, env: [{name: A, from: {secret: s, key: tls/key}}]}}]`, "spec.components[0].properties.env[0].from.key in body should match"},
 		{"key above 253 characters", "key-too-long", `[{name: web, type: stateless, properties: {image: nginx:1.27, env: [{name: A, from: {secret: s, key: ` + strings.Repeat("k", 254) + `}}]}}]`, "spec.components[0].properties.env[0].from.key: Too long: may not be more than 253 bytes"},
+		{"probe without a check", "probe-without-check", `[{name: web, type: stateless, properties: {image: nginx:1.27, probes: {readiness: {}}}}]`, "spec.components[0].properties.probes.readiness: Invalid value: a probe makes exactly one check: http, tcp or command"},
+		{"probe with two checks", "probe-with-two-checks", `[{name: web, type: stateless, properties: {image: nginx:1.27, probes: {readiness: {tcp: {port: 80}, command: [ls]}}}}]`, "spec.components[0].properties.probes.readiness: Invalid value: a probe makes exactly one check: http, tcp or command"},
+		{"probe with every check", "probe-with-every-check", `[{name: web, type: stateless, properties: {image: nginx:1.27, probes: {readiness: {http: {path: /, port: 80}, tcp: {port: 80}, command: [ls]}}}}]`, "spec.components[0].properties.probes.readiness: Invalid value: a probe makes exactly one check: http, tcp or command"},
+		{"probe with an empty command", "empty-probe-command", `[{name: web, type: stateless, properties: {image: nginx:1.27, probes: {readiness: {command: []}}}}]`, "spec.components[0].properties.probes.readiness.command in body should have at least 1 items"},
+		{"path of a probe without a leading slash", "relative-probe-path", `[{name: web, type: stateless, properties: {image: nginx:1.27, probes: {readiness: {http: {path: healthz, port: 80}}}}}]`, "spec.components[0].properties.probes.readiness.http.path in body should match"},
+		{"http port of a probe out of range", "http-probe-port-out-of-range", `[{name: web, type: stateless, properties: {image: nginx:1.27, probes: {readiness: {http: {path: /, port: 0}}}}}]`, "spec.components[0].properties.probes.readiness.http.port in body should be greater than or equal to 1"},
+		{"http port of a probe above 65535", "http-probe-port-above-range", `[{name: web, type: stateless, properties: {image: nginx:1.27, probes: {readiness: {http: {path: /, port: 65536}}}}}]`, "spec.components[0].properties.probes.readiness.http.port in body should be less than or equal to 65535"},
+		{"tcp port of a probe out of range", "tcp-probe-port-out-of-range", `[{name: web, type: stateless, properties: {image: nginx:1.27, probes: {readiness: {tcp: {port: 0}}}}}]`, "spec.components[0].properties.probes.readiness.tcp.port in body should be greater than or equal to 1"},
+		{"tcp port of a probe above 65535", "tcp-probe-port-above-range", `[{name: web, type: stateless, properties: {image: nginx:1.27, probes: {readiness: {tcp: {port: 65536}}}}}]`, "spec.components[0].properties.probes.readiness.tcp.port in body should be less than or equal to 65535"},
 		{"no components", "no-components", `[]`, "spec.components in body should have at least 1 items"},
 		{"duplicate component names", "duplicate-names", `[{name: web, type: stateless, properties: {image: nginx:1.27}}, {name: web, type: stateless, properties: {image: nginx:1.28}}]`, `spec.components[1]: Duplicate value: {"name":"web"}`},
 		{"name longer than a label value", "a-name-that-is-much-longer-than-sixty-three-characters-the-label-limit", `[{name: web, type: stateless, properties: {image: nginx:1.27}}]`, "the name of an Application must be at most 63 characters"},

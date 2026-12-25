@@ -31,6 +31,7 @@ func (s Steps) Register(sc *godog.ScenarioContext) {
 	sc.Step(`^there are no Deployments$`, s.expectNoDeployments)
 	sc.Step(`^the container of the Deployment "([^"]*)" has the environment:$`, s.expectEnvironment)
 	sc.Step(`^the container of the Deployment "([^"]*)" has the ports:$`, s.expectPorts)
+	sc.Step(`^the container of the Deployment "([^"]*)" has a readiness probe that checks "([^"]*)"$`, s.expectReadinessProbe)
 }
 
 // createForeign creates a Deployment as someone else than Kogg would,
@@ -128,5 +129,17 @@ func (s Steps) expectPorts(ctx context.Context, name string, table *godog.Table)
 		var deployment apps.Deployment
 		g.Expect(s.Client.Get(ctx, client.ObjectKey{Namespace: s.Namespace, Name: name}, &deployment)).To(Succeed())
 		g.Expect(expectations.Of(container(deployment).Ports)).To(ConsistOf(expectations.Expected()))
+	})
+}
+
+// expectReadinessProbe checks that the container of a Deployment has a
+// readiness probe that makes the check: http, tcp or command.
+func (s Steps) expectReadinessProbe(ctx context.Context, name, check string) error {
+	return harness.Eventually(func(g Gomega) {
+		var deployment apps.Deployment
+		g.Expect(s.Client.Get(ctx, client.ObjectKey{Namespace: s.Namespace, Name: name}, &deployment)).To(Succeed())
+		probe := container(deployment).ReadinessProbe
+		g.Expect(probe).NotTo(BeNil(), "readiness probe of the Deployment %s", name)
+		g.Expect(checkOf(probe)).To(Equal(check), "check of the readiness probe of the Deployment %s", name)
 	})
 }

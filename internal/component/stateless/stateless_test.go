@@ -26,6 +26,8 @@ var (
 	command = NewAttribute[v1alpha1.Component, []string]()
 	// args are the arguments of the command the component runs.
 	args = NewAttribute[v1alpha1.Component, []string]()
+	// probes are how Kubernetes checks the health of the component.
+	probes = NewAttribute[v1alpha1.Component, *v1alpha1.Probes]()
 )
 
 // exposed is the state of a component that listens on a port, so Kogg
@@ -46,6 +48,7 @@ var aComponent = A(func(f *Facts[v1alpha1.Component]) v1alpha1.Component {
 			Env:     f.Get(env, nil),
 			Command: f.Get(command, nil),
 			Args:    f.Get(args, nil),
+			Probes:  f.Get(probes, nil),
 		},
 	}
 	if f.Given(replicas) {
@@ -229,6 +232,68 @@ func TestContainerRunsTheCommandOfTheImageWhenNotGiven(t *testing.T) {
 
 	g.Expect(d.Spec.Template.Spec.Containers[0].Command).To(BeEmpty())
 	g.Expect(d.Spec.Template.Spec.Containers[0].Args).To(BeEmpty())
+}
+
+func TestContainerIsReadyWhenItAnswersARequest(t *testing.T) {
+	g := NewWithT(t)
+
+	api := aComponent.ThatHas(probes, &v1alpha1.Probes{
+		Readiness: &v1alpha1.Probe{HTTP: &v1alpha1.HTTPCheck{Path: "/healthz", Port: 8080}},
+	})
+
+	d := stateless.Deployment("shop", "demo", Mint(api))
+
+	probe := d.Spec.Template.Spec.Containers[0].ReadinessProbe
+	g.Expect(probe).NotTo(BeNil())
+	g.Expect(probe.HTTPGet.Path).To(HaveValue(Equal("/healthz")))
+	g.Expect(probe.HTTPGet.Port.IntValue()).To(Equal(8080))
+}
+
+func TestContainerIsReadyWhenItAcceptsAConnection(t *testing.T) {
+	g := NewWithT(t)
+
+	database := aComponent.ThatHas(probes, &v1alpha1.Probes{
+		Readiness: &v1alpha1.Probe{TCP: &v1alpha1.TCPCheck{Port: 5432}},
+	})
+
+	d := stateless.Deployment("shop", "demo", Mint(database))
+
+	probe := d.Spec.Template.Spec.Containers[0].ReadinessProbe
+	g.Expect(probe.HTTPGet).To(BeNil())
+	g.Expect(probe.TCPSocket).NotTo(BeNil())
+	g.Expect(probe.TCPSocket.Port.IntValue()).To(Equal(5432))
+}
+
+func TestContainerIsReadyWhenACommandSucceeds(t *testing.T) {
+	g := NewWithT(t)
+
+	database := aComponent.ThatHas(probes, &v1alpha1.Probes{
+		Readiness: &v1alpha1.Probe{Command: []string{"pg_isready", "--quiet"}},
+	})
+
+	d := stateless.Deployment("shop", "demo", Mint(database))
+
+	probe := d.Spec.Template.Spec.Containers[0].ReadinessProbe
+	g.Expect(probe.HTTPGet).To(BeNil())
+	g.Expect(probe.TCPSocket).To(BeNil())
+	g.Expect(probe.Exec).NotTo(BeNil())
+	g.Expect(probe.Exec.Command).To(HaveExactElements("pg_isready", "--quiet"))
+}
+
+func TestContainerHasNoReadinessProbeWhenNotGiven(t *testing.T) {
+	g := NewWithT(t)
+
+	d := stateless.Deployment("shop", "demo", Mint(aComponent))
+
+	g.Expect(d.Spec.Template.Spec.Containers[0].ReadinessProbe).To(BeNil())
+}
+
+func TestContainerHasNoReadinessProbeWhenProbesAreEmpty(t *testing.T) {
+	g := NewWithT(t)
+
+	d := stateless.Deployment("shop", "demo", Mint(aComponent.ThatHas(probes, &v1alpha1.Probes{})))
+
+	g.Expect(d.Spec.Template.Spec.Containers[0].ReadinessProbe).To(BeNil())
 }
 
 func TestContainerListensOnThePortsOfTheComponent(t *testing.T) {

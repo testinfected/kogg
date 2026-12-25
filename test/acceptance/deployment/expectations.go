@@ -50,3 +50,17 @@ func replicas(d apps.Deployment) string {
 	}
 	return strconv.Itoa(int(*d.Spec.Replicas))
 }
+
+// checkOf returns the check a probe makes, by its name in an Application.
+func checkOf(probe *core.Probe) string {
+	switch {
+	case probe.HTTPGet != nil:
+		return "http"
+	case probe.TCPSocket != nil:
+		return "tcp"
+	case probe.Exec != nil:
+		return "command"
+	default:
+		return ""
+	}
+}
