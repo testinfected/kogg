@@ -30,9 +30,9 @@ done in `knowledge/conventions/definition-of-done.md`. In this spec, also:
 | Step | Title | Status |
 | --- | --- | --- |
 | 0 | Task breakdown | done |
-| 1 | Walking skeleton: run a command | todo |
-| 2 | Take values from Secrets and ConfigMaps | todo |
-| 3 | Send requests to a component only when it is ready for them | todo |
+| 1 | Walking skeleton: run a command | done |
+| 2 | Take values from Secrets and ConfigMaps | done |
+| 3 | Send requests to a component only when it is ready for them | done |
 | 4 | Restart a component that hangs | todo |
 | 5 | Set the CPU and memory | todo |
 | 6 | Close the feature | todo |
