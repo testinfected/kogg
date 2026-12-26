@@ -1,9 +1,9 @@
 ---
 type: Process
 title: "A step of tasks.md, one test at a time"
-description: "How to implement a step of tasks.md: the agent asks at the start of each step whether to do the whole step then one review, or one test at a time, with a stop after the acceptance test and after each red test, green edits top-down, and refactorings proposed then made as a separate step."
+description: "How to implement a step of tasks.md: the agent asks at the start of each step whether to do the whole step then one review, one test at a time, or one test at a time with parts for the person to code, with a stop after the acceptance test and after each red test, green edits top-down, and refactorings proposed then made as a separate step."
 tags: [conventions, workflow, specs, tasks, tests]
-generated: { by: agent/mcp, at: "2026-12-17T04:49:24Z" }
+generated: { by: agent/mcp, at: "2026-12-26T03:24:23Z" }
 status: draft
 ---
 
@@ -20,6 +20,10 @@ the step:
 - **b) One test at a time.** The person reviews and steers after each test.
   Good for domain logic, where an early correction saves rework. It costs
   more turns and more of the person's time.
+- **c) One test at a time, with parts for the person to code.** The same as
+  b, except that the agent leaves some pieces to the person
+  ([below](#parts-for-the-person-to-code)). Good for knowing the code from
+  the inside. The agent can also ask at the start of a sub-step.
 
 The answer applies to that step only. The person can change the mode during
 the step. Either way, the step ends in one commit and one review.
@@ -44,6 +48,20 @@ the step. Either way, the step ends in one commit and one review.
 5. **Repeat from 2** until the acceptance test passes. Then the step goes on
    as usual: its "Done when" list, the
    [definition of done](definition-of-done.md), the bundle, the commit.
+
+## Parts for the person to code
+
+- **What to leave:** a piece of 2 to 10 lines where a choice matters, such as
+  an assertion, a rule or a mapping, in a test or in the production code. The
+  agent writes what surrounds it, so the person has only that piece to write.
+- **How to ask:** the agent puts one `TODO(human)` where the code goes, in
+  code that compiles, then says what the piece must do, which choices are
+  open and what in the code can help. One piece at a time. Stop.
+- **Afterwards:** the agent reads what the person wrote, runs the tests, and
+  says what it sees. It proposes changes, and doesn't rewrite the piece
+  unless asked.
+- **The person can hand a piece back** at any time. No `TODO(human)` is left
+  in a commit.
 
 ## Rules
 

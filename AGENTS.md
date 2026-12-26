@@ -36,7 +36,8 @@ in progress.
 - **Each step is a small vertical slice** whose result can be seen and
   tested, never a technical layer alone. Read ahead in `tasks.md` to guide
   design, but don't build for a later step. At the start of each step, ask
-  whether to do the whole step or one test at a time
+  whether to do the whole step, one test at a time, or one test at a time with
+  parts for the person to code
   (`knowledge/conventions/test-driven-steps.md`). Follow the step rules and the
   definition of done in ADR-0002.
 - **Run `just lint` before every commit**, on its own, not piped into

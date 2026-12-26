@@ -2,6 +2,7 @@
 
 ## 2026-12-26
 
+* **Update** [2026-12-26T03:24:23Z]: Updated concept `conventions/test-driven-steps.md`. — A third way to do a step: one test at a time, with parts for the person to code.
 * **Update** [2026-12-26T02:48:46Z]: Updated concept `conventions/repository.md`. — The examples folder.
 * **Update** [2026-12-26T02:48:46Z]: Updated concept `conventions/definition-of-done.md`. — Each feature comes with an example, new or updated, that was applied on Kind.
 
