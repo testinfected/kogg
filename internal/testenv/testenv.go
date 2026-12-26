@@ -3,11 +3,11 @@
 package testenv
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 
 	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
@@ -16,10 +16,12 @@ import (
 // Start starts an API server and etcd, with Kogg's CRDs installed, and
 // returns how to reach and stop them.
 func Start() (*rest.Config, func(), error) {
-	if os.Getenv("KUBEBUILDER_ASSETS") == "" {
-		return nil, nil, errors.New("KUBEBUILDER_ASSETS is not set: run the tests with `just test`, which installs envtest")
+	binaries, err := binaries()
+	if err != nil {
+		return nil, nil, err
 	}
 	env := &envtest.Environment{
+		BinaryAssetsDirectory: binaries,
 		CRDDirectoryPaths:     []string{crds()},
 		ErrorIfCRDPathMissing: true,
 	}
@@ -30,9 +32,47 @@ func Start() (*rest.Config, func(), error) {
 	return cfg, func() { _ = env.Stop() }, nil
 }
 
-// crds returns the directory of the generated CRDs, whichever package the
-// tests run from.
+// binaries returns the directory of the API server and etcd: the one `just
+// test` gives, or the one it installed, for tests run from an IDE.
+func binaries() (string, error) {
+	if given := os.Getenv("KUBEBUILDER_ASSETS"); given != "" {
+		return given, nil
+	}
+	return installedIn(inRepository("bin", "k8s"))
+}
+
+// installedIn returns the directory of the only version of the binaries
+// installed in dir. It fails when there is none, or several to choose from.
+func installedIn(dir string) (string, error) {
+	versions, err := os.ReadDir(dir)
+	if err != nil || len(versions) == 0 {
+		return "", fmt.Errorf("couldn't find binaries in %s; run `just test` first to install them", dir)
+	}
+	if len(versions) > 1 {
+		return "", fmt.Errorf("several versions of the binaries in %s: %s; remove the old ones, or run `just test`",
+			dir, strings.Join(names(versions), ", "))
+	}
+	return filepath.Join(dir, versions[0].Name()), nil
+}
+
+// names returns the names of the entries of a directory.
+func names(entries []os.DirEntry) []string {
+	var names []string
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+	return names
+}
+
+// crds returns the directory of the generated CRDs.
 func crds() string {
+	return inRepository("config", "crd")
+}
+
+// inRepository returns a path of the repository, whichever package the tests
+// run from.
+func inRepository(path ...string) string {
 	_, file, _, _ := runtime.Caller(0)
-	return filepath.Join(filepath.Dir(file), "..", "..", "config", "crd")
+	root := filepath.Join(filepath.Dir(file), "..", "..")
+	return filepath.Join(root, filepath.Join(path...))
 }
