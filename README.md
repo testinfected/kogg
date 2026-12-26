@@ -128,9 +128,12 @@ mise install
 just cluster create
 just deploy
 export KUBECONFIG=$(just cluster kubeconfig)
-kubectl apply -f my-application.yaml
+kubectl apply -f examples/1-shop.yaml
 kubectl get applications,deployments,services
 ```
+
+[`examples/`](examples/README.md) has more Applications to try, such as one with
+a readiness probe.
 
 ## Develop
 

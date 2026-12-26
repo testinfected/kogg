@@ -1,0 +1,31 @@
+# A command, arguments, and variables from a value, a ConfigMap and a Secret.
+# It waits for 2-greeter-settings.yaml, which holds the last two.
+apiVersion: kogg.io/v1alpha1
+kind: Application
+metadata:
+  name: greeter
+spec:
+  components:
+    - name: greeter
+      type: stateless
+      properties:
+        image: nginx:1.27
+        command: [sh, -c]
+        args:
+          - |
+            echo "$GREETING, $NAME. The password has ${#PASSWORD} characters." \
+              > /usr/share/nginx/html/index.html
+            exec nginx -g 'daemon off;'
+        ports:
+          - port: 80
+        env:
+          - name: GREETING
+            value: Hello
+          - name: NAME
+            from:
+              configMap: greeter
+              key: name
+          - name: PASSWORD
+            from:
+              secret: greeter
+              key: password

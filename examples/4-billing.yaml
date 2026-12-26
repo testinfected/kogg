@@ -1,0 +1,29 @@
+# A Deployment that someone else created has the name of a component. Kogg
+# leaves it alone, and the Application is stalled until it is deleted.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: billing
+spec:
+  selector:
+    matchLabels:
+      app: someone-else
+  template:
+    metadata:
+      labels:
+        app: someone-else
+    spec:
+      containers:
+        - name: billing
+          image: nginx:1.27
+---
+apiVersion: kogg.io/v1alpha1
+kind: Application
+metadata:
+  name: billing
+spec:
+  components:
+    - name: billing
+      type: stateless
+      properties:
+        image: nginx:1.27

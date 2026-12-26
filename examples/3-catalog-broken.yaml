@@ -1,0 +1,24 @@
+# A bad change to 3-catalog.yaml: the probe requests a page that never exists.
+# The old version keeps answering. Apply 3-catalog.yaml again to repair it.
+apiVersion: kogg.io/v1alpha1
+kind: Application
+metadata:
+  name: catalog
+spec:
+  components:
+    - name: catalog
+      type: stateless
+      properties:
+        image: nginx:1.27
+        command: [sh, -c]
+        args:
+          - |
+            (sleep 20; echo yes > /usr/share/nginx/html/ready) &
+            exec nginx -g 'daemon off;'
+        ports:
+          - port: 80
+        probes:
+          readiness:
+            http:
+              path: /missing
+              port: 80

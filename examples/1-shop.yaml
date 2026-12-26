@@ -1,0 +1,20 @@
+# Two components that reach each other by name.
+apiVersion: kogg.io/v1alpha1
+kind: Application
+metadata:
+  name: shop
+spec:
+  components:
+    - name: web
+      type: stateless
+      properties:
+        image: nginx:1.27
+        replicas: 2
+        ports:
+          - port: 80
+    - name: api
+      type: stateless
+      properties:
+        image: nginx:1.27
+        ports:
+          - port: 80

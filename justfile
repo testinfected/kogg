@@ -41,7 +41,7 @@ _:
 # Lint the knowledge bundle, the specs, the Go code, the GitHub workflows and the release
 lint:
     okf validate knowledge --strict
-    rumdl check knowledge specs README.md
+    rumdl check knowledge specs examples README.md
     golangci-lint run --build-tags acceptance
     actionlint
     goreleaser check --quiet

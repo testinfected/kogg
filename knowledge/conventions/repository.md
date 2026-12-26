@@ -3,7 +3,7 @@ type: Process
 title: Repository layout and tools
 description: "What each top-level folder of the repository holds, and the tools used to work in it: mise for tool versions, just for tasks, okf, Serena, rumdl and Vale."
 tags: [conventions, repository, tools]
-generated: { by: agent/mcp, at: "2026-12-18T04:34:35Z" }
+generated: { by: agent/mcp, at: "2026-12-26T02:48:46Z" }
 status: stable
 ---
 
@@ -12,6 +12,7 @@ status: stable
 | Path | Holds |
 | --- | --- |
 | `knowledge/` | The knowledge bundle: project, domain, decisions, reference, conventions ([maintaining it](knowledge-bundle.md)) |
+| `examples/` | Applications to try on a local cluster, with what to run and what to expect; each feature has one ([definition of done](definition-of-done.md)) |
 | `specs/` | The roadmap, milestones and feature specs ([ADR-0002](../decisions/0002-spec-driven-development-workflow.md)) |
 | `go.mod` | The Go module and the Go version |
 | `styles/` | Vale styles, used to check commit messages ([commits](commits.md)); fetched by `vale sync` and not committed, except the project vocabulary in `styles/config/vocabularies/Kogg/` |
@@ -106,6 +107,6 @@ and `And`, `AndHas` and `AndIs` after the first clause, such as
   doesn't see the acceptance suite: check it with
   `go vet -tags acceptance ./test/acceptance/...`.
 - **rumdl** checks and formats Markdown: `just lint` checks `knowledge/`,
-  `specs/` and the README.
+  `specs/`, `examples/` and the README.
 - **Vale** checks commit messages.
 - IDE files such as `.idea/` are not committed.

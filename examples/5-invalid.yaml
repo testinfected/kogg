@@ -1,0 +1,21 @@
+# Four mistakes, all rejected at once: nothing is created.
+apiVersion: kogg.io/v1alpha1
+kind: Application
+metadata:
+  name: invalid
+spec:
+  components:
+    - name: web
+      type: stateless
+      properties:
+        image: nginx:1.27
+        replicas: -1
+        env:
+          - name: LOG_LEVEL
+        probes:
+          readiness:
+            http:
+              path: ready
+              port: 80
+            tcp:
+              port: 80

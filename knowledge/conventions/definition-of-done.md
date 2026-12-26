@@ -3,7 +3,7 @@ type: Process
 title: Definition of done
 description: "What every step of a spec's tasks.md must meet before it is done: a common list for every step, plus additions for the API, the controller and end-to-end tests."
 tags: [conventions, process, quality, sdd]
-generated: { by: agent/mcp, at: "2026-12-23T04:58:24Z" }
+generated: { by: agent/mcp, at: "2026-12-26T02:48:46Z" }
 status: draft
 ---
 
@@ -29,6 +29,9 @@ spec `0001`'s `tasks.md`. It changes as we learn, like any concept.
   [glossary](../domain/glossary.md) before they appear in the code, choices
   that outlive the feature are ADRs, and answered questions are removed from
   [open questions](../project/open-questions.md).
+- **Each feature has an example** in `examples/`: a new one, or an existing
+  one updated to show it. It was applied on Kind, and the README there says
+  what to run and what to expect.
 - **No code for a later step**, no dead code, and no `TODO` without a step or
   an open question to point to.
 - **The commit follows the [commit conventions](commits.md)** and has been
@@ -40,7 +43,6 @@ spec `0001`'s `tasks.md`. It changes as we learn, like any concept.
 - New fields are validated and defaulted, and documented so they read well
   in `kubectl explain`.
 - Status is reported with standard conditions.
-- Example resources show the new fields.
 - API compatibility isn't checked while the API is `v1alpha1`. How it is
   checked is decided before the first beta version.
 

@@ -1,0 +1,14 @@
+# What the component of 2-greeter.yaml waits for.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: greeter
+data:
+  name: Kogg
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: greeter
+stringData:
+  password: not-a-real-one

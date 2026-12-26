@@ -1,5 +1,10 @@
 # Log
 
+## 2026-12-26
+
+* **Update** [2026-12-26T02:48:46Z]: Updated concept `conventions/repository.md`. — The examples folder.
+* **Update** [2026-12-26T02:48:46Z]: Updated concept `conventions/definition-of-done.md`. — Each feature comes with an example, new or updated, that was applied on Kind.
+
 ## 2026-12-24
 
 * **Update** [2026-12-24T19:45:59Z]: Updated concept `decisions/0019-website-on-github-pages.md`. — The site waits for M3 at least: the README is enough until then.

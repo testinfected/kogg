@@ -1,0 +1,24 @@
+# A component that needs 20 seconds before it can answer. Its readiness probe
+# requests /ready, which exists only from then on.
+apiVersion: kogg.io/v1alpha1
+kind: Application
+metadata:
+  name: catalog
+spec:
+  components:
+    - name: catalog
+      type: stateless
+      properties:
+        image: nginx:1.27
+        command: [sh, -c]
+        args:
+          - |
+            (sleep 20; echo yes > /usr/share/nginx/html/ready) &
+            exec nginx -g 'daemon off;'
+        ports:
+          - port: 80
+        probes:
+          readiness:
+            http:
+              path: /ready
+              port: 80

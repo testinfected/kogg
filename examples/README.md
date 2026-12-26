@@ -1,0 +1,85 @@
+# Examples
+
+Applications to try on a local cluster, one situation at a time. They need the
+latest code, as `v0.1.0-alpha.1` doesn't have every setting they use:
+[deploy it on Kind](../README.md#try-the-latest-code) first.
+
+Then, from the root of the repository:
+
+```sh
+export KUBECONFIG=$(just cluster kubeconfig)
+kubectl create namespace demo
+alias kd='kubectl -n demo'
+```
+
+## Two components that reach each other
+
+```sh
+kd apply -f examples/1-shop.yaml
+kd get applications,deployments,services
+kd exec deploy/web -- curl -s http://api
+```
+
+`web` gets the nginx welcome page from `api`, by its name.
+
+## Command, arguments and variables
+
+```sh
+kd apply -f examples/2-greeter.yaml
+kd get pods
+```
+
+The pod can't start: it takes variables from a ConfigMap and a Secret that
+don't exist yet. Create them, and it starts by itself after a few seconds:
+
+```sh
+kd apply -f examples/2-greeter-settings.yaml
+kd exec deploy/greeter -- curl -s localhost
+```
+
+## Readiness probe
+
+```sh
+kd apply -f examples/3-catalog.yaml
+kd get application catalog -w
+```
+
+The Application is ready after about 20 seconds, once its page `/ready` exists.
+Then apply a change whose probe requests a page that never exists:
+
+```sh
+kd apply -f examples/3-catalog-broken.yaml
+kd describe application catalog
+kd exec deploy/catalog -- curl -s http://catalog/ready
+```
+
+The status says that one old replica is left, and that replica still answers.
+Apply `3-catalog.yaml` again to repair it.
+
+## A Deployment that isn't Kogg's
+
+```sh
+kd apply -f examples/4-billing.yaml
+kd describe application billing
+```
+
+The Application is stalled, as someone else created a Deployment with the name
+of its component. Delete that one, and Kogg creates its own:
+
+```sh
+kd delete deployment billing
+```
+
+## Mistakes
+
+```sh
+kd apply -f examples/5-invalid.yaml
+```
+
+Four mistakes are reported at once, and nothing is created.
+
+## Clean up
+
+```sh
+kubectl delete namespace demo
+```
