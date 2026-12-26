@@ -60,10 +60,10 @@ spec:
 	return &app
 }
 
-// create creates an Application with strict field validation, as kubectl
+// create creates a resource with strict field validation, as kubectl
 // does.
-func create(t *testing.T, app *unstructured.Unstructured) error {
-	return k8s.Create(t.Context(), app, client.FieldValidation("Strict"))
+func create(t *testing.T, resource *unstructured.Unstructured, opts ...client.CreateOption) error {
+	return k8s.Create(t.Context(), resource, append(opts, client.FieldValidation("Strict"))...)
 }
 
 func TestValidApplicationIsAccepted(t *testing.T) {
