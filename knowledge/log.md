@@ -1,5 +1,9 @@
 # Log
 
+## 2026-12-27
+
+* **Update** [2026-12-27T20:42:22Z]: Updated concept `conventions/test-driven-steps.md`. — When a step adds a helper, look for older code that does the same by hand, and propose moving it in a refactor commit of its own.
+
 ## 2026-12-26
 
 * **Update** [2026-12-26T03:24:23Z]: Updated concept `conventions/test-driven-steps.md`. — A third way to do a step: one test at a time, with parts for the person to code.

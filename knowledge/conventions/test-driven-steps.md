@@ -3,7 +3,7 @@ type: Process
 title: "A step of tasks.md, one test at a time"
 description: "How to implement a step of tasks.md: the agent asks at the start of each step whether to do the whole step then one review, one test at a time, or one test at a time with parts for the person to code, with a stop after the acceptance test and after each red test, green edits top-down, and refactorings proposed then made as a separate step."
 tags: [conventions, workflow, specs, tasks, tests]
-generated: { by: agent/mcp, at: "2026-12-26T03:24:23Z" }
+generated: { by: agent/mcp, at: "2026-12-27T20:42:22Z" }
 status: draft
 ---
 
@@ -44,7 +44,11 @@ the step. Either way, the step ends in one commit and one review.
    then the functions it calls. Run the tests.
 4. **Refactor.** Tell the person the refactorings you see, with their
    trade-offs. Make the ones the person accepts as a separate step, then run
-   `just lint` and `just test`.
+   `just lint` and `just test`. When the step adds a helper, look for code
+   that predates it and does the same by hand, and propose moving it to the
+   helper too, in a `refactor` commit of its own: in the acceptance tests,
+   `expectEnvironment` kept its own way of reading the container for two
+   weeks after `container()` and `harness.Expectations` existed.
 5. **Repeat from 2** until the acceptance test passes. Then the step goes on
    as usual: its "Done when" list, the
    [definition of done](definition-of-done.md), the bundle, the commit.
