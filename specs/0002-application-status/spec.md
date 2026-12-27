@@ -146,8 +146,8 @@ shop   False   2m
 
 - The causes of a pod not running, such as an image that can't be pulled or
   a container that crashes: the status says how many replicas are ready,
-  and the pods and events of the Deployment say why. Reporting them is a
-  later spec.
+  and the pods and events of the Deployment say why. Reporting them is spec
+  [`0007-startup-failures`](../0007-startup-failures/spec.md).
 - Whether a Service has endpoints: a component with ports is ready when its
   Deployment is, as its pods back the Service.
 - Rejected Applications: they are never stored, so they have no status
