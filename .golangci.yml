@@ -28,6 +28,8 @@ linters:
         - github.com/onsi/gomega
         # Test data reads as sentences: Mint(aDeployment.That(wants, 2))
         - github.com/testinfected/kogg/internal/mint
+        # Its recipes: Mint(AComponent.ThatHas(Name, "api"))
+        - github.com/testinfected/kogg/internal/apitest
   exclusions:
     rules:
       # Tests import Gomega's matchers with a dot, as Gomega intends (ADR-0013)

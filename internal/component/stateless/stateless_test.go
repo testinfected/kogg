@@ -8,61 +8,15 @@ import (
 	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/testinfected/kogg/api/v1alpha1"
+	. "github.com/testinfected/kogg/internal/apitest"
 	"github.com/testinfected/kogg/internal/component/stateless"
 	. "github.com/testinfected/kogg/internal/mint"
 )
 
-// What a test can say about a component.
-var (
-	// name is the name of the component.
-	name = NewAttribute[v1alpha1.Component, string]()
-	// ports are the ports the component listens on.
-	ports = NewAttribute[v1alpha1.Component, []v1alpha1.Port]()
-	// image is the container image the component runs.
-	image = NewAttribute[v1alpha1.Component, string]()
-	// replicas is the number of replicas the component asks for.
-	replicas = NewAttribute[v1alpha1.Component, int32]()
-	// env is the environment the component runs with.
-	env = NewAttribute[v1alpha1.Component, []v1alpha1.EnvVar]()
-	// command is the command the component runs.
-	command = NewAttribute[v1alpha1.Component, []string]()
-	// args are the arguments of the command the component runs.
-	args = NewAttribute[v1alpha1.Component, []string]()
-	// probes are how Kubernetes checks the health of the component.
-	probes = NewAttribute[v1alpha1.Component, *v1alpha1.Probes]()
-)
-
-// exposed is the state of a component that listens on a port, so Kogg
-// exposes it through a Service.
-var exposed State[v1alpha1.Component] = func(o Order[v1alpha1.Component]) Order[v1alpha1.Component] {
-	return o.ThatHas(ports, []v1alpha1.Port{{Port: 8080}})
-}
-
-// aComponent mints a stateless component named web that runs nginx, with
-// no ports and its replicas left out, unless told otherwise.
-var aComponent = A(func(f *Facts[v1alpha1.Component]) v1alpha1.Component {
-	c := v1alpha1.Component{
-		Name: f.Get(name, "web"),
-		Type: v1alpha1.ComponentTypeStateless,
-		Properties: v1alpha1.StatelessProperties{
-			Image:   f.Get(image, "nginx:1.27"),
-			Ports:   f.Get(ports, nil),
-			Env:     f.Get(env, nil),
-			Command: f.Get(command, nil),
-			Args:    f.Get(args, nil),
-			Probes:  f.Get(probes, nil),
-		},
-	}
-	if f.Given(replicas) {
-		c.Properties.Replicas = new(f.Get(replicas, 0))
-	}
-	return c
-})
-
 func TestDeploymentIsNamedAfterTheComponent(t *testing.T) {
 	g := NewWithT(t)
 
-	d := stateless.Deployment("shop", "demo", Mint(aComponent.ThatHas(name, "mailer")))
+	d := stateless.Deployment("shop", "demo", Mint(AComponent.ThatHas(Name, "mailer")))
 
 	g.Expect(d.Name).To(HaveValue(Equal("mailer")))
 	g.Expect(d.Namespace).To(HaveValue(Equal("demo")))
@@ -71,9 +25,9 @@ func TestDeploymentIsNamedAfterTheComponent(t *testing.T) {
 func TestDeploymentRunsTheImageWithItsReplicas(t *testing.T) {
 	g := NewWithT(t)
 
-	mailer := aComponent.ThatHas(name, "mailer").
-		AndHas(image, "registry.example.com/mailer:1.4").
-		AndHas(replicas, 2)
+	mailer := AComponent.ThatHas(Name, "mailer").
+		AndHas(Image, "registry.example.com/mailer:1.4").
+		AndHas(Replicas, 2)
 
 	d := stateless.Deployment("shop", "demo", Mint(mailer))
 
@@ -87,7 +41,7 @@ func TestDeploymentRunsTheImageWithItsReplicas(t *testing.T) {
 func TestDeploymentLeavesReplicasToKubernetesWhenNotGiven(t *testing.T) {
 	g := NewWithT(t)
 
-	d := stateless.Deployment("shop", "demo", Mint(aComponent))
+	d := stateless.Deployment("shop", "demo", Mint(AComponent))
 
 	g.Expect(d.Spec.Replicas).To(BeNil())
 }
@@ -95,7 +49,7 @@ func TestDeploymentLeavesReplicasToKubernetesWhenNotGiven(t *testing.T) {
 func TestDeploymentAndItsPodsAreLabelled(t *testing.T) {
 	g := NewWithT(t)
 
-	d := stateless.Deployment("shop", "demo", Mint(aComponent))
+	d := stateless.Deployment("shop", "demo", Mint(AComponent))
 
 	labels := map[string]string{
 		"kogg.io/application":          "shop",
@@ -110,7 +64,7 @@ func TestDeploymentAndItsPodsAreLabelled(t *testing.T) {
 func TestDeploymentSelectsPodsWithKoggLabelsOnly(t *testing.T) {
 	g := NewWithT(t)
 
-	d := stateless.Deployment("shop", "demo", Mint(aComponent))
+	d := stateless.Deployment("shop", "demo", Mint(AComponent))
 
 	g.Expect(d.Spec.Selector.MatchLabels).To(Equal(map[string]string{
 		"kogg.io/application": "shop",
@@ -121,7 +75,7 @@ func TestDeploymentSelectsPodsWithKoggLabelsOnly(t *testing.T) {
 func TestContainerHasTheEnvironmentOfTheComponent(t *testing.T) {
 	g := NewWithT(t)
 
-	mailer := aComponent.ThatHas(env, []v1alpha1.EnvVar{
+	mailer := AComponent.ThatHas(Env, []v1alpha1.EnvVar{
 		{Name: "SMTP_HOST", Value: new("smtp.example.com")},
 		{Name: "SMTP_PORT", Value: new("587")},
 	})
@@ -137,7 +91,7 @@ func TestContainerHasTheEnvironmentOfTheComponent(t *testing.T) {
 func TestContainerHasAnEmptyVariableWhenItsValueIsEmpty(t *testing.T) {
 	g := NewWithT(t)
 
-	mailer := aComponent.ThatHas(env, []v1alpha1.EnvVar{{Name: "SMTP_USER", Value: new("")}})
+	mailer := AComponent.ThatHas(Env, []v1alpha1.EnvVar{{Name: "SMTP_USER", Value: new("")}})
 
 	d := stateless.Deployment("shop", "demo", Mint(mailer))
 
@@ -149,7 +103,7 @@ func TestContainerHasAnEmptyVariableWhenItsValueIsEmpty(t *testing.T) {
 func TestContainerTakesTheValueOfAVariableFromASecret(t *testing.T) {
 	g := NewWithT(t)
 
-	mailer := aComponent.ThatHas(env, []v1alpha1.EnvVar{
+	mailer := AComponent.ThatHas(Env, []v1alpha1.EnvVar{
 		{Name: "SMTP_PASSWORD", From: &v1alpha1.ValueSource{Secret: "smtp-credentials", Key: "password"}},
 	})
 
@@ -168,7 +122,7 @@ func TestContainerTakesTheValueOfAVariableFromASecret(t *testing.T) {
 func TestContainerTakesTheValueOfAVariableFromAConfigMap(t *testing.T) {
 	g := NewWithT(t)
 
-	mailer := aComponent.ThatHas(env, []v1alpha1.EnvVar{
+	mailer := AComponent.ThatHas(Env, []v1alpha1.EnvVar{
 		{Name: "SMTP_HOST", From: &v1alpha1.ValueSource{ConfigMap: "smtp-settings", Key: "host"}},
 	})
 
@@ -188,7 +142,7 @@ func TestContainerTakesTheValueOfAVariableFromAConfigMap(t *testing.T) {
 func TestContainerHasNoEnvironmentWhenNotGiven(t *testing.T) {
 	g := NewWithT(t)
 
-	d := stateless.Deployment("shop", "demo", Mint(aComponent))
+	d := stateless.Deployment("shop", "demo", Mint(AComponent))
 
 	g.Expect(d.Spec.Template.Spec.Containers[0].Env).To(BeEmpty())
 }
@@ -196,8 +150,8 @@ func TestContainerHasNoEnvironmentWhenNotGiven(t *testing.T) {
 func TestContainerRunsTheCommandAndTheArgumentsOfTheComponent(t *testing.T) {
 	g := NewWithT(t)
 
-	mailer := aComponent.ThatHas(command, []string{"/bin/mailer", "serve"}).
-		AndHas(args, []string{"--verbose"})
+	mailer := AComponent.ThatHas(Command, []string{"/bin/mailer", "serve"}).
+		AndHas(Args, []string{"--verbose"})
 
 	d := stateless.Deployment("shop", "demo", Mint(mailer))
 
@@ -208,7 +162,7 @@ func TestContainerRunsTheCommandAndTheArgumentsOfTheComponent(t *testing.T) {
 func TestContainerRunsTheCommandWithoutArgumentsWhenGivenAlone(t *testing.T) {
 	g := NewWithT(t)
 
-	mailer := aComponent.ThatHas(command, []string{"/bin/mailer", "serve"})
+	mailer := AComponent.ThatHas(Command, []string{"/bin/mailer", "serve"})
 
 	d := stateless.Deployment("shop", "demo", Mint(mailer))
 
@@ -219,7 +173,7 @@ func TestContainerRunsTheCommandWithoutArgumentsWhenGivenAlone(t *testing.T) {
 func TestContainerPassesTheArgumentsToTheCommandOfTheImageWhenGivenAlone(t *testing.T) {
 	g := NewWithT(t)
 
-	mailer := aComponent.ThatHas(args, []string{"--verbose"})
+	mailer := AComponent.ThatHas(Args, []string{"--verbose"})
 
 	d := stateless.Deployment("shop", "demo", Mint(mailer))
 
@@ -230,7 +184,7 @@ func TestContainerPassesTheArgumentsToTheCommandOfTheImageWhenGivenAlone(t *test
 func TestContainerRunsTheCommandOfTheImageWhenNotGiven(t *testing.T) {
 	g := NewWithT(t)
 
-	d := stateless.Deployment("shop", "demo", Mint(aComponent))
+	d := stateless.Deployment("shop", "demo", Mint(AComponent))
 
 	g.Expect(d.Spec.Template.Spec.Containers[0].Command).To(BeEmpty())
 	g.Expect(d.Spec.Template.Spec.Containers[0].Args).To(BeEmpty())
@@ -239,7 +193,7 @@ func TestContainerRunsTheCommandOfTheImageWhenNotGiven(t *testing.T) {
 func TestContainerIsReadyWhenItAnswersARequest(t *testing.T) {
 	g := NewWithT(t)
 
-	api := aComponent.ThatHas(probes, &v1alpha1.Probes{
+	api := AComponent.ThatHas(Probes, &v1alpha1.Probes{
 		Readiness: &v1alpha1.Probe{HTTP: &v1alpha1.HTTPCheck{Path: "/healthz", Port: 8080}},
 	})
 
@@ -254,7 +208,7 @@ func TestContainerIsReadyWhenItAnswersARequest(t *testing.T) {
 func TestContainerIsReadyWhenItAcceptsAConnection(t *testing.T) {
 	g := NewWithT(t)
 
-	database := aComponent.ThatHas(probes, &v1alpha1.Probes{
+	database := AComponent.ThatHas(Probes, &v1alpha1.Probes{
 		Readiness: &v1alpha1.Probe{TCP: &v1alpha1.TCPCheck{Port: 5432}},
 	})
 
@@ -269,7 +223,7 @@ func TestContainerIsReadyWhenItAcceptsAConnection(t *testing.T) {
 func TestContainerIsReadyWhenACommandSucceeds(t *testing.T) {
 	g := NewWithT(t)
 
-	database := aComponent.ThatHas(probes, &v1alpha1.Probes{
+	database := AComponent.ThatHas(Probes, &v1alpha1.Probes{
 		Readiness: &v1alpha1.Probe{Command: []string{"pg_isready", "--quiet"}},
 	})
 
@@ -285,7 +239,7 @@ func TestContainerIsReadyWhenACommandSucceeds(t *testing.T) {
 func TestContainerHasNoReadinessProbeWhenNotGiven(t *testing.T) {
 	g := NewWithT(t)
 
-	d := stateless.Deployment("shop", "demo", Mint(aComponent))
+	d := stateless.Deployment("shop", "demo", Mint(AComponent))
 
 	g.Expect(d.Spec.Template.Spec.Containers[0].ReadinessProbe).To(BeNil())
 }
@@ -293,7 +247,7 @@ func TestContainerHasNoReadinessProbeWhenNotGiven(t *testing.T) {
 func TestContainerHasNoReadinessProbeWhenProbesAreEmpty(t *testing.T) {
 	g := NewWithT(t)
 
-	d := stateless.Deployment("shop", "demo", Mint(aComponent.ThatHas(probes, &v1alpha1.Probes{})))
+	d := stateless.Deployment("shop", "demo", Mint(AComponent.ThatHas(Probes, &v1alpha1.Probes{})))
 
 	g.Expect(d.Spec.Template.Spec.Containers[0].ReadinessProbe).To(BeNil())
 }
@@ -301,7 +255,7 @@ func TestContainerHasNoReadinessProbeWhenProbesAreEmpty(t *testing.T) {
 func TestContainerIsAliveWhileItAnswersARequest(t *testing.T) {
 	g := NewWithT(t)
 
-	api := aComponent.ThatHas(probes, &v1alpha1.Probes{
+	api := AComponent.ThatHas(Probes, &v1alpha1.Probes{
 		Liveness: &v1alpha1.Probe{HTTP: &v1alpha1.HTTPCheck{Path: "/alive", Port: 8080}},
 	})
 
@@ -316,7 +270,7 @@ func TestContainerIsAliveWhileItAnswersARequest(t *testing.T) {
 func TestContainerIsFirstCheckedAfterTheInitialDelayOfTheProbe(t *testing.T) {
 	g := NewWithT(t)
 
-	api := aComponent.ThatHas(probes, &v1alpha1.Probes{
+	api := AComponent.ThatHas(Probes, &v1alpha1.Probes{
 		Liveness: &v1alpha1.Probe{TCP: &v1alpha1.TCPCheck{Port: 8080}, InitialDelay: lasting(time.Minute)},
 	})
 
@@ -328,7 +282,7 @@ func TestContainerIsFirstCheckedAfterTheInitialDelayOfTheProbe(t *testing.T) {
 func TestContainerIsCheckedAtThePeriodOfTheProbe(t *testing.T) {
 	g := NewWithT(t)
 
-	api := aComponent.ThatHas(probes, &v1alpha1.Probes{
+	api := AComponent.ThatHas(Probes, &v1alpha1.Probes{
 		Liveness: &v1alpha1.Probe{TCP: &v1alpha1.TCPCheck{Port: 8080}, Period: lasting(2 * time.Minute)},
 	})
 
@@ -340,7 +294,7 @@ func TestContainerIsCheckedAtThePeriodOfTheProbe(t *testing.T) {
 func TestCheckFailsAfterTheTimeoutOfTheProbe(t *testing.T) {
 	g := NewWithT(t)
 
-	api := aComponent.ThatHas(probes, &v1alpha1.Probes{
+	api := AComponent.ThatHas(Probes, &v1alpha1.Probes{
 		Liveness: &v1alpha1.Probe{TCP: &v1alpha1.TCPCheck{Port: 8080}, Timeout: lasting(time.Minute)},
 	})
 
@@ -352,7 +306,7 @@ func TestCheckFailsAfterTheTimeoutOfTheProbe(t *testing.T) {
 func TestProbeFailsAfterItsNumberOfFailures(t *testing.T) {
 	g := NewWithT(t)
 
-	api := aComponent.ThatHas(probes, &v1alpha1.Probes{
+	api := AComponent.ThatHas(Probes, &v1alpha1.Probes{
 		Liveness: &v1alpha1.Probe{TCP: &v1alpha1.TCPCheck{Port: 8080}, Failures: new(int32(5))},
 	})
 
@@ -364,7 +318,7 @@ func TestProbeFailsAfterItsNumberOfFailures(t *testing.T) {
 func TestProbeLeavesItsTimingToKubernetesWhenNotGiven(t *testing.T) {
 	g := NewWithT(t)
 
-	api := aComponent.ThatHas(probes, &v1alpha1.Probes{
+	api := AComponent.ThatHas(Probes, &v1alpha1.Probes{
 		Liveness: &v1alpha1.Probe{TCP: &v1alpha1.TCPCheck{Port: 8080}},
 	})
 
@@ -385,7 +339,7 @@ func lasting(d time.Duration) *v1alpha1.Duration {
 func TestContainerListensOnThePortsOfTheComponent(t *testing.T) {
 	g := NewWithT(t)
 
-	api := aComponent.ThatHas(ports, []v1alpha1.Port{{Port: 8080, Name: "http"}, {Port: 9090}})
+	api := AComponent.ThatHas(Ports, []v1alpha1.Port{{Port: 8080, Name: "http"}, {Port: 9090}})
 
 	d := stateless.Deployment("shop", "demo", Mint(api))
 
@@ -398,19 +352,19 @@ func TestContainerListensOnThePortsOfTheComponent(t *testing.T) {
 func TestComponentWithoutPortsIsNotExposed(t *testing.T) {
 	g := NewWithT(t)
 
-	g.Expect(stateless.Exposed(Mint(aComponent))).To(BeFalse())
+	g.Expect(stateless.Exposed(Mint(AComponent))).To(BeFalse())
 }
 
 func TestComponentWithPortsIsExposed(t *testing.T) {
 	g := NewWithT(t)
 
-	g.Expect(stateless.Exposed(Mint(aComponent.ThatIs(exposed)))).To(BeTrue())
+	g.Expect(stateless.Exposed(Mint(AComponent.ThatIs(Exposed)))).To(BeTrue())
 }
 
 func TestServiceIsNamedAfterTheComponentAndClusterInternal(t *testing.T) {
 	g := NewWithT(t)
 
-	s := stateless.Service("shop", "demo", Mint(aComponent.ThatHas(name, "api").AndIs(exposed)))
+	s := stateless.Service("shop", "demo", Mint(AComponent.ThatHas(Name, "api").AndIs(Exposed)))
 
 	g.Expect(s.Name).To(HaveValue(Equal("api")))
 	g.Expect(s.Namespace).To(HaveValue(Equal("demo")))
@@ -420,7 +374,7 @@ func TestServiceIsNamedAfterTheComponentAndClusterInternal(t *testing.T) {
 func TestServiceExposesEachPortOnTheSameNumber(t *testing.T) {
 	g := NewWithT(t)
 
-	api := aComponent.ThatHas(ports, []v1alpha1.Port{{Port: 8080, Name: "http"}, {Port: 9090, Name: "metrics"}})
+	api := AComponent.ThatHas(Ports, []v1alpha1.Port{{Port: 8080, Name: "http"}, {Port: 9090, Name: "metrics"}})
 
 	s := stateless.Service("shop", "demo", Mint(api))
 
@@ -433,7 +387,7 @@ func TestServiceExposesEachPortOnTheSameNumber(t *testing.T) {
 func TestServiceIsLabelledAndSelectsPodsWithKoggLabelsOnly(t *testing.T) {
 	g := NewWithT(t)
 
-	s := stateless.Service("shop", "demo", Mint(aComponent.ThatHas(name, "api").AndIs(exposed)))
+	s := stateless.Service("shop", "demo", Mint(AComponent.ThatHas(Name, "api").AndIs(Exposed)))
 
 	g.Expect(s.Labels).To(Equal(map[string]string{
 		"kogg.io/application":          "shop",

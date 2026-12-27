@@ -25,7 +25,9 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
 	"github.com/testinfected/kogg/api/v1alpha1"
+	. "github.com/testinfected/kogg/internal/apitest"
 	"github.com/testinfected/kogg/internal/application"
+	. "github.com/testinfected/kogg/internal/mint"
 	"github.com/testinfected/kogg/internal/scheme"
 	"github.com/testinfected/kogg/internal/testenv"
 )
@@ -105,15 +107,6 @@ func shop(ns string, components ...v1alpha1.Component) *v1alpha1.Application {
 	}
 }
 
-// component returns a stateless component that runs image.
-func component(name, image string) v1alpha1.Component {
-	return v1alpha1.Component{
-		Name:       name,
-		Type:       v1alpha1.ComponentTypeStateless,
-		Properties: v1alpha1.StatelessProperties{Image: image},
-	}
-}
-
 // eventuallyGet waits until the object of key exists, and reads it into obj.
 func eventuallyGet(t *testing.T, key client.ObjectKey, obj client.Object) {
 	t.Helper()
@@ -124,9 +117,7 @@ func eventuallyGet(t *testing.T, key client.ObjectKey, obj client.Object) {
 func TestComponentBecomesADeploymentOwnedByTheApplication(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	web := component("web", "nginx:1.27")
-	web.Properties.Replicas = new(int32(2))
-	app := shop(ns, web)
+	app := shop(ns, Mint(AComponent.ThatHas(Replicas, 2)))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 
 	var deployment apps.Deployment
@@ -151,7 +142,7 @@ func TestComponentBecomesADeploymentOwnedByTheApplication(t *testing.T) {
 func TestEachComponentBecomesItsOwnDeployment(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	app := shop(ns, component("web", "nginx:1.27"), component("mailer", "registry.example.com/mailer:1.4"))
+	app := shop(ns, Mint(AComponent), Mint(AComponent.ThatHas(Name, "mailer").AndHas(Image, "registry.example.com/mailer:1.4")))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 
 	g.Eventually(func(g Gomega) {
@@ -167,7 +158,7 @@ func TestEachComponentBecomesItsOwnDeployment(t *testing.T) {
 func TestReplicasDefaultToOne(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	app := shop(ns, component("web", "nginx:1.27"))
+	app := shop(ns, Mint(AComponent))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 
 	g.Expect(app.Spec.Components[0].Properties.Replicas).To(HaveValue(BeEquivalentTo(1)))
@@ -179,7 +170,7 @@ func TestReplicasDefaultToOne(t *testing.T) {
 func TestDeploymentChangedByHandIsReconciled(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	g.Expect(k8s.Create(t.Context(), shop(ns, component("web", "nginx:1.27")))).To(Succeed())
+	g.Expect(k8s.Create(t.Context(), shop(ns, Mint(AComponent)))).To(Succeed())
 	key := client.ObjectKey{Namespace: ns, Name: "web"}
 	var deployment apps.Deployment
 	eventuallyGet(t, key, &deployment)
@@ -196,12 +187,7 @@ func TestDeploymentChangedByHandIsReconciled(t *testing.T) {
 func TestComponentWithPortsGetsAServiceOwnedByTheApplication(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	web := v1alpha1.Component{
-		Name:       "web",
-		Type:       v1alpha1.ComponentTypeStateless,
-		Properties: v1alpha1.StatelessProperties{Image: "nginx:1.27", Ports: []v1alpha1.Port{{Port: 80}}},
-	}
-	app := shop(ns, web)
+	app := shop(ns, Mint(AComponent.ThatHas(Ports, []v1alpha1.Port{{Port: 80}})))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 
 	var service core.Service
@@ -221,7 +207,7 @@ func TestComponentWithPortsGetsAServiceOwnedByTheApplication(t *testing.T) {
 func TestComponentWithoutPortsGetsNoService(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	g.Expect(k8s.Create(t.Context(), shop(ns, component("mailer", "registry.example.com/mailer:1.4")))).To(Succeed())
+	g.Expect(k8s.Create(t.Context(), shop(ns, Mint(AComponent.ThatHas(Name, "mailer").AndHas(Image, "registry.example.com/mailer:1.4"))))).To(Succeed())
 
 	var deployment apps.Deployment
 	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "mailer"}, &deployment)
@@ -272,7 +258,7 @@ func TestDeploymentCreatedBySomeoneElseIsLeftUnchanged(t *testing.T) {
 	foreign := foreignDeployment(ns, "web", "nginx:1.26")
 	g.Expect(k8s.Create(t.Context(), foreign)).To(Succeed())
 
-	g.Expect(k8s.Create(t.Context(), shop(ns, component("web", "nginx:1.27")))).To(Succeed())
+	g.Expect(k8s.Create(t.Context(), shop(ns, Mint(AComponent)))).To(Succeed())
 	eventuallyConflict(t, ns, "shop", "Deployment")
 
 	var deployment apps.Deployment
@@ -292,20 +278,13 @@ func foreignService(ns, name string) *core.Service {
 	}
 }
 
-// exposedComponent returns a component with a port, which needs a Service.
-func exposedComponent(name, image string) v1alpha1.Component {
-	exposed := component(name, image)
-	exposed.Properties.Ports = []v1alpha1.Port{{Port: 80}}
-	return exposed
-}
-
 func TestServiceCreatedBySomeoneElseIsLeftUnchanged(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
 	foreign := foreignService(ns, "web")
 	g.Expect(k8s.Create(t.Context(), foreign)).To(Succeed())
 
-	g.Expect(k8s.Create(t.Context(), shop(ns, exposedComponent("web", "nginx:1.27")))).To(Succeed())
+	g.Expect(k8s.Create(t.Context(), shop(ns, Mint(AComponent.ThatHas(Ports, []v1alpha1.Port{{Port: 80}}))))).To(Succeed())
 	eventuallyConflict(t, ns, "shop", "Service")
 
 	var service core.Service
@@ -318,12 +297,12 @@ func TestServiceCreatedBySomeoneElseIsLeftUnchanged(t *testing.T) {
 func TestResourceOfAnotherApplicationIsLeftUnchanged(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	g.Expect(k8s.Create(t.Context(), shop(ns, component("web", "nginx:1.27")))).To(Succeed())
+	g.Expect(k8s.Create(t.Context(), shop(ns, Mint(AComponent)))).To(Succeed())
 	var deployment apps.Deployment
 	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "web"}, &deployment)
 	blog := &v1alpha1.Application{
 		Name: "blog", Namespace: ns,
-		Spec: v1alpha1.ApplicationSpec{Components: []v1alpha1.Component{component("web", "ghost:5")}},
+		Spec: v1alpha1.ApplicationSpec{Components: []v1alpha1.Component{Mint(AComponent.ThatHas(Image, "ghost:5"))}},
 	}
 
 	g.Expect(k8s.Create(t.Context(), blog)).To(Succeed())
@@ -337,7 +316,7 @@ func TestResourceOfAnotherApplicationIsLeftUnchanged(t *testing.T) {
 func TestStatusDescribesTheLatestGenerationOfTheApplication(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	app := shop(ns, component("web", "nginx:1.27"))
+	app := shop(ns, Mint(AComponent))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 
 	g.Eventually(func(g Gomega) {
@@ -349,7 +328,7 @@ func TestStatusDescribesTheLatestGenerationOfTheApplication(t *testing.T) {
 
 func TestStatusFollowsTheDeploymentWithoutTheApplicationBeingApplied(t *testing.T) {
 	ns := newNamespace(t)
-	app := shop(ns, component("web", "nginx:1.27"))
+	app := shop(ns, Mint(AComponent))
 	NewWithT(t).Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	eventuallyReady(t, app, meta.ConditionFalse)
 
@@ -362,7 +341,7 @@ func TestStatusFollowsTheDeploymentWithoutTheApplicationBeingApplied(t *testing.
 func TestApplicationIsReconcilingUntilItsComponentsHaveRolledOut(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	app := shop(ns, component("web", "nginx:1.27"))
+	app := shop(ns, Mint(AComponent))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 
 	g.Eventually(func(g Gomega) {
@@ -387,7 +366,7 @@ func TestApplicationIsReconcilingWhileAComponentFailsToApply(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
 	deny(t, ns, "mailer")
-	app := shop(ns, component("mailer", "registry.example.com/mailer:1.4"), component("web", "nginx:1.27"))
+	app := shop(ns, Mint(AComponent.ThatHas(Name, "mailer").AndHas(Image, "registry.example.com/mailer:1.4")), Mint(AComponent))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 
 	g.Eventually(func(g Gomega) {
@@ -405,7 +384,7 @@ func TestFailedApplyIsRetried(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
 	deny(t, ns, "mailer")
-	app := shop(ns, component("mailer", "registry.example.com/mailer:1.4"))
+	app := shop(ns, Mint(AComponent.ThatHas(Name, "mailer").AndHas(Image, "registry.example.com/mailer:1.4")))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 
 	reconciler := &application.Reconciler{Client: k8s}
@@ -419,7 +398,7 @@ func TestApplicationIsStalledByAForeignDeployment(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
 	g.Expect(k8s.Create(t.Context(), foreignDeployment(ns, "web", "nginx:1.26"))).To(Succeed())
-	app := shop(ns, component("web", "nginx:1.27"))
+	app := shop(ns, Mint(AComponent))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	conflict := `Deployment "web" exists and the Application doesn't control it`
 
@@ -434,7 +413,7 @@ func TestConflictIsRecordedOnlyOnce(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
 	g.Expect(k8s.Create(t.Context(), foreignDeployment(ns, "web", "nginx:1.26"))).To(Succeed())
-	app := shop(ns, component("web", "nginx:1.27"))
+	app := shop(ns, Mint(AComponent))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	eventuallyStalled(t, app, `Deployment "web" exists and the Application doesn't control it`)
 
@@ -450,7 +429,7 @@ func TestApplicationIsStalledByAForeignService(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
 	g.Expect(k8s.Create(t.Context(), foreignService(ns, "web"))).To(Succeed())
-	app := shop(ns, exposedComponent("web", "nginx:1.27"))
+	app := shop(ns, Mint(AComponent.ThatIs(Exposed)))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	conflict := `Service "web" exists and the Application doesn't control it`
 
@@ -466,7 +445,7 @@ func TestComponentIsDeployedOnceTheForeignDeploymentIsGone(t *testing.T) {
 	ns := newNamespace(t)
 	foreign := foreignDeployment(ns, "web", "nginx:1.26")
 	g.Expect(k8s.Create(t.Context(), foreign)).To(Succeed())
-	app := shop(ns, component("web", "nginx:1.27"))
+	app := shop(ns, Mint(AComponent))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	eventuallyStalled(t, app, `Deployment "web" exists and the Application doesn't control it`)
 	settle(t, app)
@@ -483,7 +462,7 @@ func TestComponentIsExposedOnceTheForeignServiceIsGone(t *testing.T) {
 	ns := newNamespace(t)
 	foreign := foreignService(ns, "web")
 	g.Expect(k8s.Create(t.Context(), foreign)).To(Succeed())
-	app := shop(ns, exposedComponent("web", "nginx:1.27"))
+	app := shop(ns, Mint(AComponent.ThatIs(Exposed)))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	eventuallyStalled(t, app, `Service "web" exists and the Application doesn't control it`)
 	settle(t, app)
@@ -498,12 +477,12 @@ func TestComponentIsExposedOnceTheForeignServiceIsGone(t *testing.T) {
 func TestComponentIsDeployedOnceTheOtherApplicationIsGone(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	blog := shop(ns, component("web", "ghost:5"))
+	blog := shop(ns, Mint(AComponent.ThatHas(Image, "ghost:5")))
 	blog.Name = "blog"
 	g.Expect(k8s.Create(t.Context(), blog)).To(Succeed())
 	var deployment apps.Deployment
 	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "web"}, &deployment)
-	app := shop(ns, component("web", "nginx:1.27"))
+	app := shop(ns, Mint(AComponent))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	eventuallyStalled(t, app, `Deployment "web" exists and the Application doesn't control it`)
 	settle(t, app)
@@ -519,7 +498,7 @@ func TestComponentIsDeployedOnceTheOtherApplicationIsGone(t *testing.T) {
 func TestDeploymentOfARemovedComponentIsRemoved(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	web, api := component("web", "nginx:1.27"), component("api", "nginx:1.27")
+	web, api := Mint(AComponent), Mint(AComponent.ThatHas(Name, "api"))
 	app := shop(ns, web, api)
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "web"}, &apps.Deployment{})
@@ -542,7 +521,7 @@ func change(t *testing.T, app *v1alpha1.Application, components ...v1alpha1.Comp
 func TestUnchangedComponentIsLeftAsItIs(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	web, mailer := component("web", "nginx:1.27"), component("mailer", "registry.example.com/mailer:1.4")
+	web, mailer := Mint(AComponent), Mint(AComponent.ThatHas(Name, "mailer").AndHas(Image, "registry.example.com/mailer:1.4"))
 	app := shop(ns, web)
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	var deployment apps.Deployment
@@ -562,26 +541,25 @@ func TestNothingIsLeftOfTheReadinessProbeAComponentHadBefore(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
 	web := client.ObjectKey{Namespace: ns, Name: "web"}
-	app := shop(ns, probedComponent("web", v1alpha1.Probe{HTTP: &v1alpha1.HTTPCheck{Path: "/", Port: 80}}))
+	app := shop(ns, Mint(AComponent.ThatHas(Probes, readiness(v1alpha1.Probe{HTTP: &v1alpha1.HTTPCheck{Path: "/", Port: 80}}))))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	eventuallyProbed(t, web, HaveField("ProbeHandler", core.ProbeHandler{
 		HTTPGet: &core.HTTPGetAction{Path: "/", Port: intstr.FromInt32(80), Scheme: core.URISchemeHTTP},
 	}))
 
-	change(t, app, probedComponent("web", v1alpha1.Probe{TCP: &v1alpha1.TCPCheck{Port: 80}}))
+	change(t, app, Mint(AComponent.ThatHas(Probes, readiness(v1alpha1.Probe{TCP: &v1alpha1.TCPCheck{Port: 80}}))))
 	eventuallyProbed(t, web, HaveField("ProbeHandler", core.ProbeHandler{
 		TCPSocket: &core.TCPSocketAction{Port: intstr.FromInt32(80)},
 	}))
 
-	change(t, app, component("web", "nginx:1.27"))
+	change(t, app, Mint(AComponent))
 	eventuallyProbed(t, web, BeNil())
 }
 
-// probedComponent returns a stateless component with a readiness probe.
-func probedComponent(name string, readiness v1alpha1.Probe) v1alpha1.Component {
-	probed := component(name, "nginx:1.27")
-	probed.Properties.Probes = &v1alpha1.Probes{Readiness: &readiness}
-	return probed
+// readiness returns the probes of a component that has only probe p, as its
+// readiness probe.
+func readiness(p v1alpha1.Probe) *v1alpha1.Probes {
+	return &v1alpha1.Probes{Readiness: &p}
 }
 
 // eventuallyProbed waits until the readiness probe of the container of the
@@ -598,7 +576,7 @@ func eventuallyProbed(t *testing.T, key client.ObjectKey, expected types.GomegaM
 func TestServiceOfARemovedComponentIsRemoved(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	web, api := exposedComponent("web", "nginx:1.27"), exposedComponent("api", "nginx:1.27")
+	web, api := Mint(AComponent.ThatIs(Exposed)), Mint(AComponent.ThatHas(Name, "api").AndIs(Exposed))
 	app := shop(ns, web, api)
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	eventuallyOnly(t, ns, &core.ServiceList{}, "web", "api")
@@ -611,13 +589,13 @@ func TestServiceOfARemovedComponentIsRemoved(t *testing.T) {
 func TestServiceGoesWithThePortsOfItsComponent(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	app := shop(ns, exposedComponent("web", "nginx:1.27"))
+	app := shop(ns, Mint(AComponent.ThatIs(Exposed)))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	eventuallyOnly(t, ns, &core.ServiceList{}, "web")
 	var deployment apps.Deployment
 	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "web"}, &deployment)
 
-	change(t, app, component("web", "nginx:1.27"))
+	change(t, app, Mint(AComponent))
 
 	eventuallyOnly(t, ns, &core.ServiceList{})
 	expectSame(t, &deployment)
@@ -626,13 +604,13 @@ func TestServiceGoesWithThePortsOfItsComponent(t *testing.T) {
 func TestServiceComesBackWithThePortsOfItsComponent(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	app := shop(ns, exposedComponent("web", "nginx:1.27"))
+	app := shop(ns, Mint(AComponent.ThatIs(Exposed)))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	eventuallyOnly(t, ns, &core.ServiceList{}, "web")
-	change(t, app, component("web", "nginx:1.27"))
+	change(t, app, Mint(AComponent))
 	eventuallyOnly(t, ns, &core.ServiceList{})
 
-	change(t, app, exposedComponent("web", "nginx:1.27"))
+	change(t, app, Mint(AComponent.ThatIs(Exposed)))
 
 	var service core.Service
 	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "web"}, &service)
@@ -648,7 +626,7 @@ func TestResourceWithKoggLabelsButNoOwnerIsNotRemoved(t *testing.T) {
 	foreign.Labels = map[string]string{v1alpha1.ApplicationLabel: "shop", v1alpha1.ComponentLabel: "api"}
 	g.Expect(k8s.Create(t.Context(), foreign)).To(Succeed())
 
-	app := shop(ns, component("web", "nginx:1.27"))
+	app := shop(ns, Mint(AComponent))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	eventuallyReady(t, app, meta.ConditionFalse)
 	settle(t, app)
@@ -659,7 +637,7 @@ func TestResourceWithKoggLabelsButNoOwnerIsNotRemoved(t *testing.T) {
 func TestLeftoverBeingDeletedIsNotDeletedAgain(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	web, api := component("web", "nginx:1.27"), component("api", "nginx:1.27")
+	web, api := Mint(AComponent), Mint(AComponent.ThatHas(Name, "api"))
 	app := shop(ns, web, api)
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	var leftover apps.Deployment
@@ -702,7 +680,7 @@ func (d *deletions) Delete(ctx context.Context, resource client.Object, opts ...
 func TestLeftoverHandedOverSinceItWasReadIsLeftAlone(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	app := shop(ns, component("web", "nginx:1.27"), component("api", "nginx:1.27"))
+	app := shop(ns, Mint(AComponent), Mint(AComponent.ThatHas(Name, "api")))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	var leftover apps.Deployment
 	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "api"}, &leftover)
@@ -756,13 +734,13 @@ func (h *handover) Delete(ctx context.Context, resource client.Object, opts ...c
 func TestLeftoverStaysWhileAComponentHasAConflict(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	app := shop(ns, component("web", "nginx:1.27"))
+	app := shop(ns, Mint(AComponent))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	var leftover apps.Deployment
 	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "web"}, &leftover)
 	g.Expect(k8s.Create(t.Context(), foreignDeployment(ns, "frontend", "nginx:1.26"))).To(Succeed())
 
-	change(t, app, component("frontend", "nginx:1.27"))
+	change(t, app, Mint(AComponent.ThatHas(Name, "frontend")))
 	eventuallyStalled(t, app, `Deployment "frontend" exists and the Application doesn't control it`)
 	settle(t, app)
 
@@ -772,12 +750,12 @@ func TestLeftoverStaysWhileAComponentHasAConflict(t *testing.T) {
 func TestLeftoverGoesOnceTheConflictIsGone(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	app := shop(ns, component("web", "nginx:1.27"))
+	app := shop(ns, Mint(AComponent))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	eventuallyOnly(t, ns, &apps.DeploymentList{}, "web")
 	foreign := foreignDeployment(ns, "frontend", "nginx:1.26")
 	g.Expect(k8s.Create(t.Context(), foreign)).To(Succeed())
-	change(t, app, component("frontend", "nginx:1.27"))
+	change(t, app, Mint(AComponent.ThatHas(Name, "frontend")))
 	eventuallyStalled(t, app, `Deployment "frontend" exists and the Application doesn't control it`)
 	settle(t, app)
 	eventuallyOnly(t, ns, &apps.DeploymentList{}, "web", "frontend")
@@ -790,13 +768,13 @@ func TestLeftoverGoesOnceTheConflictIsGone(t *testing.T) {
 func TestLeftoverStaysWhileAComponentFailsToApply(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	app := shop(ns, component("web", "nginx:1.27"))
+	app := shop(ns, Mint(AComponent))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	var leftover apps.Deployment
 	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "web"}, &leftover)
 	deny(t, ns, "frontend")
 
-	change(t, app, component("frontend", "nginx:1.27"))
+	change(t, app, Mint(AComponent.ThatHas(Name, "frontend")))
 	g.Eventually(func(g Gomega) {
 		g.Expect(k8s.Get(t.Context(), client.ObjectKeyFromObject(app), app)).To(Succeed())
 		g.Expect(apimeta.FindStatusCondition(app.Status.Conditions, v1alpha1.ReconcilingCondition)).To(HaveValue(
@@ -908,7 +886,7 @@ func addPolicy(t *testing.T, ns, expression string, operations ...admission.Oper
 func TestApplicationIsNotReadyUntilItsLeftoversAreRemoved(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	web, api := component("web", "nginx:1.27"), component("api", "nginx:1.27")
+	web, api := Mint(AComponent), Mint(AComponent.ThatHas(Name, "api"))
 	app := shop(ns, web, api)
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	rollOut(t, client.ObjectKey{Namespace: ns, Name: "web"})
@@ -936,7 +914,7 @@ func TestApplicationIsNotReadyUntilItsLeftoversAreRemoved(t *testing.T) {
 func TestStatusIsWrittenOnlyWhenItChanges(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	app := shop(ns, component("web", "nginx:1.27"))
+	app := shop(ns, Mint(AComponent))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	rollOut(t, client.ObjectKey{Namespace: ns, Name: "web"})
 	eventuallyReady(t, app, meta.ConditionTrue)
@@ -951,7 +929,7 @@ func TestStatusIsWrittenOnlyWhenItChanges(t *testing.T) {
 func TestApplicationDeletedBeforeItsStatusIsWrittenIsNoFailure(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	app := shop(ns, component("web", "nginx:1.27"))
+	app := shop(ns, Mint(AComponent))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 
 	reconciler := &application.Reconciler{Client: &deletedOnceRead{Client: k8s}}
@@ -983,7 +961,7 @@ func (d *deletedOnceRead) Get(ctx context.Context, key client.ObjectKey, obj cli
 func TestApplicationIsLeftAloneOnceItsNamespaceIsBeingDeleted(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	app := shop(ns, component("web", "nginx:1.27"))
+	app := shop(ns, Mint(AComponent))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	var deployment apps.Deployment
 	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "web"}, &deployment)
@@ -1002,7 +980,7 @@ func TestApplicationIsLeftAloneOnceItsNamespaceIsBeingDeleted(t *testing.T) {
 func TestApplicationBeingDeletedCreatesNothing(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	app := shop(ns, component("web", "nginx:1.27"))
+	app := shop(ns, Mint(AComponent))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	// As deleting it in the foreground does, until its resources are gone
 	keepOnceDeleted(t, app)
