@@ -40,7 +40,6 @@ Feature: Reject invalid settings
       | period without a unit | probes: { readiness: { tcp: { port: 80 }, period: 20 } }     | properties.probes.readiness.period |
       | part of a second      | probes: { readiness: { tcp: { port: 80 }, timeout: 500ms } } | whole seconds, at least 1s         |
 
-    @wip
     Examples: Resources
       | case                    | setting                                          | message                                 |
       | unreadable quantity     | resources: { memory: { limit: lots } }           | memory.limit in body should match       |

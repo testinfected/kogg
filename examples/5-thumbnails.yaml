@@ -1,0 +1,25 @@
+# A component that asks for a little CPU and memory, and may use at most 64Mi
+# of memory. Ten seconds after it starts, it reads 100 MB into memory: it goes
+# over its limit, so Kubernetes stops the container and starts it again.
+apiVersion: kogg.io/v1alpha1
+kind: Application
+metadata:
+  name: thumbnails
+spec:
+  components:
+    - name: thumbnails
+      type: stateless
+      properties:
+        image: nginx:1.27
+        command: [sh, -c]
+        args:
+          - |
+            sleep 10
+            head -c 100m /dev/zero | tail
+        resources:
+          cpu:
+            request: 100m
+            limit: "0.5"
+          memory:
+            request: 32Mi
+            limit: 64Mi

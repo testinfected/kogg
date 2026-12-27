@@ -31,6 +31,8 @@ func (s Steps) Register(sc *godog.ScenarioContext) {
 	sc.Step(`^there are no Deployments$`, s.expectNoDeployments)
 	sc.Step(`^the container of the Deployment "([^"]*)" has the environment:$`, s.expectEnvironment)
 	sc.Step(`^the container of the Deployment "([^"]*)" has the ports:$`, s.expectPorts)
+	sc.Step(`^the container of the Deployment "([^"]*)" has the resources:$`, s.expectResources)
+	sc.Step(`^the container of the Deployment "([^"]*)" has no requests and no limits$`, s.expectNoResources)
 	sc.Step(`^the container of the Deployment "([^"]*)" has a readiness probe that checks "([^"]*)"$`, s.expectReadinessProbe)
 }
 
@@ -109,6 +111,32 @@ func (s Steps) expectEnvironment(ctx context.Context, name string, table *godog.
 		var deployment apps.Deployment
 		g.Expect(s.Client.Get(ctx, client.ObjectKey{Namespace: s.Namespace, Name: name}, &deployment)).To(Succeed())
 		g.Expect(expectations.Of(container(deployment).Env)).To(ConsistOf(expectations.Expected()))
+	})
+}
+
+// expectResources checks that the container of a Deployment has exactly the
+// requests and the limits of the table: one row for each, one column for each
+// resource, and an empty cell for a resource it doesn't set.
+func (s Steps) expectResources(ctx context.Context, name string, table *godog.Table) error {
+	want, err := harness.ReadCrossTable(table)
+	if err != nil {
+		return err
+	}
+	return harness.Eventually(func(g Gomega) {
+		var deployment apps.Deployment
+		g.Expect(s.Client.Get(ctx, client.ObjectKey{Namespace: s.Namespace, Name: name}, &deployment)).To(Succeed())
+		got := allowances(container(deployment))
+		g.Expect(got).To(Equal(want))
+	})
+}
+
+// expectNoResources checks that the container of a Deployment has neither
+// requests nor limits.
+func (s Steps) expectNoResources(ctx context.Context, name string) error {
+	return harness.Eventually(func(g Gomega) {
+		var deployment apps.Deployment
+		g.Expect(s.Client.Get(ctx, client.ObjectKey{Namespace: s.Namespace, Name: name}, &deployment)).To(Succeed())
+		g.Expect(allowances(container(deployment))).To(BeEmpty(), "requests and limits of the container")
 	})
 }
 

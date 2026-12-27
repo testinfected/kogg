@@ -2,10 +2,8 @@ package stateless_test
 
 import (
 	"testing"
-	"time"
 
 	. "github.com/onsi/gomega"
-	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/testinfected/kogg/api/v1alpha1"
 	. "github.com/testinfected/kogg/internal/apitest"
@@ -271,7 +269,7 @@ func TestContainerIsFirstCheckedAfterTheInitialDelayOfTheProbe(t *testing.T) {
 	g := NewWithT(t)
 
 	api := AComponent.ThatHas(Probes, &v1alpha1.Probes{
-		Liveness: &v1alpha1.Probe{TCP: &v1alpha1.TCPCheck{Port: 8080}, InitialDelay: lasting(time.Minute)},
+		Liveness: &v1alpha1.Probe{TCP: &v1alpha1.TCPCheck{Port: 8080}, InitialDelay: Lasting("1m")},
 	})
 
 	d := stateless.Deployment("shop", "demo", Mint(api))
@@ -283,7 +281,7 @@ func TestContainerIsCheckedAtThePeriodOfTheProbe(t *testing.T) {
 	g := NewWithT(t)
 
 	api := AComponent.ThatHas(Probes, &v1alpha1.Probes{
-		Liveness: &v1alpha1.Probe{TCP: &v1alpha1.TCPCheck{Port: 8080}, Period: lasting(2 * time.Minute)},
+		Liveness: &v1alpha1.Probe{TCP: &v1alpha1.TCPCheck{Port: 8080}, Period: Lasting("2m")},
 	})
 
 	d := stateless.Deployment("shop", "demo", Mint(api))
@@ -295,7 +293,7 @@ func TestCheckFailsAfterTheTimeoutOfTheProbe(t *testing.T) {
 	g := NewWithT(t)
 
 	api := AComponent.ThatHas(Probes, &v1alpha1.Probes{
-		Liveness: &v1alpha1.Probe{TCP: &v1alpha1.TCPCheck{Port: 8080}, Timeout: lasting(time.Minute)},
+		Liveness: &v1alpha1.Probe{TCP: &v1alpha1.TCPCheck{Port: 8080}, Timeout: Lasting("1m")},
 	})
 
 	d := stateless.Deployment("shop", "demo", Mint(api))
@@ -331,9 +329,88 @@ func TestProbeLeavesItsTimingToKubernetesWhenNotGiven(t *testing.T) {
 	g.Expect(probe.FailureThreshold).To(BeNil())
 }
 
-// lasting returns a duration of the API that lasts d.
-func lasting(d time.Duration) *v1alpha1.Duration {
-	return &v1alpha1.Duration{Duration: meta.Duration{Duration: d}}
+func TestContainerRequestsTheCPUOfTheComponent(t *testing.T) {
+	g := NewWithT(t)
+
+	api := AComponent.ThatHas(Resources, &v1alpha1.Resources{
+		CPU: &v1alpha1.Allowance{Request: Amount("100m")},
+	})
+
+	d := stateless.Deployment("shop", "demo", Mint(api))
+
+	requirements := d.Spec.Template.Spec.Containers[0].Resources
+	g.Expect(requirements).NotTo(BeNil())
+	g.Expect(requirements.Requests.Cpu().String()).To(Equal("100m"))
+}
+
+func TestContainerIsLimitedToTheCPUOfTheComponent(t *testing.T) {
+	g := NewWithT(t)
+
+	api := AComponent.ThatHas(Resources, &v1alpha1.Resources{
+		CPU: &v1alpha1.Allowance{Limit: Amount("2")},
+	})
+
+	d := stateless.Deployment("shop", "demo", Mint(api))
+
+	requirements := d.Spec.Template.Spec.Containers[0].Resources
+	g.Expect(requirements.Limits).NotTo(BeNil())
+	g.Expect(requirements.Limits.Cpu().String()).To(Equal("2"))
+	g.Expect(requirements.Requests).To(BeNil())
+}
+
+func TestContainerRequestsTheMemoryOfTheComponent(t *testing.T) {
+	g := NewWithT(t)
+
+	api := AComponent.ThatHas(Resources, &v1alpha1.Resources{
+		Memory: &v1alpha1.Allowance{Request: Amount("64Mi")},
+	})
+
+	d := stateless.Deployment("shop", "demo", Mint(api))
+
+	requirements := d.Spec.Template.Spec.Containers[0].Resources
+	g.Expect(requirements.Requests).NotTo(BeNil())
+	g.Expect(requirements.Requests.Memory().String()).To(Equal("64Mi"))
+	g.Expect(requirements.Limits).To(BeNil())
+}
+
+func TestContainerIsLimitedToTheMemoryOfTheComponent(t *testing.T) {
+	g := NewWithT(t)
+
+	api := AComponent.ThatHas(Resources, &v1alpha1.Resources{
+		Memory: &v1alpha1.Allowance{Limit: Amount("128Mi")},
+	})
+
+	d := stateless.Deployment("shop", "demo", Mint(api))
+
+	requirements := d.Spec.Template.Spec.Containers[0].Resources
+	g.Expect(requirements.Limits).NotTo(BeNil())
+	g.Expect(requirements.Limits.Memory().String()).To(Equal("128Mi"))
+	g.Expect(requirements.Requests).To(BeNil())
+}
+
+func TestContainerHasTheRequestsAndTheLimitsOfTheComponent(t *testing.T) {
+	g := NewWithT(t)
+
+	api := AComponent.ThatHas(Resources, &v1alpha1.Resources{
+		CPU:    &v1alpha1.Allowance{Request: Amount("250m"), Limit: Amount("1")},
+		Memory: &v1alpha1.Allowance{Request: Amount("64Mi"), Limit: Amount("128Mi")},
+	})
+
+	d := stateless.Deployment("shop", "demo", Mint(api))
+
+	requirements := d.Spec.Template.Spec.Containers[0].Resources
+	g.Expect(requirements.Requests.Cpu().String()).To(Equal("250m"))
+	g.Expect(requirements.Requests.Memory().String()).To(Equal("64Mi"))
+	g.Expect(requirements.Limits.Cpu().String()).To(Equal("1"))
+	g.Expect(requirements.Limits.Memory().String()).To(Equal("128Mi"))
+}
+
+func TestContainerHasNoResourcesWhenTheyAreEmpty(t *testing.T) {
+	g := NewWithT(t)
+
+	d := stateless.Deployment("shop", "demo", Mint(AComponent.ThatHas(Resources, &v1alpha1.Resources{})))
+
+	g.Expect(d.Spec.Template.Spec.Containers[0].Resources).To(BeNil())
 }
 
 func TestContainerListensOnThePortsOfTheComponent(t *testing.T) {

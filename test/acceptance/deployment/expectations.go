@@ -74,3 +74,28 @@ func checkOf(probe *core.Probe) string {
 		return ""
 	}
 }
+
+// allowances returns the requests and the limits of a container, as a table
+// with row headers reads them: by "requests" and "limits", then by resource
+// name. What the container doesn't set is left out.
+func allowances(container core.Container) map[string]map[string]string {
+	allowances := make(map[string]map[string]string)
+	requests := quantities(container.Resources.Requests)
+	if len(requests) > 0 {
+		allowances["requests"] = requests
+	}
+	limits := quantities(container.Resources.Limits)
+	if len(limits) > 0 {
+		allowances["limits"] = limits
+	}
+	return allowances
+}
+
+// quantities returns each quantity of resources as written, by resource name.
+func quantities(resources core.ResourceList) map[string]string {
+	quantities := make(map[string]string)
+	for resource, qty := range resources {
+		quantities[string(resource)] = qty.String()
+	}
+	return quantities
+}

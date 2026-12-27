@@ -101,10 +101,14 @@ func newNamespace(t *testing.T) string {
 // shop returns an Application named shop with the components, in
 // namespace ns.
 func shop(ns string, components ...v1alpha1.Component) *v1alpha1.Application {
-	return &v1alpha1.Application{
-		Name: "shop", Namespace: ns,
-		Spec: v1alpha1.ApplicationSpec{Components: components},
-	}
+	return Mint(AnApplication.ThatHas(Namespace, ns).AndHas(Components, components))
+}
+
+// blog returns an Application named blog in namespace ns, whose component
+// has the name of the component of shop, web, and runs ghost.
+func blog(ns string) *v1alpha1.Application {
+	return Mint(AnApplication.ThatHas(AppName, "blog").AndHas(Namespace, ns).
+		AndHas(Components, []v1alpha1.Component{Mint(AComponent.ThatHas(Image, "ghost:5"))}))
 }
 
 // eventuallyGet waits until the object of key exists, and reads it into obj.
@@ -300,10 +304,7 @@ func TestResourceOfAnotherApplicationIsLeftUnchanged(t *testing.T) {
 	g.Expect(k8s.Create(t.Context(), shop(ns, Mint(AComponent)))).To(Succeed())
 	var deployment apps.Deployment
 	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "web"}, &deployment)
-	blog := &v1alpha1.Application{
-		Name: "blog", Namespace: ns,
-		Spec: v1alpha1.ApplicationSpec{Components: []v1alpha1.Component{Mint(AComponent.ThatHas(Image, "ghost:5"))}},
-	}
+	blog := blog(ns)
 
 	g.Expect(k8s.Create(t.Context(), blog)).To(Succeed())
 	eventuallyConflict(t, ns, "blog", "Deployment")
@@ -477,8 +478,7 @@ func TestComponentIsExposedOnceTheForeignServiceIsGone(t *testing.T) {
 func TestComponentIsDeployedOnceTheOtherApplicationIsGone(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	blog := shop(ns, Mint(AComponent.ThatHas(Image, "ghost:5")))
-	blog.Name = "blog"
+	blog := blog(ns)
 	g.Expect(k8s.Create(t.Context(), blog)).To(Succeed())
 	var deployment apps.Deployment
 	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "web"}, &deployment)
@@ -520,21 +520,40 @@ func change(t *testing.T, app *v1alpha1.Application, components ...v1alpha1.Comp
 
 func TestUnchangedComponentIsLeftAsItIs(t *testing.T) {
 	g := NewWithT(t)
-	ns := newNamespace(t)
-	web, mailer := Mint(AComponent), Mint(AComponent.ThatHas(Name, "mailer").AndHas(Image, "registry.example.com/mailer:1.4"))
-	app := shop(ns, web)
+	web := Mint(AComponent)
+	app := shop(newNamespace(t), web)
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+
+	expectLeftAsItIs(t, app, web)
+}
+
+func TestUnchangedComponentWithEverySettingIsLeftAsItIs(t *testing.T) {
+	g := NewWithT(t)
+	web := Mint(AComponent.ThatIs(FullySet))
+	app := shop(newNamespace(t), web)
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+
+	expectLeftAsItIs(t, app, web)
+}
+
+// expectLeftAsItIs checks that Kogg writes nothing to the Deployment of
+// component c of app when it reconciles app again, here because a component
+// was added.
+func expectLeftAsItIs(t *testing.T, app *v1alpha1.Application, c v1alpha1.Component) {
+	t.Helper()
+	g := NewWithT(t)
 	var deployment apps.Deployment
-	eventuallyGet(t, client.ObjectKey{Namespace: ns, Name: "web"}, &deployment)
+	eventuallyGet(t, client.ObjectKey{Namespace: app.Namespace, Name: c.Name}, &deployment)
 	unchanged := deployment.ResourceVersion
 
-	change(t, app, web, mailer)
-	eventuallyOnly(t, ns, &apps.DeploymentList{}, "web", "mailer")
+	mailer := Mint(AComponent.ThatHas(Name, "mailer").AndHas(Image, "registry.example.com/mailer:1.4"))
+	change(t, app, c, mailer)
+	eventuallyOnly(t, app.Namespace, &apps.DeploymentList{}, c.Name, "mailer")
 	eventuallyReady(t, app, meta.ConditionFalse)
 
 	expectSame(t, &deployment)
 	g.Expect(k8s.Get(t.Context(), client.ObjectKeyFromObject(&deployment), &deployment)).To(Succeed())
-	g.Expect(deployment.ResourceVersion).To(Equal(unchanged), "resource version of web: nothing wrote to it")
+	g.Expect(deployment.ResourceVersion).To(Equal(unchanged), "resource version of %s: nothing wrote to it", c.Name)
 }
 
 func TestNothingIsLeftOfTheReadinessProbeAComponentHadBefore(t *testing.T) {

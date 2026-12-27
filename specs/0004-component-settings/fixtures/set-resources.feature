@@ -2,7 +2,6 @@ Feature: Set the CPU and memory of components
   A component says how much CPU and memory it needs, its requests, and how
   much it may use at most, its limits.
 
-  @wip
   Scenario: A container has the requests and the limits of its component
     When the application developer applies the Application:
       """yaml
@@ -28,7 +27,6 @@ Feature: Set the CPU and memory of components
       | requests | 100m | 64Mi   |
       | limits   |      | 128Mi  |
 
-  @wip
   Scenario: Removing the resources of a component removes them from its container
     Given the application developer applied the Application:
       """yaml

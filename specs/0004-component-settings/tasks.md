@@ -34,7 +34,7 @@ done in `knowledge/conventions/definition-of-done.md`. In this spec, also:
 | 2 | Take values from Secrets and ConfigMaps | done |
 | 3 | Send requests to a component only when it is ready for them | done |
 | 4 | Restart a component that hangs | done |
-| 5 | Set the CPU and memory | todo |
+| 5 | Set the CPU and memory | done |
 | 6 | Close the feature | todo |
 
 ## Step 1 — Walking skeleton: run a command
@@ -152,15 +152,15 @@ the 30 seconds Kubernetes needs by default to call a container hung.
 - **Depends on:** step 2, for `the application developer applied the
   Application:`.
 - **Done when:**
-  - [ ] The two scenarios and the examples *Resources* pass, and are no longer
+  - [x] The two scenarios and the examples *Resources* pass, and are no longer
     tagged `@wip`.
-  - [ ] Unit tests cover a request alone, a limit alone and both, for CPU and
+  - [x] Unit tests cover a request alone, a limit alone and both, for CPU and
     memory.
-  - [ ] Envtest covers the edges of quantities: a number and a string, zero,
+  - [x] Envtest covers the edges of quantities: a number and a string, zero,
     and negative ones written both ways.
-  - [ ] Envtest shows that an unchanged component with every setting of the
+  - [x] Envtest shows that an unchanged component with every setting of the
     spec is not written again.
-  - [ ] `just ci` passes.
+  - [x] `just ci` passes.
 
 ## Step 6 — Close the feature
 

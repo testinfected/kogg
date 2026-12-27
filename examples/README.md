@@ -69,10 +69,29 @@ container: `RESTARTS` goes up, and the pod keeps its name. The component works
 again, until it hangs again. After a few restarts, Kubernetes waits longer
 before each new one, and shows `CrashLoopBackOff` meanwhile.
 
+## CPU and memory
+
+```sh
+kd apply -f examples/5-thumbnails.yaml
+kd describe pods -l kogg.io/component=thumbnails
+```
+
+The container requests `100m` of CPU and `32Mi` of memory, and is limited to
+`500m` and `64Mi`: the limit of `"0.5"` CPU reads as `500m`. Ten seconds after
+it starts, it reads 100 MB into memory, more than its limit:
+
+```sh
+kd get pods -l kogg.io/component=thumbnails -w
+```
+
+Kubernetes stops the container and starts it again: `RESTARTS` goes up, and
+`STATUS` shows `OOMKilled` until the next start. As with the liveness probe,
+Kubernetes waits longer before each new restart.
+
 ## A Deployment that isn't Kogg's
 
 ```sh
-kd apply -f examples/5-billing.yaml
+kd apply -f examples/6-billing.yaml
 kd describe application billing
 ```
 
@@ -86,7 +105,7 @@ kd delete deployment billing
 ## Mistakes
 
 ```sh
-kd apply -f examples/6-invalid.yaml
+kd apply -f examples/7-invalid.yaml
 ```
 
 Four mistakes are reported at once, and nothing is created.

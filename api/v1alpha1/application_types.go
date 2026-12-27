@@ -1,6 +1,7 @@
 package v1alpha1
 
 import (
+	"k8s.io/apimachinery/pkg/api/resource"
 	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -167,6 +168,54 @@ type StatelessProperties struct {
 	//
 	// +optional
 	Probes *Probes `json:"probes,omitempty"`
+
+	// Resources are the CPU and the memory of the container.
+	//
+	// +optional
+	Resources *Resources `json:"resources,omitempty"`
+}
+
+// Resources are the CPU and the memory of a container.
+type Resources struct {
+	// CPU is the CPU of the container, in cores, such as 500m for half a
+	// core.
+	//
+	// +optional
+	CPU *Allowance `json:"cpu,omitempty"`
+
+	// Memory is the memory of the container, in bytes, such as 128Mi.
+	//
+	// +optional
+	Memory *Allowance `json:"memory,omitempty"`
+}
+
+// Allowance is how much of a resource a container needs, and may use at
+// most.
+//
+// +kubebuilder:validation:XValidation:rule="!(has(self.request) && has(self.limit) && quantity(string(self.limit)).isLessThan(quantity(string(self.request))))",message="the request must not be above the limit"
+type Allowance struct {
+	// Request is how much the container needs: Kubernetes runs it only where
+	// that much is free.
+	//
+	// +optional
+	Request *Quantity `json:"request,omitempty"`
+
+	// Limit is how much the container may use at most.
+	//
+	// +optional
+	Limit *Quantity `json:"limit,omitempty"`
+}
+
+// Quantity is an amount of a resource, in the notation of Kubernetes, such
+// as 500m or 128Mi.
+//
+// +kubebuilder:validation:Type=""
+// +kubebuilder:validation:XIntOrString
+// +kubebuilder:validation:MaxLength=32
+// +kubebuilder:validation:Pattern=`^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$`
+// +kubebuilder:validation:XValidation:rule="!quantity(string(self)).isLessThan(quantity('0'))",message="a quantity must not be negative"
+type Quantity struct {
+	resource.Quantity `json:"-"`
 }
 
 // Port is a port a container listens on, exposed by the Service of its

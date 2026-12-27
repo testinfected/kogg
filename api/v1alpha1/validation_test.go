@@ -12,6 +12,8 @@ import (
 	"sigs.k8s.io/yaml"
 
 	"github.com/testinfected/kogg/api/v1alpha1"
+	. "github.com/testinfected/kogg/internal/apitest"
+	. "github.com/testinfected/kogg/internal/mint"
 	"github.com/testinfected/kogg/internal/scheme"
 	"github.com/testinfected/kogg/internal/testenv"
 )
@@ -125,21 +127,36 @@ func TestValidProbesAreAccepted(t *testing.T) {
 	}
 }
 
+func TestValidResourcesAreAccepted(t *testing.T) {
+	cases := []struct {
+		resources string
+		name      string
+		setting   string
+	}{
+		{"quantity written as a number", "quantity-as-number", `{cpu: {request: 2}}`},
+		{"quantity written as a string", "quantity-as-string", `{cpu: {request: "2"}}`},
+		{"zero", "zero-quantity", `{memory: {request: 0}}`},
+		{"request equal to its limit", "request-equal-to-limit", `{cpu: {request: 500m, limit: 500m}}`},
+		{"request below its limit, in other units", "request-below-limit-in-other-units", `{memory: {request: 512Mi, limit: 1Gi}}`},
+		{"request below its limit, written as numbers", "request-below-limit-as-numbers", `{cpu: {request: 1, limit: 2}}`},
+	}
+	for _, c := range cases {
+		t.Run(c.resources, func(t *testing.T) {
+			g := NewWithT(t)
+
+			app := application(t, c.name, `[{name: web, type: stateless, properties: {image: nginx:1.27, resources: `+c.setting+`}}]`)
+
+			g.Expect(create(t, app)).To(Succeed())
+		})
+	}
+}
+
 func TestEmptyValueOfAVariableIsAcceptedFromGo(t *testing.T) {
 	g := NewWithT(t)
 
-	app := &v1alpha1.Application{
-		Namespace: "default",
-		Name:      "empty-value-from-go",
-		Spec: v1alpha1.ApplicationSpec{Components: []v1alpha1.Component{{
-			Name: "web",
-			Type: v1alpha1.ComponentTypeStateless,
-			Properties: v1alpha1.StatelessProperties{
-				Image: "nginx:1.27",
-				Env:   []v1alpha1.EnvVar{{Name: "A", Value: new("")}},
-			},
-		}}},
-	}
+	web := Mint(AComponent.ThatHas(Env, []v1alpha1.EnvVar{{Name: "A", Value: new("")}}))
+	app := Mint(AnApplication.ThatHas(AppName, "empty-value-from-go").AndHas(Namespace, "default").
+		AndHas(Components, []v1alpha1.Component{web}))
 
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 }
@@ -187,6 +204,11 @@ func TestInvalidApplicationsAreRejected(t *testing.T) {
 		{"timeout of zero", "timeout-of-zero", `[{name: web, type: stateless, properties: {image: nginx:1.27, probes: {readiness: {tcp: {port: 80}, timeout: 0s}}}}]`, `spec.components[0].properties.probes.readiness.timeout: Invalid value: "0s": a timeout is in whole seconds, at least 1s`},
 		{"timeout under a second", "timeout-under-a-second", `[{name: web, type: stateless, properties: {image: nginx:1.27, probes: {readiness: {tcp: {port: 80}, timeout: 500ms}}}}]`, `spec.components[0].properties.probes.readiness.timeout: Invalid value: "500ms": a timeout is in whole seconds, at least 1s`},
 		{"no failures", "no-failures", `[{name: web, type: stateless, properties: {image: nginx:1.27, probes: {readiness: {tcp: {port: 80}, failures: 0}}}}]`, "spec.components[0].properties.probes.readiness.failures in body should be greater than or equal to 1"},
+		{"unreadable quantity", "unreadable-quantity", `[{name: web, type: stateless, properties: {image: nginx:1.27, resources: {memory: {limit: lots}}}}]`, "spec.components[0].properties.resources.memory.limit in body should match"},
+		{"negative quantity written as a number", "negative-quantity-as-number", `[{name: web, type: stateless, properties: {image: nginx:1.27, resources: {cpu: {request: -1}}}}]`, "spec.components[0].properties.resources.cpu.request: Invalid value: -1: a quantity must not be negative"},
+		{"negative quantity written as a string", "negative-quantity-as-string", `[{name: web, type: stateless, properties: {image: nginx:1.27, resources: {memory: {limit: "-64Mi"}}}}]`, `spec.components[0].properties.resources.memory.limit: Invalid value: "-64Mi": a quantity must not be negative`},
+		{"request above its limit", "request-above-limit", `[{name: web, type: stateless, properties: {image: nginx:1.27, resources: {cpu: {request: "2", limit: "1"}}}}]`, "spec.components[0].properties.resources.cpu: Invalid value: the request must not be above the limit"},
+		{"request above its limit, written as numbers", "request-above-limit-as-numbers", `[{name: web, type: stateless, properties: {image: nginx:1.27, resources: {memory: {request: 2, limit: 1}}}}]`, "spec.components[0].properties.resources.memory: Invalid value: the request must not be above the limit"},
 		{"no components", "no-components", `[]`, "spec.components in body should have at least 1 items"},
 		{"duplicate component names", "duplicate-names", `[{name: web, type: stateless, properties: {image: nginx:1.27}}, {name: web, type: stateless, properties: {image: nginx:1.28}}]`, `spec.components[1]: Duplicate value: {"name":"web"}`},
 		{"name longer than a label value", "a-name-that-is-much-longer-than-sixty-three-characters-the-label-limit", `[{name: web, type: stateless, properties: {image: nginx:1.27}}]`, "the name of an Application must be at most 63 characters"},

@@ -375,6 +375,66 @@ spec:
                           format: int32
                           minimum: 0
                           type: integer
+                        resources:
+                          description: Resources are the CPU and the memory of the
+                            container.
+                          properties:
+                            cpu:
+                              description: |-
+                                CPU is the CPU of the container, in cores, such as 500m for half a
+                                core.
+                              properties:
+                                limit:
+                                  description: Limit is how much the container may
+                                    use at most.
+                                  maxLength: 32
+                                  pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                                  x-kubernetes-int-or-string: true
+                                  x-kubernetes-validations:
+                                  - message: a quantity must not be negative
+                                    rule: '!quantity(string(self)).isLessThan(quantity(''0''))'
+                                request:
+                                  description: |-
+                                    Request is how much the container needs: Kubernetes runs it only where
+                                    that much is free.
+                                  maxLength: 32
+                                  pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                                  x-kubernetes-int-or-string: true
+                                  x-kubernetes-validations:
+                                  - message: a quantity must not be negative
+                                    rule: '!quantity(string(self)).isLessThan(quantity(''0''))'
+                              type: object
+                              x-kubernetes-validations:
+                              - message: the request must not be above the limit
+                                rule: '!(has(self.request) && has(self.limit) && quantity(string(self.limit)).isLessThan(quantity(string(self.request))))'
+                            memory:
+                              description: Memory is the memory of the container,
+                                in bytes, such as 128Mi.
+                              properties:
+                                limit:
+                                  description: Limit is how much the container may
+                                    use at most.
+                                  maxLength: 32
+                                  pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                                  x-kubernetes-int-or-string: true
+                                  x-kubernetes-validations:
+                                  - message: a quantity must not be negative
+                                    rule: '!quantity(string(self)).isLessThan(quantity(''0''))'
+                                request:
+                                  description: |-
+                                    Request is how much the container needs: Kubernetes runs it only where
+                                    that much is free.
+                                  maxLength: 32
+                                  pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                                  x-kubernetes-int-or-string: true
+                                  x-kubernetes-validations:
+                                  - message: a quantity must not be negative
+                                    rule: '!quantity(string(self)).isLessThan(quantity(''0''))'
+                              type: object
+                              x-kubernetes-validations:
+                              - message: the request must not be above the limit
+                                rule: '!(has(self.request) && has(self.limit) && quantity(string(self.limit)).isLessThan(quantity(string(self.request))))'
+                          type: object
                       required:
                       - image
                       type: object

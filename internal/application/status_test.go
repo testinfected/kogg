@@ -13,16 +13,14 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/testinfected/kogg/api/v1alpha1"
+	. "github.com/testinfected/kogg/internal/apitest"
 	"github.com/testinfected/kogg/internal/component/stateless"
+	. "github.com/testinfected/kogg/internal/mint"
 )
 
 // shop returns the Application shop at generation 3, with conditions.
 func shop(conditions ...meta.Condition) *v1alpha1.Application {
-	return &v1alpha1.Application{
-		Name:       "shop",
-		Generation: 3,
-		Status:     v1alpha1.ApplicationStatus{Conditions: conditions},
-	}
+	return Mint(AnApplication.ThatHas(Generation, 3).AndHas(Conditions, conditions))
 }
 
 // found returns a reconciliation that found components.
