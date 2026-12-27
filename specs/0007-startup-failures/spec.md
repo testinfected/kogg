@@ -53,8 +53,8 @@ status:
 
 ## Rules
 
-- The terms *Application*, *Component*, *Ready*, *Reconciling* and
-  *Stalled* are used as defined in the
+- The terms *Application*, *Component*, *Ready*, *Reconciling*, *Stalled*
+  and *Cause* are used as defined in the
   [glossary](../../knowledge/domain/glossary.md).
 - **The cause ends the message of the component,** after the replicas that
   are ready, as in `0 of 1 replicas ready: image "api:2.0" can't be pulled`.
