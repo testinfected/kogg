@@ -20,6 +20,12 @@ var deployments = harness.Projection[apps.Deployment]{
 	"owner":    func(d apps.Deployment) string { return harness.Owner(&d) },
 }
 
+// environment are the columns of a table of the environment of a container.
+var environment = harness.Projection[core.EnvVar]{
+	"name":  func(e core.EnvVar) string { return e.Name },
+	"value": func(e core.EnvVar) string { return e.Value },
+}
+
 // ports are the columns of a table of the ports of a container.
 var ports = harness.Projection[core.ContainerPort]{
 	"name":           func(p core.ContainerPort) string { return p.Name },
@@ -29,6 +35,10 @@ var ports = harness.Projection[core.ContainerPort]{
 
 func newDeploymentExpectations(table *godog.Table) (harness.Expectations[apps.Deployment], error) {
 	return harness.NewExpectations("Deployments", table, deployments)
+}
+
+func newEnvironmentExpectations(table *godog.Table) (harness.Expectations[core.EnvVar], error) {
+	return harness.NewExpectations("environment variables", table, environment)
 }
 
 func newPortExpectations(table *godog.Table) (harness.Expectations[core.ContainerPort], error) {
