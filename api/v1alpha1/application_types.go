@@ -239,6 +239,12 @@ type Probes struct {
 	//
 	// +optional
 	Readiness *Probe `json:"readiness,omitempty"`
+
+	// Liveness tells that the component still works: its container is
+	// restarted when this probe fails.
+	//
+	// +optional
+	Liveness *Probe `json:"liveness,omitempty"`
 }
 
 // Probe is a check that Kubernetes makes again and again on a container.
@@ -249,7 +255,6 @@ type Probe struct {
 	//
 	// +optional
 	HTTP *HTTPCheck `json:"http,omitempty"`
-
 	// TCP succeeds when a connection opens.
 	//
 	// +optional
@@ -260,6 +265,42 @@ type Probe struct {
 	// +kubebuilder:validation:MinItems=1
 	// +optional
 	Command []string `json:"command,omitempty"`
+
+	// InitialDelay is the time between the start of the container and the
+	// first check. Kubernetes doesn't wait when not given.
+	//
+	// +optional
+	InitialDelay *Duration `json:"initialDelay,omitempty"`
+
+	// Period is the time between two checks. Kubernetes checks every 10
+	// seconds when not given.
+	//
+	// +kubebuilder:validation:XValidation:rule="duration(self) >= duration('1s')",message="a period is in whole seconds, at least 1s"
+	// +optional
+	Period *Duration `json:"period,omitempty"`
+
+	// Timeout is how long a check may take before it fails. Kubernetes gives
+	// it 1 second when not given.
+	//
+	// +kubebuilder:validation:XValidation:rule="duration(self) >= duration('1s')",message="a timeout is in whole seconds, at least 1s"
+	// +optional
+	Timeout *Duration `json:"timeout,omitempty"`
+
+	// Failures is how many checks in a row must fail for the probe to fail.
+	// Kubernetes takes 3 when not given.
+	//
+	// +kubebuilder:validation:Minimum=1
+	// +optional
+	Failures *int32 `json:"failures,omitempty"`
+}
+
+// Duration is a length of time, such as 30s or 5m.
+//
+// +kubebuilder:validation:Type=string
+// +kubebuilder:validation:XValidation:rule="duration(self).getMilliseconds() % 1000 == 0",message="a duration is in whole seconds"
+// +kubebuilder:validation:XValidation:rule="duration(self) <= duration('24h')",message="a duration is at most 24h"
+type Duration struct {
+	meta.Duration `json:"-"`
 }
 
 // HTTPCheck is a request to a container.

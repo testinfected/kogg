@@ -56,10 +56,23 @@ kd exec deploy/catalog -- curl -s http://catalog/ready
 The status says that one old replica is left, and that replica still answers.
 Apply `3-catalog.yaml` again to repair it.
 
+## Liveness probe
+
+```sh
+kd apply -f examples/4-search.yaml
+kd get pods -l kogg.io/component=search -w
+```
+
+The component hangs after 30 seconds: its page `/alive` goes away. A few
+seconds later, its probe has failed 3 times, and Kubernetes restarts the
+container: `RESTARTS` goes up, and the pod keeps its name. The component works
+again, until it hangs again. After a few restarts, Kubernetes waits longer
+before each new one, and shows `CrashLoopBackOff` meanwhile.
+
 ## A Deployment that isn't Kogg's
 
 ```sh
-kd apply -f examples/4-billing.yaml
+kd apply -f examples/5-billing.yaml
 kd describe application billing
 ```
 
@@ -73,7 +86,7 @@ kd delete deployment billing
 ## Mistakes
 
 ```sh
-kd apply -f examples/5-invalid.yaml
+kd apply -f examples/6-invalid.yaml
 ```
 
 Four mistakes are reported at once, and nothing is created.

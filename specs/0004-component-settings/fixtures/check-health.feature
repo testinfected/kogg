@@ -56,7 +56,6 @@ Feature: Check the health of components
     And the Application "shop" is not ready, with the reason "ComponentsNotReady" and a message containing "web"
     And a pod in the namespace gets an answer from "http://web:80"
 
-  @wip
   Scenario: A container whose liveness probe fails is restarted
     When the application developer applies the Application:
       """yaml

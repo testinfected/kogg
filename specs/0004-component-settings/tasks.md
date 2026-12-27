@@ -33,7 +33,7 @@ done in `knowledge/conventions/definition-of-done.md`. In this spec, also:
 | 1 | Walking skeleton: run a command | done |
 | 2 | Take values from Secrets and ConfigMaps | done |
 | 3 | Send requests to a component only when it is ready for them | done |
-| 4 | Restart a component that hangs | todo |
+| 4 | Restart a component that hangs | done |
 | 5 | Set the CPU and memory | todo |
 | 6 | Close the feature | todo |
 
@@ -130,13 +130,13 @@ the 30 seconds Kubernetes needs by default to call a container hung.
   - **Acceptance:** `the container of the component "…" is restarted`.
 - **Depends on:** step 3.
 - **Done when:**
-  - [ ] The scenario and the examples *Timing* pass, and are no longer
+  - [x] The scenario and the examples *Timing* pass, and are no longer
     tagged `@wip`.
-  - [ ] Unit tests cover each timing, given and left out, and a duration in
+  - [x] Unit tests cover each timing, given and left out, and a duration in
     minutes.
-  - [ ] Envtest covers the edges of durations: `0s` for `initialDelay` only,
+  - [x] Envtest covers the edges of durations: `0s` for `initialDelay` only,
     `24h` accepted and `25h` rejected.
-  - [ ] `just ci` passes.
+  - [x] `just ci` passes.
 
 ## Step 5 — Set the CPU and memory
 

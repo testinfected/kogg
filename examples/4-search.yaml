@@ -1,0 +1,28 @@
+# A component that hangs 30 seconds after it starts: its page /alive goes away.
+# Its liveness probe requests that page, so Kubernetes restarts the container.
+apiVersion: kogg.io/v1alpha1
+kind: Application
+metadata:
+  name: search
+spec:
+  components:
+    - name: search
+      type: stateless
+      properties:
+        image: nginx:1.27
+        command: [sh, -c]
+        args:
+          - |
+            echo yes > /usr/share/nginx/html/alive
+            (sleep 30; rm /usr/share/nginx/html/alive) &
+            exec nginx -g 'daemon off;'
+        ports:
+          - port: 80
+        probes:
+          liveness:
+            http:
+              path: /alive
+              port: 80
+            initialDelay: 1s
+            period: 2s
+            failures: 3

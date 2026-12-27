@@ -34,12 +34,11 @@ Feature: Reject invalid settings
       | probe with two checks   | probes: { readiness: { tcp: { port: 80 }, command: [ls] } } | exactly one check          |
       | probe port out of range | probes: { readiness: { tcp: { port: 0 } } }                 | greater than or equal to 1 |
 
-    @wip
     Examples: Timing
-      | case                  | setting                                                      | message                    |
-      | period of zero        | probes: { readiness: { tcp: { port: 80 }, period: 0s } }     | whole seconds, at least 1s |
-      | period without a unit | probes: { readiness: { tcp: { port: 80 }, period: 20 } }     | must be of type string     |
-      | part of a second      | probes: { readiness: { tcp: { port: 80 }, timeout: 500ms } } | whole seconds, at least 1s |
+      | case                  | setting                                                      | message                            |
+      | period of zero        | probes: { readiness: { tcp: { port: 80 }, period: 0s } }     | whole seconds, at least 1s         |
+      | period without a unit | probes: { readiness: { tcp: { port: 80 }, period: 20 } }     | properties.probes.readiness.period |
+      | part of a second      | probes: { readiness: { tcp: { port: 80 }, timeout: 500ms } } | whole seconds, at least 1s         |
 
     @wip
     Examples: Resources

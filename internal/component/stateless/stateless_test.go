@@ -2,8 +2,10 @@ package stateless_test
 
 import (
 	"testing"
+	"time"
 
 	. "github.com/onsi/gomega"
+	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/testinfected/kogg/api/v1alpha1"
 	"github.com/testinfected/kogg/internal/component/stateless"
@@ -294,6 +296,90 @@ func TestContainerHasNoReadinessProbeWhenProbesAreEmpty(t *testing.T) {
 	d := stateless.Deployment("shop", "demo", Mint(aComponent.ThatHas(probes, &v1alpha1.Probes{})))
 
 	g.Expect(d.Spec.Template.Spec.Containers[0].ReadinessProbe).To(BeNil())
+}
+
+func TestContainerIsAliveWhileItAnswersARequest(t *testing.T) {
+	g := NewWithT(t)
+
+	api := aComponent.ThatHas(probes, &v1alpha1.Probes{
+		Liveness: &v1alpha1.Probe{HTTP: &v1alpha1.HTTPCheck{Path: "/alive", Port: 8080}},
+	})
+
+	d := stateless.Deployment("shop", "demo", Mint(api))
+
+	probe := d.Spec.Template.Spec.Containers[0].LivenessProbe
+	g.Expect(probe).NotTo(BeNil())
+	g.Expect(probe.HTTPGet.Path).To(HaveValue(Equal("/alive")))
+	g.Expect(probe.HTTPGet.Port.IntValue()).To(Equal(8080))
+}
+
+func TestContainerIsFirstCheckedAfterTheInitialDelayOfTheProbe(t *testing.T) {
+	g := NewWithT(t)
+
+	api := aComponent.ThatHas(probes, &v1alpha1.Probes{
+		Liveness: &v1alpha1.Probe{TCP: &v1alpha1.TCPCheck{Port: 8080}, InitialDelay: lasting(time.Minute)},
+	})
+
+	d := stateless.Deployment("shop", "demo", Mint(api))
+
+	g.Expect(d.Spec.Template.Spec.Containers[0].LivenessProbe.InitialDelaySeconds).To(HaveValue(BeEquivalentTo(60)))
+}
+
+func TestContainerIsCheckedAtThePeriodOfTheProbe(t *testing.T) {
+	g := NewWithT(t)
+
+	api := aComponent.ThatHas(probes, &v1alpha1.Probes{
+		Liveness: &v1alpha1.Probe{TCP: &v1alpha1.TCPCheck{Port: 8080}, Period: lasting(2 * time.Minute)},
+	})
+
+	d := stateless.Deployment("shop", "demo", Mint(api))
+
+	g.Expect(d.Spec.Template.Spec.Containers[0].LivenessProbe.PeriodSeconds).To(HaveValue(BeEquivalentTo(120)))
+}
+
+func TestCheckFailsAfterTheTimeoutOfTheProbe(t *testing.T) {
+	g := NewWithT(t)
+
+	api := aComponent.ThatHas(probes, &v1alpha1.Probes{
+		Liveness: &v1alpha1.Probe{TCP: &v1alpha1.TCPCheck{Port: 8080}, Timeout: lasting(time.Minute)},
+	})
+
+	d := stateless.Deployment("shop", "demo", Mint(api))
+
+	g.Expect(d.Spec.Template.Spec.Containers[0].LivenessProbe.TimeoutSeconds).To(HaveValue(BeEquivalentTo(60)))
+}
+
+func TestProbeFailsAfterItsNumberOfFailures(t *testing.T) {
+	g := NewWithT(t)
+
+	api := aComponent.ThatHas(probes, &v1alpha1.Probes{
+		Liveness: &v1alpha1.Probe{TCP: &v1alpha1.TCPCheck{Port: 8080}, Failures: new(int32(5))},
+	})
+
+	d := stateless.Deployment("shop", "demo", Mint(api))
+
+	g.Expect(d.Spec.Template.Spec.Containers[0].LivenessProbe.FailureThreshold).To(HaveValue(BeEquivalentTo(5)))
+}
+
+func TestProbeLeavesItsTimingToKubernetesWhenNotGiven(t *testing.T) {
+	g := NewWithT(t)
+
+	api := aComponent.ThatHas(probes, &v1alpha1.Probes{
+		Liveness: &v1alpha1.Probe{TCP: &v1alpha1.TCPCheck{Port: 8080}},
+	})
+
+	d := stateless.Deployment("shop", "demo", Mint(api))
+
+	probe := d.Spec.Template.Spec.Containers[0].LivenessProbe
+	g.Expect(probe.InitialDelaySeconds).To(BeNil())
+	g.Expect(probe.PeriodSeconds).To(BeNil())
+	g.Expect(probe.TimeoutSeconds).To(BeNil())
+	g.Expect(probe.FailureThreshold).To(BeNil())
+}
+
+// lasting returns a duration of the API that lasts d.
+func lasting(d time.Duration) *v1alpha1.Duration {
+	return &v1alpha1.Duration{Duration: meta.Duration{Duration: d}}
 }
 
 func TestContainerListensOnThePortsOfTheComponent(t *testing.T) {

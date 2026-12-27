@@ -177,10 +177,10 @@ spec:
                           description: Probes are how Kubernetes checks the health
                             of the component.
                           properties:
-                            readiness:
+                            liveness:
                               description: |-
-                                Readiness tells that the component can answer requests: it receives
-                                none while this probe fails.
+                                Liveness tells that the component still works: its container is
+                                restarted when this probe fails.
                               properties:
                                 command:
                                   description: Command succeeds when this command,
@@ -189,6 +189,13 @@ spec:
                                     type: string
                                   minItems: 1
                                   type: array
+                                failures:
+                                  description: |-
+                                    Failures is how many checks in a row must fail for the probe to fail.
+                                    Kubernetes takes 3 when not given.
+                                  format: int32
+                                  minimum: 1
+                                  type: integer
                                 http:
                                   description: HTTP succeeds when a request gets a
                                     successful answer.
@@ -208,6 +215,31 @@ spec:
                                   - path
                                   - port
                                   type: object
+                                initialDelay:
+                                  description: |-
+                                    InitialDelay is the time between the start of the container and the
+                                    first check. Kubernetes doesn't wait when not given.
+                                  type: string
+                                  x-kubernetes-validations:
+                                  - message: a duration is in whole seconds
+                                    rule: duration(self).getMilliseconds() % 1000
+                                      == 0
+                                  - message: a duration is at most 24h
+                                    rule: duration(self) <= duration('24h')
+                                period:
+                                  description: |-
+                                    Period is the time between two checks. Kubernetes checks every 10
+                                    seconds when not given.
+                                  type: string
+                                  x-kubernetes-validations:
+                                  - message: a period is in whole seconds, at least
+                                      1s
+                                    rule: duration(self) >= duration('1s')
+                                  - message: a duration is in whole seconds
+                                    rule: duration(self).getMilliseconds() % 1000
+                                      == 0
+                                  - message: a duration is at most 24h
+                                    rule: duration(self) <= duration('24h')
                                 tcp:
                                   description: TCP succeeds when a connection opens.
                                   properties:
@@ -220,6 +252,115 @@ spec:
                                   required:
                                   - port
                                   type: object
+                                timeout:
+                                  description: |-
+                                    Timeout is how long a check may take before it fails. Kubernetes gives
+                                    it 1 second when not given.
+                                  type: string
+                                  x-kubernetes-validations:
+                                  - message: a timeout is in whole seconds, at least
+                                      1s
+                                    rule: duration(self) >= duration('1s')
+                                  - message: a duration is in whole seconds
+                                    rule: duration(self).getMilliseconds() % 1000
+                                      == 0
+                                  - message: a duration is at most 24h
+                                    rule: duration(self) <= duration('24h')
+                              type: object
+                              x-kubernetes-validations:
+                              - message: 'a probe makes exactly one check: http, tcp
+                                  or command'
+                                rule: '[has(self.http), has(self.tcp), has(self.command)].exists_one(given,
+                                  given)'
+                            readiness:
+                              description: |-
+                                Readiness tells that the component can answer requests: it receives
+                                none while this probe fails.
+                              properties:
+                                command:
+                                  description: Command succeeds when this command,
+                                    run in the container, does.
+                                  items:
+                                    type: string
+                                  minItems: 1
+                                  type: array
+                                failures:
+                                  description: |-
+                                    Failures is how many checks in a row must fail for the probe to fail.
+                                    Kubernetes takes 3 when not given.
+                                  format: int32
+                                  minimum: 1
+                                  type: integer
+                                http:
+                                  description: HTTP succeeds when a request gets a
+                                    successful answer.
+                                  properties:
+                                    path:
+                                      description: Path is the path to request.
+                                      pattern: ^/
+                                      type: string
+                                    port:
+                                      description: Port is the port to send the request
+                                        to.
+                                      format: int32
+                                      maximum: 65535
+                                      minimum: 1
+                                      type: integer
+                                  required:
+                                  - path
+                                  - port
+                                  type: object
+                                initialDelay:
+                                  description: |-
+                                    InitialDelay is the time between the start of the container and the
+                                    first check. Kubernetes doesn't wait when not given.
+                                  type: string
+                                  x-kubernetes-validations:
+                                  - message: a duration is in whole seconds
+                                    rule: duration(self).getMilliseconds() % 1000
+                                      == 0
+                                  - message: a duration is at most 24h
+                                    rule: duration(self) <= duration('24h')
+                                period:
+                                  description: |-
+                                    Period is the time between two checks. Kubernetes checks every 10
+                                    seconds when not given.
+                                  type: string
+                                  x-kubernetes-validations:
+                                  - message: a period is in whole seconds, at least
+                                      1s
+                                    rule: duration(self) >= duration('1s')
+                                  - message: a duration is in whole seconds
+                                    rule: duration(self).getMilliseconds() % 1000
+                                      == 0
+                                  - message: a duration is at most 24h
+                                    rule: duration(self) <= duration('24h')
+                                tcp:
+                                  description: TCP succeeds when a connection opens.
+                                  properties:
+                                    port:
+                                      description: Port is the port to connect to.
+                                      format: int32
+                                      maximum: 65535
+                                      minimum: 1
+                                      type: integer
+                                  required:
+                                  - port
+                                  type: object
+                                timeout:
+                                  description: |-
+                                    Timeout is how long a check may take before it fails. Kubernetes gives
+                                    it 1 second when not given.
+                                  type: string
+                                  x-kubernetes-validations:
+                                  - message: a timeout is in whole seconds, at least
+                                      1s
+                                    rule: duration(self) >= duration('1s')
+                                  - message: a duration is in whole seconds
+                                    rule: duration(self).getMilliseconds() % 1000
+                                      == 0
+                                  - message: a duration is at most 24h
+                                    rule: duration(self) <= duration('24h')
                               type: object
                               x-kubernetes-validations:
                               - message: 'a probe makes exactly one check: http, tcp

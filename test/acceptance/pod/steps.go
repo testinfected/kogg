@@ -31,6 +31,37 @@ type Steps struct {
 func (s Steps) Register(sc *godog.ScenarioContext) {
 	sc.Step(`^a pod in the namespace gets an answer from "([^"]*)"$`, s.expectAnyAnswer)
 	sc.Step(`^a pod in the namespace gets the answer "([^"]*)" from "([^"]*)"$`, s.expectAnswer)
+	sc.Step(`^the container of the component "([^"]*)" is restarted$`, s.expectRestarted)
+}
+
+// expectRestarted checks that Kubernetes restarts the container of a
+// component, in each of its pods.
+func (s Steps) expectRestarted(ctx context.Context, component string) error {
+	return harness.Eventually(func(g Gomega) {
+		restarts := restartsOf(s.podsOf(ctx, g, component))
+		g.Expect(restarts).NotTo(BeEmpty(), "containers of the component %s", component)
+		g.Expect(restarts).To(HaveEach(BeNumerically(">", 0)), "restarts of the component %s", component)
+	})
+}
+
+// restartsOf returns how many times each container of pods was restarted, by
+// pod and container name.
+func restartsOf(pods []core.Pod) map[string]int32 {
+	restarts := map[string]int32{}
+	for _, pod := range pods {
+		for _, container := range pod.Status.ContainerStatuses {
+			restarts[pod.Name+"/"+container.Name] = container.RestartCount
+		}
+	}
+	return restarts
+}
+
+// podsOf returns the pods of a component.
+func (s Steps) podsOf(ctx context.Context, g Gomega, component string) []core.Pod {
+	var pods core.PodList
+	g.Expect(s.Client.List(ctx, &pods, client.InNamespace(s.Namespace),
+		client.MatchingLabels{"kogg.io/component": component})).To(Succeed())
+	return pods.Items
 }
 
 // expectAnyAnswer checks that a pod of the scenario's namespace gets a

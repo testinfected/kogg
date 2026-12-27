@@ -109,6 +109,10 @@ func TestValidProbesAreAccepted(t *testing.T) {
 		{"connection to the lowest port", "tcp-probe-lowest-port", `{tcp: {port: 1}}`},
 		{"connection to the highest port", "tcp-probe-highest-port", `{tcp: {port: 65535}}`},
 		{"command", "command-probe", `{command: [ls]}`},
+		{"no initial delay", "no-initial-delay", `{tcp: {port: 80}, initialDelay: 0s}`},
+		{"shortest period and timeout", "shortest-period-and-timeout", `{tcp: {port: 80}, period: 1s, timeout: 1s}`},
+		{"single failure", "single-failure", `{tcp: {port: 80}, failures: 1}`},
+		{"period of 24 hours", "period-of-24-hours", `{tcp: {port: 80}, period: 24h}`},
 	}
 	for _, c := range cases {
 		t.Run(c.probe, func(t *testing.T) {
@@ -175,6 +179,14 @@ func TestInvalidApplicationsAreRejected(t *testing.T) {
 		{"http port of a probe above 65535", "http-probe-port-above-range", `[{name: web, type: stateless, properties: {image: nginx:1.27, probes: {readiness: {http: {path: /, port: 65536}}}}}]`, "spec.components[0].properties.probes.readiness.http.port in body should be less than or equal to 65535"},
 		{"tcp port of a probe out of range", "tcp-probe-port-out-of-range", `[{name: web, type: stateless, properties: {image: nginx:1.27, probes: {readiness: {tcp: {port: 0}}}}}]`, "spec.components[0].properties.probes.readiness.tcp.port in body should be greater than or equal to 1"},
 		{"tcp port of a probe above 65535", "tcp-probe-port-above-range", `[{name: web, type: stateless, properties: {image: nginx:1.27, probes: {readiness: {tcp: {port: 65536}}}}}]`, "spec.components[0].properties.probes.readiness.tcp.port in body should be less than or equal to 65535"},
+		{"period of zero", "period-of-zero", `[{name: web, type: stateless, properties: {image: nginx:1.27, probes: {readiness: {tcp: {port: 80}, period: 0s}}}}]`, `spec.components[0].properties.probes.readiness.period: Invalid value: "0s": a period is in whole seconds, at least 1s`},
+		{"period under a second", "period-under-a-second", `[{name: web, type: stateless, properties: {image: nginx:1.27, probes: {readiness: {tcp: {port: 80}, period: 500ms}}}}]`, `spec.components[0].properties.probes.readiness.period: Invalid value: "500ms": a period is in whole seconds, at least 1s`},
+		{"period with part of a second", "period-with-part-of-a-second", `[{name: web, type: stateless, properties: {image: nginx:1.27, probes: {readiness: {tcp: {port: 80}, period: 1500ms}}}}]`, `spec.components[0].properties.probes.readiness.period: Invalid value: "1500ms": a duration is in whole seconds`},
+		{"period above 24 hours", "period-above-24-hours", `[{name: web, type: stateless, properties: {image: nginx:1.27, probes: {readiness: {tcp: {port: 80}, period: 25h}}}}]`, `spec.components[0].properties.probes.readiness.period: Invalid value: "25h": a duration is at most 24h`},
+		{"period without a unit", "period-without-a-unit", `[{name: web, type: stateless, properties: {image: nginx:1.27, probes: {readiness: {tcp: {port: 80}, period: 20}}}}]`, "spec.components[0].properties.probes.readiness.period in body must be of type string"},
+		{"timeout of zero", "timeout-of-zero", `[{name: web, type: stateless, properties: {image: nginx:1.27, probes: {readiness: {tcp: {port: 80}, timeout: 0s}}}}]`, `spec.components[0].properties.probes.readiness.timeout: Invalid value: "0s": a timeout is in whole seconds, at least 1s`},
+		{"timeout under a second", "timeout-under-a-second", `[{name: web, type: stateless, properties: {image: nginx:1.27, probes: {readiness: {tcp: {port: 80}, timeout: 500ms}}}}]`, `spec.components[0].properties.probes.readiness.timeout: Invalid value: "500ms": a timeout is in whole seconds, at least 1s`},
+		{"no failures", "no-failures", `[{name: web, type: stateless, properties: {image: nginx:1.27, probes: {readiness: {tcp: {port: 80}, failures: 0}}}}]`, "spec.components[0].properties.probes.readiness.failures in body should be greater than or equal to 1"},
 		{"no components", "no-components", `[]`, "spec.components in body should have at least 1 items"},
 		{"duplicate component names", "duplicate-names", `[{name: web, type: stateless, properties: {image: nginx:1.27}}, {name: web, type: stateless, properties: {image: nginx:1.28}}]`, `spec.components[1]: Duplicate value: {"name":"web"}`},
 		{"name longer than a label value", "a-name-that-is-much-longer-than-sixty-three-characters-the-label-limit", `[{name: web, type: stateless, properties: {image: nginx:1.27}}]`, "the name of an Application must be at most 63 characters"},

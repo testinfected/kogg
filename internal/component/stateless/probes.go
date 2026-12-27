@@ -16,9 +16,26 @@ func readinessProbe(probes *v1alpha1.Probes) *core.ProbeApplyConfiguration {
 	return probe(*probes.Readiness)
 }
 
-// probe returns probe p of the container, with the check it makes.
+// livenessProbe returns the liveness probe of the container, or nil when the
+// component has none.
+func livenessProbe(probes *v1alpha1.Probes) *core.ProbeApplyConfiguration {
+	if probes == nil || probes.Liveness == nil {
+		return nil
+	}
+	return probe(*probes.Liveness)
+}
+
+// probe returns probe p of the container, with the check it makes and its
+// timing.
 func probe(p v1alpha1.Probe) *core.ProbeApplyConfiguration {
 	probe := core.Probe()
+	setCheck(probe, p)
+	setTiming(probe, p)
+	return probe
+}
+
+// setCheck gives probe the check that p makes.
+func setCheck(probe *core.ProbeApplyConfiguration, p v1alpha1.Probe) {
 	if p.HTTP != nil {
 		probe.WithHTTPGet(httpGet(*p.HTTP))
 	}
@@ -28,7 +45,29 @@ func probe(p v1alpha1.Probe) *core.ProbeApplyConfiguration {
 	if len(p.Command) > 0 {
 		probe.WithExec(core.ExecAction().WithCommand(p.Command...))
 	}
-	return probe
+}
+
+// setTiming gives probe the timing of p. It leaves out what p doesn't give,
+// for Kubernetes to choose.
+func setTiming(probe *core.ProbeApplyConfiguration, p v1alpha1.Probe) {
+	if p.InitialDelay != nil {
+		probe.WithInitialDelaySeconds(seconds(*p.InitialDelay))
+	}
+	if p.Period != nil {
+		probe.WithPeriodSeconds(seconds(*p.Period))
+	}
+	if p.Timeout != nil {
+		probe.WithTimeoutSeconds(seconds(*p.Timeout))
+	}
+	if p.Failures != nil {
+		probe.WithFailureThreshold(*p.Failures)
+	}
+}
+
+// seconds returns d in seconds, as Kubernetes takes it. Nothing is lost: the
+// API only accepts whole seconds, at most 24 hours.
+func seconds(d v1alpha1.Duration) int32 {
+	return int32(d.Seconds())
 }
 
 // httpGet returns the request that makes an HTTP check.

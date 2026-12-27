@@ -19,7 +19,7 @@ import (
 // invalidExamples are the examples that show mistakes. Every other example is
 // valid.
 var invalidExamples = []string{
-	"5-invalid.yaml",
+	"6-invalid.yaml",
 }
 
 func TestValidExamplesAreAccepted(t *testing.T) {
