@@ -35,7 +35,7 @@ done in `knowledge/conventions/definition-of-done.md`. In this spec, also:
 | 3 | Send requests to a component only when it is ready for them | done |
 | 4 | Restart a component that hangs | done |
 | 5 | Set the CPU and memory | done |
-| 6 | Close the feature | todo |
+| 6 | Close the feature | done |
 
 ## Step 1 — Walking skeleton: run a command
 
@@ -173,13 +173,13 @@ the 30 seconds Kubernetes needs by default to call a container hung.
   - **Knowledge:** ADR-0018 is accepted; what we learned goes into the bundle.
 - **Depends on:** steps 1 to 5.
 - **Done when:**
-  - [ ] No scenario of the spec is tagged `@wip`, and `just ci` passes on
+  - [x] No scenario of the spec is tagged `@wip`, and `just ci` passes on
     fresh clusters.
-  - [ ] By hand on the Kind cluster: the example of the spec, with images
+  - [x] By hand on the Kind cluster: the example of the spec, with images
     that exist, becomes ready.
-  - [ ] After the acceptance tests, the manager logs no reconcile error
+  - [x] After the acceptance tests, the manager logs no reconcile error
     that repeats.
-  - [ ] The bundle is current, and `just lint` passes.
+  - [x] The bundle is current, and `just lint` passes.
 
 An alpha release comes next, as M2 plans one after each spec. It is a commit
 and a tag of its own, when the user asks for it.

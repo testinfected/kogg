@@ -42,6 +42,11 @@ spec:
         ports:
           - port: 80
             name: http
+        probes:
+          readiness:
+            http:
+              path: /
+              port: 80
     - name: mailer
       type: stateless
       properties:
@@ -49,6 +54,19 @@ spec:
         env:
           - name: SMTP_HOST
             value: smtp.example.com
+          - name: SMTP_PASSWORD
+            from:
+              secret: smtp
+              key: password
+        probes:
+          liveness:
+            tcp:
+              port: 2525
+            period: 30s
+        resources:
+          memory:
+            request: 64Mi
+            limit: 128Mi
 ```
 
 Kogg turns each component into a Deployment, and a component with ports
@@ -56,6 +74,10 @@ into a Service named after it, so other components reach it by its name.
 The Application owns them: deleting it deletes them. An invalid Application
 is rejected when it's applied, and Kogg leaves alone any resource it didn't
 create.
+
+A component can take its passwords from Secrets, tell Kubernetes how to check
+that it works, and say how much CPU and memory it needs, in a shape simpler
+than a Deployment's.
 
 ## Install
 
@@ -114,8 +136,10 @@ sha256sum --check checksums.txt
 
 Next comes [M2, Real applications](specs/milestones/m2-real-applications.md),
 with settings such as Secrets and health probes, and the component types
-`stateful` and `task`. Component definitions written by platform developers
-follow in M3 ([roadmap](specs/roadmap.md)).
+`stateful` and `task`. Its first spec,
+[component settings](specs/0004-component-settings/spec.md), is done on `main`
+and comes with the next alpha. Component definitions written by platform
+developers follow in M3 ([roadmap](specs/roadmap.md)).
 
 ## Try the latest code
 

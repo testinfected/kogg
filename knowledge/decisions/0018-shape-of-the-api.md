@@ -3,8 +3,9 @@ type: Decision
 title: "ADR-0018: Shape of the API"
 description: "Kogg's API has a simpler shape of its own rather than the shape of the Kubernetes API, and keeps the words of Kubernetes where they are the common ones."
 tags: [adr, api, kubevela]
-generated: { by: agent/mcp, at: "2026-12-23T21:37:59Z" }
-status: draft
+generated: { by: agent/mcp, at: "2026-12-27T23:09:06Z" }
+status: stable
+decided: "2026-12-27"
 ---
 
 ## Context

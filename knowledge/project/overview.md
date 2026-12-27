@@ -3,7 +3,7 @@ type: Fact
 title: Kogg — project overview
 description: "Kogg is an OAM runtime for Kubernetes, similar to KubeVela: a clean-slate Go operator that keeps KubeVela's good parts with a cleaner implementation and a modernized feature set, without aiming for full compatibility."
 tags: [project, overview, oam]
-generated: { by: agent/mcp, at: "2026-12-23T07:14:06Z" }
+generated: { by: agent/mcp, at: "2026-12-27T23:09:47Z" }
 status: draft
 ---
 
@@ -72,6 +72,10 @@ What is still to confirm is in the [open questions](open-questions.md).
   components, see whether it is ready, and change or delete it. The first
   release, `v0.1.0-alpha.1`, does this. What comes next is in
   `specs/roadmap.md`.
+- Since then, on `main`, a component takes settings: its command and
+  arguments, variables from Secrets and ConfigMaps, readiness and liveness
+  probes, and CPU and memory (spec `0004`, the first of M2). No release has
+  them yet.
 - The operator is built on `controller-runtime`
   ([ADR-0005](../decisions/0005-controller-runtime.md)).
 - KubeVela's source is kept next to it in the IDE as a reference, and its

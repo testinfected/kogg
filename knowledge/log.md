@@ -2,6 +2,10 @@
 
 ## 2026-12-27
 
+* **Update** [2026-12-27T23:09:47Z]: Updated concept `project/overview.md`. — Spec 0004 is done: components take settings on main, not yet released.
+* **Creation** [2026-12-27T23:09:19Z]: Documented concept `reference/kubernetes-api-behaviour.md` (Kubernetes API behaviour Kogg relies on). — Lessons from spec 0004, tried on Kubernetes 1.35 and 1.37.
+* **Update** [2026-12-27T23:09:06Z]: Updated concept `conventions/repository.md`. — Describe internal/apitest, the shared recipes of Kogg's API, and when a recipe moves there.
+* **Update** [2026-12-27T23:09:06Z]: Updated concept `decisions/0018-shape-of-the-api.md`. — Accepted as spec 0004 closes: its settings were built in this shape.
 * **Update** [2026-12-27T20:42:22Z]: Updated concept `conventions/test-driven-steps.md`. — When a step adds a helper, look for older code that does the same by hand, and propose moving it in a refactor commit of its own.
 
 ## 2026-12-26

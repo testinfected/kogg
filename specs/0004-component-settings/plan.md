@@ -97,7 +97,8 @@ generates:
 
 - **Rules have a budget.** Kubernetes estimates what each rule may cost, and
   refuses a CRD that goes over it, as it did when quantities had no maximum
-  length. Quantities take at most 32 characters, and durations 16.
+  length. Quantities take at most 32 characters. The rules on durations fit
+  the budget without a maximum length.
 - **The maximum of 24 hours** keeps a duration within the 32 bits that
   Kubernetes gives its seconds. No probe needs more.
 - **Applications already stored** with a variable that has neither `value` nor
@@ -189,7 +190,7 @@ Relies on:
   server-side apply, which removes the fields Kogg stops sending.
 - [ADR-0008](../../knowledge/decisions/0008-validate-with-the-crd-schema.md):
   validation by the CRD schema only.
-- [ADR-0018](../../knowledge/decisions/0018-shape-of-the-api.md), proposed:
-  the shape of the settings. To accept when the feature is closed.
+- [ADR-0018](../../knowledge/decisions/0018-shape-of-the-api.md): the shape
+  of the settings, accepted when the feature closed.
 
 None is extracted from this plan.
