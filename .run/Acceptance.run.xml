@@ -1,0 +1,17 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Acceptance" type="GoTestRunConfiguration" factoryName="Go Test">
+    <module name="kogg" />
+    <working_directory value="$PROJECT_DIR$/test/acceptance" />
+    <go_parameters value="-tags acceptance -count=1" />
+    <envs>
+      <env name="KUBECONFIG" value="$PROJECT_DIR$/kogg-kind.kubeconfig" />
+    </envs>
+    <root_directory value="$PROJECT_DIR$" />
+    <kind value="PACKAGE" />
+    <package value="github.com/testinfected/kogg/test/acceptance" />
+    <directory value="$PROJECT_DIR$" />
+    <filePath value="$PROJECT_DIR$" />
+    <framework value="gotest" />
+    <method v="2" />
+  </configuration>
+</component>
