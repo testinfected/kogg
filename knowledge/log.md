@@ -2,6 +2,7 @@
 
 ## 2026-12-27
 
+* **Update** [2026-12-27T23:18:42Z]: Updated concept `project/overview.md`. — Component settings ship in v0.2.0-alpha.1; each spec of M2 gives an alpha of 0.2.0.
 * **Update** [2026-12-27T23:09:47Z]: Updated concept `project/overview.md`. — Spec 0004 is done: components take settings on main, not yet released.
 * **Creation** [2026-12-27T23:09:19Z]: Documented concept `reference/kubernetes-api-behaviour.md` (Kubernetes API behaviour Kogg relies on). — Lessons from spec 0004, tried on Kubernetes 1.35 and 1.37.
 * **Update** [2026-12-27T23:09:06Z]: Updated concept `conventions/repository.md`. — Describe internal/apitest, the shared recipes of Kogg's API, and when a recipe moves there.

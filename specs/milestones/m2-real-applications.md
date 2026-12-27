@@ -71,7 +71,9 @@ order of their numbers.
 ## Release points
 
 - After each spec: an alpha release, so that each type is tried on real
-  applications before the definition model is designed.
+  applications before the definition model is designed. They are alphas of
+  `0.2.0`, one minor version for each milestone: spec `0004` gives
+  `v0.2.0-alpha.1`, the next spec `v0.2.0-alpha.2`.
 
 ## Out of scope
 

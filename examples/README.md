@@ -1,10 +1,10 @@
 # Examples
 
-Applications to try on a local cluster, one situation at a time. They need the
-latest code, as `v0.1.0-alpha.1` doesn't have every setting they use:
-[deploy it on Kind](../README.md#try-the-latest-code) first.
+Applications to try, one situation at a time. They run on `v0.2.0-alpha.1`,
+[installed](../README.md#install) on a cluster, or on the latest code
+[deployed on Kind](../README.md#try-the-latest-code).
 
-Then, from the root of the repository:
+Then, from the root of the repository, with the first line on Kind only:
 
 ```sh
 export KUBECONFIG=$(just cluster kubeconfig)

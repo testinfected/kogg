@@ -86,16 +86,18 @@ Kogg is tested on Kubernetes 1.35 and 1.37. Install a
 of the cluster:
 
 ```sh
-VERSION=v0.1.0-alpha.1
+VERSION=v0.2.0-alpha.1
 RELEASE=https://github.com/testinfected/kogg/releases/download/$VERSION
 kubectl apply -f $RELEASE/install.yaml
 kubectl -n kogg-system rollout status deployment/kogg-manager
 ```
 
 Then save the Application above as `shop.yaml`, with an image of your own for
-`mailer`, as that one doesn't exist, and apply it:
+`mailer` that listens on port 2525, as that one doesn't exist. Create the
+Secret it reads, and apply it:
 
 ```sh
+kubectl create secret generic smtp --from-literal=password=change-me
 kubectl apply -f shop.yaml
 kubectl get applications,deployments,services
 ```
@@ -134,12 +136,17 @@ sha256sum --check checksums.txt
 | [Application status](specs/0002-application-status/spec.md): `Ready`, `Reconciling` and `Stalled` conditions, per-component status | Done |
 | [Application lifecycle](specs/0003-application-lifecycle/spec.md): changing and removing components | Done |
 
-Next comes [M2, Real applications](specs/milestones/m2-real-applications.md),
-with settings such as Secrets and health probes, and the component types
-`stateful` and `task`. Its first spec,
-[component settings](specs/0004-component-settings/spec.md), is done on `main`
-and comes with the next alpha. Component definitions written by platform
-developers follow in M3 ([roadmap](specs/roadmap.md)).
+`v0.2.0-alpha.1` adds the first spec of milestone
+[M2, Real applications](specs/milestones/m2-real-applications.md):
+
+| Spec | Status |
+| --- | --- |
+| [Component settings](specs/0004-component-settings/spec.md): command and arguments, variables from Secrets and ConfigMaps, readiness and liveness probes, CPU and memory | Done |
+
+M2 goes on with the reasons a component doesn't start, and the component
+types `stateful` and `task`, each in an alpha of its own. Component
+definitions written by platform developers follow in M3
+([roadmap](specs/roadmap.md)).
 
 ## Try the latest code
 
