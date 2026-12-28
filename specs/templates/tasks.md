@@ -3,7 +3,9 @@
 ## Rules
 
 Every step follows the step rules of ADR-0002 and meets the definition of
-done in `knowledge/conventions/definition-of-done.md`.
+done in `knowledge/conventions/definition-of-done.md`. Its size follows
+`knowledge/conventions/step-sizes.md`: an XL step is split into sub-steps
+before it starts.
 
 ## Decisions to make
 
@@ -13,10 +15,10 @@ done in `knowledge/conventions/definition-of-done.md`.
 
 ## Steps
 
-| Step | Title | Status |
-| --- | --- | --- |
-| 0 | Task breakdown | done |
-| 1 | Walking skeleton | todo |
+| Step | Title | Size | Status |
+| --- | --- | --- | --- |
+| 0 | Task breakdown | XS | done |
+| 1 | Walking skeleton | … | todo |
 
 ## Step 1 — Walking skeleton
 

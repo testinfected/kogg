@@ -27,15 +27,15 @@ done in `knowledge/conventions/definition-of-done.md`. In this spec, also:
 
 ## Steps
 
-| Step | Title | Status |
-| --- | --- | --- |
-| 0 | Task breakdown | done |
-| 1 | Walking skeleton: run a command | done |
-| 2 | Take values from Secrets and ConfigMaps | done |
-| 3 | Send requests to a component only when it is ready for them | done |
-| 4 | Restart a component that hangs | done |
-| 5 | Set the CPU and memory | done |
-| 6 | Close the feature | done |
+| Step | Title | Size | Status |
+| --- | --- | --- | --- |
+| 0 | Task breakdown | XS | done |
+| 1 | Walking skeleton: run a command | S | done |
+| 2 | Take values from Secrets and ConfigMaps | M | done |
+| 3 | Send requests to a component only when it is ready for them | M | done |
+| 4 | Restart a component that hangs | M | done |
+| 5 | Set the CPU and memory | L | done |
+| 6 | Close the feature | S | done |
 
 ## Step 1 — Walking skeleton: run a command
 

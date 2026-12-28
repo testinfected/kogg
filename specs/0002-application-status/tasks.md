@@ -29,15 +29,15 @@ done in `knowledge/conventions/definition-of-done.md`. In this spec, also:
 
 ## Steps
 
-| Step | Title | Status |
-| --- | --- | --- |
-| 0 | Task breakdown | done |
-| 1 | Walking skeleton: an Application whose components run is ready | done |
-| 2 | Say which components are not ready, and show it in `kubectl get` | done |
-| 3 | Report the details of components | done |
-| 4 | Report the latest change while it rolls out | done |
-| 5 | Report conflicts with foreign resources | done |
-| 6 | Close the feature | done |
+| Step | Title | Size | Status |
+| --- | --- | --- | --- |
+| 0 | Task breakdown | XS | done |
+| 1 | Walking skeleton: an Application whose components run is ready | L | done |
+| 2 | Say which components are not ready, and show it in `kubectl get` | S | done |
+| 3 | Report the details of components | S | done |
+| 4 | Report the latest change while it rolls out | L | done |
+| 5 | Report conflicts with foreign resources | L | done |
+| 6 | Close the feature | XS | done |
 
 ## Step 1 — Walking skeleton: an Application whose components run is ready
 

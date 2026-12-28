@@ -70,11 +70,11 @@ follows the step rules of
 [ADR-0002](../../knowledge/decisions/0002-spec-driven-development-workflow.md):
 one commit, then a review.
 
-| Step | Title | Status |
-| --- | --- | --- |
-| 1 | Rehearse the release on a laptop | done |
-| 2 | Release from CI, on a tag | done |
-| 3 | Cut `v0.1.0-alpha.1`, and close M1 | done |
+| Step | Title | Size | Status |
+| --- | --- | --- | --- |
+| 1 | Rehearse the release on a laptop | M | done |
+| 2 | Release from CI, on a tag | M | done |
+| 3 | Cut `v0.1.0-alpha.1`, and close M1 | S | done |
 
 **Step 1 — Rehearse the release on a laptop.** `just release-snapshot`
 produces what a release would publish, and publishes nothing.

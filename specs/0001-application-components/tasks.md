@@ -31,15 +31,15 @@ done in `knowledge/conventions/definition-of-done.md`. In this spec, also:
 
 ## Steps
 
-| Step | Title | Status |
-| --- | --- | --- |
-| 0 | Task breakdown | done |
-| 1 | Walking skeleton: one component becomes a Deployment | done |
-| 2 | Several components, default replicas, environment | done |
-| 3 | Ports become a Service | done |
-| 4 | Reject invalid Applications | done |
-| 5 | Leave foreign resources alone | done |
-| 6 | Close the feature | done |
+| Step | Title | Size | Status |
+| --- | --- | --- | --- |
+| 0 | Task breakdown | XS | done |
+| 1 | Walking skeleton: one component becomes a Deployment | XL | done |
+| 2 | Several components, default replicas, environment | L | done |
+| 3 | Ports become a Service | L | done |
+| 4 | Reject invalid Applications | M | done |
+| 5 | Leave foreign resources alone | M | done |
+| 6 | Close the feature | XS | done |
 
 ## Step 1 — Walking skeleton: one component becomes a Deployment
 

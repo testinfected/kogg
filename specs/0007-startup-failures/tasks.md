@@ -3,7 +3,8 @@
 ## Rules
 
 Every step follows the step rules of ADR-0002 and meets the definition of
-done in `knowledge/conventions/definition-of-done.md`. In this spec, also:
+done in `knowledge/conventions/definition-of-done.md`, and is sized as
+`knowledge/conventions/step-sizes.md` says. In this spec, also:
 
 - **Outside-in:** a step starts by removing the `@wip` tag from the
   scenarios it covers and running them, then goes down through the envtest
@@ -27,15 +28,15 @@ done in `knowledge/conventions/definition-of-done.md`. In this spec, also:
 
 ## Steps
 
-| Step | Title | Status |
-| --- | --- | --- |
-| 0 | Task breakdown | done |
-| 1 | Walking skeleton: an image that can't be pulled | todo |
-| 2 | A missing Secret, ConfigMap or key | todo |
-| 3 | Pods that can't be scheduled or created | todo |
-| 4 | Containers that fail | todo |
-| 5 | Only the pods of the latest change | todo |
-| 6 | Close the feature | todo |
+| Step | Title | Size | Status |
+| --- | --- | --- | --- |
+| 0 | Task breakdown | XS | done |
+| 1 | Walking skeleton: an image that can't be pulled | L | todo |
+| 2 | A missing Secret, ConfigMap or key | S | todo |
+| 3 | Pods that can't be scheduled or created | M | todo |
+| 4 | Containers that fail | M | todo |
+| 5 | Only the pods of the latest change | M | todo |
+| 6 | Close the feature | S | todo |
 
 ## Step 1 — Walking skeleton: an image that can't be pulled
 

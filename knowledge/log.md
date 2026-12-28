@@ -1,5 +1,11 @@
 # Log
 
+## 2026-12-28
+
+* **Update** [2026-12-28T01:39:50Z]: Updated concept `conventions/step-sizes.md`. — Spell sub-steps as ADR-0002 does.
+
+* **Creation** [2026-12-28T01:38:44Z]: Documented concept `conventions/step-sizes.md` (Step sizes). — Steps get a size from spec 0007 on; the done specs were sized afterwards, from their commits.
+
 ## 2026-12-27
 
 * **Update** [2026-12-27T23:55:13Z]: Updated concept `domain/glossary.md`. — Add Cause, for spec 0007: why a component that isn't ready doesn't run.

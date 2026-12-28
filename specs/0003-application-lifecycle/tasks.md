@@ -31,15 +31,15 @@ done in `knowledge/conventions/definition-of-done.md`. In this spec, also:
 
 ## Steps
 
-| Step | Title | Status |
-| --- | --- | --- |
-| 0 | Task breakdown | done |
-| 1 | Walking skeleton: a removed component goes, once the others are applied | done |
-| 2 | Stop exposing a component whose ports are removed | done |
-| 3 | Delete an Application, whichever way | done |
-| 4 | Report a removal that fails | done |
-| 5 | Protect what already works: changes, and changes made by hand | done |
-| 6 | Close the feature | done |
+| Step | Title | Size | Status |
+| --- | --- | --- | --- |
+| 0 | Task breakdown | XS | done |
+| 1 | Walking skeleton: a removed component goes, once the others are applied | M | done |
+| 2 | Stop exposing a component whose ports are removed | XS | done |
+| 3 | Delete an Application, whichever way | S | done |
+| 4 | Report a removal that fails | M | done |
+| 5 | Protect what already works: changes, and changes made by hand | XS | done |
+| 6 | Close the feature | XS | done |
 
 ## Step 1 — Walking skeleton: a removed component goes, once the others are applied
 
