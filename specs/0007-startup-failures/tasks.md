@@ -1,0 +1,192 @@
+# 0007 — Startup failures: tasks
+
+## Rules
+
+Every step follows the step rules of ADR-0002 and meets the definition of
+done in `knowledge/conventions/definition-of-done.md`. In this spec, also:
+
+- **Outside-in:** a step starts by removing the `@wip` tag from the
+  scenarios it covers and running them, then goes down through the envtest
+  and unit tests ([plan](plan.md#tests)).
+- **Each step brings whole causes:** where Kubernetes reports them, their
+  message, and their place in the order of the
+  [plan](plan.md#finding-the-cause). The order has only the causes of the
+  steps done so far.
+- **Every wording of Kubernetes that Kogg rewrites** gets a unit test with
+  the message as Kind gave it, and a case for a wording Kogg doesn't
+  recognise.
+
+## Decisions to make
+
+| Decision | Proposal | Needed by |
+| --- | --- | --- |
+| Why an image can't be pulled | Open question of the [spec](spec.md#open-questions): only `can't be pulled`, the events of the pods say the rest | step 1 |
+| How a scenario makes the cluster refuse pods | A `ResourceQuota` of zero pods in the namespace of the scenario | step 3 |
+| How long a scenario waits for a container that fails | The harness's usual wait: the first exit and the first `OOMKilled` come within seconds, before the back-off grows | step 4 |
+| Whether the Ready condition gives the causes | Open question of the [spec](spec.md#open-questions): no, the components say them | step 6 |
+
+## Steps
+
+| Step | Title | Status |
+| --- | --- | --- |
+| 0 | Task breakdown | done |
+| 1 | Walking skeleton: an image that can't be pulled | todo |
+| 2 | A missing Secret, ConfigMap or key | todo |
+| 3 | Pods that can't be scheduled or created | todo |
+| 4 | Containers that fail | todo |
+| 5 | Only the pods of the latest change | todo |
+| 6 | Close the feature | todo |
+
+## Step 1 — Walking skeleton: an image that can't be pulled
+
+The cause that spec `0002` already shows without saying it, through every
+layer: the cache, the watch, the permissions, and the message. The pods of
+the component are read by their labels only; step 5 narrows them to the
+latest change.
+
+- **Covers:** the first story; the rules on the message, the status that
+  follows the pods and the Application that isn't stalled; the scenario
+  *A component whose image can't be pulled says so* of
+  [`report-why-pods-dont-start.feature`](fixtures/report-why-pods-dont-start.feature);
+  the scenario *A component that can't run keeps the Application not
+  ready* of spec `0002`, whose message changes.
+- **Changes:**
+  - **Manager:** the cache holds only the pods labelled
+    `kogg.io/component` (ADR-0020).
+  - **Controller:** reads the pods of a component that isn't ready, and
+    watches pods, mapped to the Application of their label; permissions to
+    `get`, `list` and `watch` pods.
+  - **Status:** `cause.go`, with the image as the only cause; `Status`
+    takes the pods.
+  - **Tests:** an `aPod` recipe in the tests of `stateless`.
+  - **Spec:** status `in-progress`, in the spec and in M2. Spec `0002`'s
+    fixture expects the cause.
+- **Depends on:** —
+- **Done when:**
+  - [ ] The scenario passes and is no longer tagged `@wip`, and that of spec
+    `0002` passes with its new message.
+  - [ ] Unit tests cover each waiting reason of an image, a ready pod, and a
+    pod still starting.
+  - [ ] Envtest shows that a pod whose status changes changes the message,
+    without the Application being applied again.
+  - [ ] The role grants only reading pods, and the cache of a running
+    manager holds no pod without the label, checked by hand on Kind.
+  - [ ] `just ci` passes.
+
+## Step 2 — A missing Secret, ConfigMap or key
+
+The causes that spec `0004` made possible, rewritten in Kogg's words.
+
+- **Covers:** the story on what is missing; the rule on values that never
+  appear; the scenarios *A component whose Secret doesn't exist says so,
+  until it exists* and *A component says which ConfigMap or key is
+  missing* of
+  [`report-why-pods-dont-start.feature`](fixtures/report-why-pods-dont-start.feature).
+- **Changes:**
+  - **Status:** `CreateContainerConfigError`, rewritten from the wordings of
+    the kubelet, quoted as is when Kogg doesn't recognise them.
+  - **Example:** the README of `examples/` shows the message of
+    `2-greeter.yaml` before its settings exist.
+- **Depends on:** step 1.
+- **Done when:**
+  - [ ] Both scenarios pass, and are no longer tagged `@wip`.
+  - [ ] Unit tests cover a missing Secret, ConfigMap and key, and a wording
+    Kogg doesn't recognise.
+  - [ ] The example shows the message on Kind, then none once its settings
+    exist.
+  - [ ] `just ci` passes.
+
+## Step 3 — Pods that can't be scheduled or created
+
+The causes before a pod reaches a node, one on the pod and one on the
+Deployment.
+
+- **Covers:** the story on pods no node can run or the cluster refuses; the
+  scenarios *A component whose pods no node can run says so* and *A
+  component whose pods the cluster refuses to create says so* of
+  [`report-why-pods-dont-start.feature`](fixtures/report-why-pods-dont-start.feature).
+- **Changes:**
+  - **Status:** the condition `ReplicaFailure` of the Deployment, and the
+    condition `PodScheduled` of a pod, each quoted without the names of
+    pods and the advice on preemption; they come first in the order.
+  - **Acceptance:** `the component "…" of the Application "…" is not ready,
+    with a message containing "…"`, and `the namespace allows no pods`, in
+    a new `namespace` package.
+- **Depends on:** step 1.
+- **Done when:**
+  - [ ] Both scenarios pass, and are no longer tagged `@wip`.
+  - [ ] Unit tests cover both causes, what is left out of their messages,
+    and the order against an image that can't be pulled.
+  - [ ] `just ci` passes.
+
+## Step 4 — Containers that fail
+
+The causes of a container that starts, or tries to, then fails, whose state
+differs between versions of Kubernetes.
+
+- **Covers:** the story on containers that crash or go over their memory
+  limit, and the one on the command; the rule on a message that changes
+  only with the cause; the scenarios of
+  [`report-why-containers-fail.feature`](fixtures/report-why-containers-fail.feature).
+- **Changes:**
+  - **Status:** the command that can't start, the memory, the exit code, and
+    the readiness probe, from the current state of a container that ended
+    or its last state while it waits with `CrashLoopBackOff`.
+  - **Example:** the README of `examples/` shows the message of
+    `5-thumbnails.yaml` once it goes over its limit.
+- **Depends on:** step 1.
+- **Done when:**
+  - [ ] The four scenarios pass, and are no longer tagged `@wip`, on both
+    versions of `just ci`.
+  - [ ] Unit tests cover each cause, both states of a container that ended,
+    and a running container whose last state ended.
+  - [ ] Envtest shows that a container that ends again, with a restart count
+    one higher, writes no status.
+  - [ ] `just ci` passes.
+
+## Step 5 — Only the pods of the latest change
+
+Until now, the old pods of a change that can't roll out are read too, and
+may hide the cause of the new ones, or give one of their own.
+
+- **Covers:** the rule on the pods of the latest change; the scenario
+  *While a change can't roll out, the component gives the cause of its new
+  pods* of
+  [`report-why-pods-dont-start.feature`](fixtures/report-why-pods-dont-start.feature).
+- **Changes:**
+  - **Manager:** the cache holds only the ReplicaSets labelled
+    `kogg.io/component` too.
+  - **Controller:** finds the latest ReplicaSet of the Deployment, by its
+    revision, and reads only the pods of its `pod-template-hash`; no cause
+    while the Deployment controller hasn't seen the latest generation;
+    permissions to `get`, `list` and `watch` ReplicaSets.
+- **Depends on:** step 1.
+- **Done when:**
+  - [ ] The scenario passes, and is no longer tagged `@wip`.
+  - [ ] Envtest shows that a pod of an older ReplicaSet changes nothing.
+  - [ ] Unit tests or envtest cover a Deployment whose latest ReplicaSet
+    isn't in the cache yet.
+  - [ ] `just ci` passes.
+
+## Step 6 — Close the feature
+
+- **Covers:** the spec as a whole.
+- **Changes:**
+  - **Spec:** status `done`, in the spec and in
+    [M2](../milestones/m2-real-applications.md); its open questions are
+    answered; the spec, plan and fixtures describe what was built.
+  - **Knowledge:** ADR-0020 is accepted; what we learned goes into the
+    bundle, such as the wordings of the kubelet.
+- **Depends on:** steps 1 to 5.
+- **Done when:**
+  - [ ] No scenario of the spec is tagged `@wip`, and `just ci` passes on
+    fresh clusters.
+  - [ ] By hand on the Kind cluster: each example that fails shows its
+    cause, and the manager's memory doesn't grow with pods of other
+    namespaces.
+  - [ ] After the acceptance tests, the manager logs no reconcile error
+    that repeats.
+  - [ ] The bundle is current, and `just lint` passes.
+
+An alpha release comes next, `v0.2.0-alpha.2`, as M2 plans one after each
+spec. It is a commit and a tag of its own, when the user asks for it.
