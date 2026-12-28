@@ -3,7 +3,7 @@ type: Decision
 title: "ADR-0021: Inspect each kind of Kubernetes resource"
 description: "The package internal/inspect gives the health and the observations of each kind of Kubernetes resource Kogg creates, one function per kind over plain Kubernetes objects, knowing nothing of Kogg's API, so built-in types, components defined in CUE and a kogg CLI share it; a component's details become observations."
 tags: [adr, status, health, packages]
-generated: { by: agent/mcp, at: "2026-12-28T04:52:02Z" }
+generated: { by: agent/mcp, at: "2026-12-28T18:02:02Z" }
 status: draft
 ---
 
@@ -52,6 +52,12 @@ package, **`internal/inspect`**, which gives its *health* and its
   message for people, such as `0 of 1 replicas ready: Secret "database"
   not found`. Its readiness agrees with the rules of `kstatus` for that
   kind; its message says more.
+- **Only what the objects say:** a health says why from the objects it is
+  given and nothing else, such as a Deployment that its controller hasn't
+  seen yet, or the containers of its pods. What needs Kogg's own knowledge
+  isn't health and stays in the controller: a foreign resource in the way,
+  an apply that failed, or what the Application means, such as a component
+  scaled to zero on purpose.
 - **What observations say:** short facts for people about what runs, each
   named, such as `replicas: 2/3` for a Deployment or `address:
   web.shop.svc.cluster.local` for a Service. No tool relies on them
@@ -79,3 +85,7 @@ package, **`internal/inspect`**, which gives its *health* and its
   kind but gives no cause and no observations.
 - Tests of inspections need only objects in a given state, which recipes
   make, with no cluster.
+- A health can also give a reason, a short code for tools, such as
+  `ImageNotPulled`, from the same objects as its message. None is given
+  until something reads it, such as the `kogg` CLI, or a rule that some
+  causes stall an Application.

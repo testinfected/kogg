@@ -2,6 +2,8 @@
 
 ## 2026-12-28
 
+* **Update** [2026-12-28T18:02:02Z]: Updated concept `decisions/0021-inspect-each-kind-of-resource.md`. — A health says why only from the objects it is given; a reason for tools may come once something reads it.
+
 * **Update** [2026-12-28T05:09:37Z]: Updated concept `domain/glossary.md`. — Ready comes from the health inspect.Deployment gives.
 
 * **Update** [2026-12-28T05:09:37Z]: Updated concept `conventions/repository.md`. — internal/inspect, and ADeployment moved to apitest, for spec 0007 sub-step 1.1.
