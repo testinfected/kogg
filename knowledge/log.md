@@ -2,6 +2,10 @@
 
 ## 2026-12-28
 
+* **Update** [2026-12-28T04:59:31Z]: Updated concept `project/open-questions.md`. — CUE question 6: Go functions offered to definitions, as KubeVela's providers.
+
+* **Update** [2026-12-28T04:59:31Z]: Updated concept `reference/kubevela-features.md`. — Add providers: Go functions CUE calls through imported packages, as recalled.
+
 * **Update** [2026-12-28T04:53:22Z]: Updated concept `project/open-questions.md`. — CUE question 5 asks how definitions get inspections, ADR-0021.
 
 * **Update** [2026-12-28T04:53:22Z]: Updated concept `project/overview.md`. — Shared health becomes a shared inspection: health and observations.

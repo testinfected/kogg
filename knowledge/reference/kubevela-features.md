@@ -3,7 +3,7 @@ type: Fact
 title: KubeVela features
 description: "What KubeVela (master, 1.12 pre-release) and the OAM spec offer, by area, marking what ships, what is new in 1.12, what is behind a feature gate and what is only proposed: a reference for deciding what Kogg keeps, changes or drops."
 tags: [reference, kubevela, oam]
-generated: { by: agent/mcp, at: "2026-12-23T20:21:28Z" }
+generated: { by: agent/mcp, at: "2026-12-28T04:59:31Z" }
 status: stable
 ---
 
@@ -97,6 +97,12 @@ in the unreleased 1.12, ungated; *alpha* and *beta* name the feature gate;
   declare a typed context schema.
 - CUE upgrader for old templates. CueX: external CUE packages through a
   `Package` CRD, with config, Helm and HTTP providers.
+- Providers: Go functions that CUE calls through imported packages, such as
+  `vela/op`, `vela/kube` and `vela/http`. The CUE fills in a call, such as
+  `op.#Apply`, the engine runs the Go function, and its result flows back
+  into the CUE. Workflow steps are built on them; CueX opens them to
+  external providers and, behind a feature flag, to definitions. *Recalled,
+  not checked against the sources.*
 - defkit: a Go SDK that generates CUE, testable with `go test`, distributed
   as Go modules (`vela def *-module`, *1.12:* `publish-module`); SDK
   generation from definitions.

@@ -3,7 +3,7 @@ type: Fact
 title: Open questions
 description: "Questions about Kogg's purpose, scope, API, implementation and delivery that are not settled yet."
 tags: [project, questions]
-generated: { by: agent/mcp, at: "2026-12-28T04:53:22Z" }
+generated: { by: agent/mcp, at: "2026-12-28T04:59:31Z" }
 status: draft
 ---
 
@@ -57,6 +57,14 @@ choice, and the question is removed
    take plain Kubernetes objects and know nothing of the type of component
    that made them
    ([ADR-0021](../decisions/0021-inspect-each-kind-of-resource.md)).
+6. **Go functions for definitions:** does Kogg offer CUE packages whose
+   functions it writes in Go, as KubeVela's providers do
+   ([KubeVela features](../reference/kubevela-features.md#definitions-and-cue))?
+   A definition could call the inspections through them (question 5), and
+   helpers CUE lacks, such as reading quantities or durations. Rendering
+   today is pure: the same Application gives the same resources. Functions
+   that only compute keep it so; functions that read the cluster, as
+   KubeVela's do, would not, so the lean is to offer only the former.
 
 ## Composition
 
