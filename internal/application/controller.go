@@ -25,6 +25,7 @@ import (
 
 	"github.com/testinfected/kogg/api/v1alpha1"
 	"github.com/testinfected/kogg/internal/component/stateless"
+	"github.com/testinfected/kogg/internal/inspect"
 )
 
 // Reconciler reconciles Applications.
@@ -130,15 +131,30 @@ func (r *Reconciler) reportStatus(ctx context.Context, app *v1alpha1.Application
 // it tells about itself: its status and its rollout, or what kept it from
 // being deployed, a conflict or a failure.
 func (r *Reconciler) reconcileComponent(ctx context.Context, app *v1alpha1.Application, c v1alpha1.Component) component {
-	deployment := stateless.Deployment(app.Name, app.Namespace, c).WithOwnerReferences(ownerReference(app))
-	conflicting, failed := r.applyResources(ctx, app, c, deployment)
+	deployment := deploymentOf(app, c)
+	service := serviceOf(app, c)
+	conflicting, failed := r.applyResources(ctx, app, c, deployment, service)
 	if conflicting != nil && !reported(app, c, conflicting) {
 		r.recordConflict(ctx, app, conflicting)
 	}
 	if conflicting != nil || failed != nil {
 		return notDeployed(c, conflicting, failed)
 	}
-	return reconciled(c, deployment)
+	return reconciled(c, deployment, service)
+}
+
+// deploymentOf returns the Deployment of component c, owned by app.
+func deploymentOf(app *v1alpha1.Application, c v1alpha1.Component) runtime.ApplyConfiguration {
+	return stateless.Deployment(app.Name, app.Namespace, c).WithOwnerReferences(ownerReference(app))
+}
+
+// serviceOf returns the Service of component c, owned by app, or nil when
+// the component isn't exposed.
+func serviceOf(app *v1alpha1.Application, c v1alpha1.Component) runtime.ApplyConfiguration {
+	if !stateless.Exposed(c) {
+		return nil
+	}
+	return stateless.Service(app.Name, app.Namespace, c).WithOwnerReferences(ownerReference(app))
 }
 
 // reported tells whether the stored status of app already says that
@@ -160,33 +176,46 @@ func notDeployed(c v1alpha1.Component, conflicting *conflict, failed *failure) c
 	return component{status: status, conflict: conflicting, failure: failed}
 }
 
-// applyResources applies deployment, the Deployment of component c, and its
-// Service when it is exposed. It returns the first conflict, if a foreign
-// resource has the name of either, and the failure to apply either, if any.
-func (r *Reconciler) applyResources(ctx context.Context, app *v1alpha1.Application, c v1alpha1.Component, deployment runtime.ApplyConfiguration) (*conflict, *failure) {
+// applyResources applies deployment and service, the resources of component
+// c; service is nil when the component isn't exposed. It returns the first
+// conflict, if a foreign resource has the name of either, and the failure to
+// apply either, if any.
+func (r *Reconciler) applyResources(ctx context.Context, app *v1alpha1.Application, c v1alpha1.Component, deployment, service runtime.ApplyConfiguration) (*conflict, *failure) {
 	conflicting, failed := r.apply(ctx, app, &apps.Deployment{Name: c.Name, Namespace: app.Namespace}, deployment)
-	if failed != nil || !stateless.Exposed(c) {
+	if failed != nil || service == nil {
 		return conflicting, failed
 	}
-	service := stateless.Service(app.Name, app.Namespace, c).WithOwnerReferences(ownerReference(app))
 	conflictingService, failed := r.apply(ctx, app, &core.Service{Name: c.Name, Namespace: app.Namespace}, service)
 	return cmp.Or(conflicting, conflictingService), failed
 }
 
 // reconciled returns the status and the rollout of component c from its
-// Deployment, as the apply returned it: the cache may not have its latest
-// generation yet.
-func reconciled(c v1alpha1.Component, applied runtime.ApplyConfiguration) component {
-	var deployment apps.Deployment
-	if err := decode(applied, &deployment); err != nil {
-		return component{
-			status:  v1alpha1.ComponentStatus{Name: c.Name},
-			failure: &failure{kind: kindOf(&deployment), cause: fmt.Errorf("failed to read it as applied: %w", err)},
+// Deployment and its Service, if any, as the apply returned them: the cache
+// may not have their latest generation yet.
+func reconciled(c v1alpha1.Component, deployment, service runtime.ApplyConfiguration) component {
+	appliedDeployment := &apps.Deployment{}
+	if err := decode(deployment, appliedDeployment); err != nil {
+		return unreadable(c, appliedDeployment, err)
+	}
+	var appliedService *core.Service
+	if service != nil {
+		appliedService = &core.Service{}
+		if err := decode(service, appliedService); err != nil {
+			return unreadable(c, appliedService, err)
 		}
 	}
 	return component{
-		status:  stateless.Status(c, &deployment),
-		rollout: stateless.RolloutOf(&deployment),
+		status:  stateless.Status(c, appliedDeployment, appliedService),
+		rollout: inspect.RolloutOf(appliedDeployment),
+	}
+}
+
+// unreadable returns what component c tells when the response of applying
+// one of its resources can't be read: it is not ready, and failed.
+func unreadable(c v1alpha1.Component, resource client.Object, err error) component {
+	return component{
+		status:  v1alpha1.ComponentStatus{Name: c.Name},
+		failure: &failure{kind: kindOf(resource), cause: fmt.Errorf("failed to read it as applied: %w", err)},
 	}
 }
 

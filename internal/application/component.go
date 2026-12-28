@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"github.com/testinfected/kogg/api/v1alpha1"
-	"github.com/testinfected/kogg/internal/component/stateless"
+	"github.com/testinfected/kogg/internal/inspect"
 )
 
 // component is what reconciling a component tells about it: its status,
@@ -12,7 +12,7 @@ import (
 // any, and why its resources failed to apply, if they did.
 type component struct {
 	status   v1alpha1.ComponentStatus
-	rollout  stateless.Rollout
+	rollout  inspect.Rollout
 	conflict *conflict
 	failure  *failure
 }

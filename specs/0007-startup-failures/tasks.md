@@ -31,7 +31,7 @@ done in `knowledge/conventions/definition-of-done.md`, and is sized as
 | Step | Title | Size | Status |
 | --- | --- | --- | --- |
 | 0 | Task breakdown | XS | done |
-| 1 | Walking skeleton: an image that can't be pulled | XL | todo |
+| 1 | Walking skeleton: an image that can't be pulled | XL | in-progress |
 | 2 | A missing Secret, ConfigMap or key | S | todo |
 | 3 | Pods that can't be scheduled or created | M | todo |
 | 4 | Containers that fail | M | todo |
@@ -64,11 +64,14 @@ latest change.
     fixture expects the cause.
 - **Sub-steps,** each its own commit (XL, see
   `knowledge/conventions/sizes.md`):
-  1. **Inspect Deployments and Services (S):** a refactoring that moves the
-     readiness, rollout and replicas of Deployments and the address of
-     Services from `stateless` to the new package `internal/inspect`, with
-     their tests and nothing else changed, and the `aDeployment` recipe to
-     `internal/apitest` (ADR-0021).
+  1. **Inspect Deployments and Services (S), done:** a refactoring that
+     moves the readiness, rollout and replicas of Deployments and the
+     address of Services from `stateless` to the new package
+     `internal/inspect`, with their tests and nothing else changed, and the
+     `aDeployment` recipe to `internal/apitest` as `ADeployment`
+     (ADR-0021). The address now comes from the Service the controller
+     applied, which `stateless.Status` receives; the spec became
+     `in-progress` with it.
   2. **Call details observations (S):** the field `details` of a
      component's status becomes `observations`, in the API, the CRD, the
      code and the acceptance step; spec `0002`'s `report-details.feature`

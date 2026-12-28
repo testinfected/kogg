@@ -14,7 +14,7 @@ import (
 
 	"github.com/testinfected/kogg/api/v1alpha1"
 	. "github.com/testinfected/kogg/internal/apitest"
-	"github.com/testinfected/kogg/internal/component/stateless"
+	"github.com/testinfected/kogg/internal/inspect"
 	. "github.com/testinfected/kogg/internal/mint"
 )
 
@@ -42,7 +42,7 @@ func failedComponent(name string, cause error) component {
 }
 
 // rollingOutComponent returns a component whose rollout is under way.
-func rollingOutComponent(name string, rollout stateless.Rollout) component {
+func rollingOutComponent(name string, rollout inspect.Rollout) component {
 	return component{status: v1alpha1.ComponentStatus{Name: name}, rollout: rollout}
 }
 
@@ -116,7 +116,7 @@ func TestApplicationIsNotReadyWhileALeftoverCannotBeRemoved(t *testing.T) {
 func TestApplicationIsReconcilingWhileAComponentRollsOut(t *testing.T) {
 	g := NewWithT(t)
 
-	rollout := stateless.Rollout{Updated: 1, Desired: 2}
+	rollout := inspect.Rollout{Updated: 1, Desired: 2}
 
 	s := status(shop(), found(readyComponent("cache"), rollingOutComponent("web", rollout)))
 
@@ -129,8 +129,8 @@ func TestApplicationIsReconcilingWhileAComponentRollsOut(t *testing.T) {
 
 func TestReconcilingNamesEachComponentThatRollsOutWithItsRollout(t *testing.T) {
 	g := NewWithT(t)
-	web := stateless.Rollout{Updated: 1, Desired: 2}
-	mailer := stateless.Rollout{Updated: 1, Desired: 1, Old: 1}
+	web := inspect.Rollout{Updated: 1, Desired: 2}
+	mailer := inspect.Rollout{Updated: 1, Desired: 1, Old: 1}
 
 	s := status(shop(), found(rollingOutComponent("web", web), readyComponent("cache"), rollingOutComponent("mailer", mailer)))
 
@@ -155,7 +155,7 @@ func TestApplyFailureTakesPrecedenceOverRollouts(t *testing.T) {
 	g := NewWithT(t)
 
 	s := status(shop(), found(
-		rollingOutComponent("web", stateless.Rollout{Updated: 1, Desired: 2}),
+		rollingOutComponent("web", inspect.Rollout{Updated: 1, Desired: 2}),
 		failedComponent("mailer", errors.New("admission webhook denied the request")),
 	))
 
@@ -202,7 +202,7 @@ func TestFailedRemovalTakesPrecedenceOverRollouts(t *testing.T) {
 	service := denied(&core.Service{Name: "api"})
 
 	s := status(shop(), reconciliation{
-		components: []component{rollingOutComponent("web", stateless.Rollout{Updated: 1, Desired: 2})},
+		components: []component{rollingOutComponent("web", inspect.Rollout{Updated: 1, Desired: 2})},
 		removals:   []removal{service},
 	})
 
@@ -281,7 +281,7 @@ func TestStalledApplicationIsNotReconciling(t *testing.T) {
 	g := NewWithT(t)
 
 	s := status(shop(), found(
-		rollingOutComponent("cache", stateless.Rollout{Updated: 1, Desired: 2}),
+		rollingOutComponent("cache", inspect.Rollout{Updated: 1, Desired: 2}),
 		failedComponent("mailer", errors.New("admission webhook denied the request")),
 		conflictingComponent("web", conflict{&apps.Deployment{Name: "web"}}),
 	))

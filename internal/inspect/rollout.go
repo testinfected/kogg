@@ -1,4 +1,4 @@
-package stateless
+package inspect
 
 import (
 	"fmt"
@@ -6,8 +6,8 @@ import (
 	apps "k8s.io/api/apps/v1"
 )
 
-// Rollout is how far the Deployment of a component has gone towards its
-// latest template. Its zero value is a rollout that is done.
+// Rollout is how far a Deployment has gone towards its latest template. Its
+// zero value is a rollout that is done.
 type Rollout struct {
 	// Updated is the number of pods that run the latest template.
 	Updated int32

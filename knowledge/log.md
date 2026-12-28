@@ -2,6 +2,10 @@
 
 ## 2026-12-28
 
+* **Update** [2026-12-28T05:09:37Z]: Updated concept `domain/glossary.md`. — Ready comes from the health inspect.Deployment gives.
+
+* **Update** [2026-12-28T05:09:37Z]: Updated concept `conventions/repository.md`. — internal/inspect, and ADeployment moved to apitest, for spec 0007 sub-step 1.1.
+
 * **Update** [2026-12-28T05:02:31Z]: Updated concept `project/open-questions.md`. — CUE question 6: pure functions for rendering, functions that read the cluster for health and status.
 
 * **Update** [2026-12-28T04:59:31Z]: Updated concept `project/open-questions.md`. — CUE question 6: Go functions offered to definitions, as KubeVela's providers.
