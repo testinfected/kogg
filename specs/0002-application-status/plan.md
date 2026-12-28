@@ -42,7 +42,7 @@ type ComponentStatus struct {
     Message string `json:"message,omitempty"`
 
     // Facts for people to read, chosen by the component type.
-    Details map[string]string `json:"details,omitempty"`
+    Observations map[string]string `json:"observations,omitempty"`
 }
 ```
 
@@ -143,8 +143,8 @@ available ones of the latest template, `status.availableReplicas` less
 | Rolled out | `status.observedGeneration` ≥ `metadata.generation`, `status.updatedReplicas` equals `desired`, and `old` is zero: every pod runs the latest template, available or not |
 | Ready | Rolled out, and `status.availableReplicas` equals `desired`. Zero desired replicas is ready once rolled out |
 | Message, when not ready | `ready` of `desired`, such as `1 of 2 replicas ready` |
-| `details.replicas` | `ready/desired`, such as `1/2` |
-| `details.address` | `web.demo.svc.cluster.local`, only when the component is exposed |
+| `observations.replicas` | `ready/desired`, such as `1/2` |
+| `observations.address` | `web.demo.svc.cluster.local`, only when the component is exposed |
 
 A replica is counted as ready when it is available: with Kogg's
 Deployments, whose `minReadySeconds` is 0, the two are the same.
@@ -153,7 +153,7 @@ configurable waits until a cluster needs it.
 
 A conflict on the Deployment or the Service makes the component not ready,
 with the message `<Kind> "<name>" exists and the Application doesn't
-control it`, and no details. When both are foreign, the component reports
+control it`, and no observations. When both are foreign, the component reports
 the Deployment first, and the Service once the Deployment is resolved. The
 warning event of spec 0001 stays, recorded when the status doesn't report
 the conflict yet, rather than each time the foreign resource changes.
@@ -201,7 +201,7 @@ One rule is added to the ClusterRole of spec 0001:
 
 | Level | What | Where |
 | --- | --- | --- |
-| Unit | Readiness of `stateless` from Deployment states: ready, rolling out, pods unavailable, zero replicas, stale `observedGeneration`, details and address | `internal/component/stateless` |
+| Unit | Readiness of `stateless` from Deployment states: ready, rolling out, pods unavailable, zero replicas, stale `observedGeneration`, observations and address | `internal/component/stateless`, then `internal/inspect` (spec `0007`) |
 | Unit | Conditions of the Application from component statuses: all ready, not ready, conflict, rolling out, apply failed; `Reconciling` and `Stalled` never both set; `lastTransitionTime` kept when nothing changes | `internal/application` |
 | Integration (envtest) | Status written with `observedGeneration`; the status follows a Deployment status written by the test; an apply denied by an admission policy is reported and retried; a foreign Deployment or Service stalls the Application, and its deletion lets the component deploy; the CRD's columns | `internal/application`, `api/v1alpha1` |
 | Acceptance (Kind) | All fixtures of the spec | `test/acceptance` |
@@ -218,7 +218,7 @@ One rule is added to the ClusterRole of spec 0001:
   generation, then check the condition.
 - `the components of the Application "…" are:`, where the `message`
   column is checked only when the table has it.
-- `the details of the component "…" of the Application "…" are:`, where
+- `the observations of the component "…" of the Application "…" are:`, where
   `<namespace>` stands for the namespace of the scenario.
 - `the status of the Application "…" describes its latest generation`.
 - `the application developer lists the Applications` and `they see:`,

@@ -118,7 +118,8 @@ suite waits on it.
 
 - **Covers:** the story on how far each component got and where to reach
   it; the rule on details; the criterion on replicas and addresses; all of
-  [`report-details.feature`](fixtures/report-details.feature).
+  [`report-details.feature`](fixtures/report-observations.feature), since
+  renamed `report-observations.feature` by spec `0007`.
 - **Changes:**
   - **API:** `details` on a component, a map of strings, documented as
     facts for people that tools must not rely on.

@@ -36,12 +36,12 @@ status:
     - name: web
       ready: false
       message: "1 of 2 replicas ready"
-      details:
+      observations:
         replicas: "1/2"
         address: web.demo.svc.cluster.local
     - name: mailer
       ready: true
-      details:
+      observations:
         replicas: "1/1"
 ```
 
@@ -118,11 +118,12 @@ shop   False   2m
 - The status follows the cluster: when a component's workload becomes ready
   or stops being ready, or a conflict goes away, the status changes without
   the Application being applied again.
-- Each component reports *details*: facts for people to read, as strings,
-  chosen by its component type. `stateless` reports `replicas`, as ready
-  over desired replicas, such as `1/2`, and, when it has ports, `address`,
-  the DNS name of its Service inside the cluster. Tools rely on the
-  conditions and on `ready`, not on details: a fact a tool needs becomes a
+- Each component reports *observations*: short facts about what runs, for
+  people to read, as strings, chosen by its component type. `stateless`
+  reports `replicas`, as ready over desired replicas, such as `1/2`, and,
+  when it has ports, `address`, the DNS name of its Service inside the
+  cluster. Tools rely on the conditions and on `ready`, not on
+  observations: a fact a tool needs becomes a
   field or a condition of its own. Once definitions exist, a definition
   says what its components report.
 - Only Kogg writes the status.
@@ -138,7 +139,7 @@ shop   False   2m
 | A component whose resource is foreign is not ready, with the reason `ResourceConflict` and a message naming the resource, and so is the Application. | `fixtures/report-conflicts.feature` |
 | An Application with a foreign resource is stalled, with the reason `ResourceConflict`; one whose component is only not ready yet is not. | `fixtures/report-conflicts.feature`, `fixtures/report-readiness.feature` |
 | Once the foreign resource is gone, Kogg deploys the component and the Application becomes ready and is no longer stalled, without being applied again. | `fixtures/report-conflicts.feature` |
-| Each component reports its replicas as ready over desired, and a component with ports reports the address of its Service. | `fixtures/report-details.feature` |
+| Each component reports its replicas as ready over desired, and a component with ports reports the address of its Service. | `fixtures/report-observations.feature` |
 | After a change, the status describes the new generation of the Application once Kogg has acted on it. | `fixtures/report-latest-change.feature` |
 | Once a change has rolled out, the Application is no longer reconciling; that holds for a component whose pods are not available too. | `fixtures/report-latest-change.feature`, `fixtures/report-readiness.feature` |
 | While a change can't roll out, because its new pods never become available, the Application is reconciling, with the reason `Progressing` and a message saying how many old replicas are left, and it is not ready, its component counting only the replicas of the change. | `fixtures/report-latest-change.feature` |

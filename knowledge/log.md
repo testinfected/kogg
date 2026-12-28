@@ -2,6 +2,10 @@
 
 ## 2026-12-28
 
+* **Update** [2026-12-28T18:19:04Z]: Updated concept `project/open-questions.md`. — The address is reported in observations.
+
+* **Update** [2026-12-28T18:19:04Z]: Updated concept `domain/glossary.md`. — Observations is now the name in the code: the status field and inspect.Inspection.
+
 * **Update** [2026-12-28T18:02:02Z]: Updated concept `decisions/0021-inspect-each-kind-of-resource.md`. — A health says why only from the objects it is given; a reason for tools may come once something reads it.
 
 * **Update** [2026-12-28T05:09:37Z]: Updated concept `domain/glossary.md`. — Ready comes from the health inspect.Deployment gives.

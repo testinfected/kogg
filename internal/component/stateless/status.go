@@ -16,10 +16,10 @@ func Status(c v1alpha1.Component, deployment *apps.Deployment, service *core.Ser
 	workload := inspect.Deployment(deployment)
 	exposure := inspectService(service)
 	return v1alpha1.ComponentStatus{
-		Name:    c.Name,
-		Ready:   workload.Ready,
-		Message: workload.Message,
-		Details: inspect.Merge(workload.Observations, exposure.Observations),
+		Name:         c.Name,
+		Ready:        workload.Ready,
+		Message:      workload.Message,
+		Observations: inspect.Merge(workload.Observations, exposure.Observations),
 	}
 }
 

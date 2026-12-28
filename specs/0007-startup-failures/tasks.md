@@ -72,7 +72,7 @@ latest change.
      (ADR-0021). The address now comes from the Service the controller
      applied, which `stateless.Status` receives; the spec became
      `in-progress` with it.
-  2. **Call details observations (S):** the field `details` of a
+  2. **Call details observations (S), done:** the field `details` of a
      component's status becomes `observations`, in the API, the CRD, the
      code and the acceptance step; spec `0002`'s `report-details.feature`
      becomes `report-observations.feature`, and its spec and plan follow.

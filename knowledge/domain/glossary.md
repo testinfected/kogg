@@ -3,7 +3,7 @@ type: Fact
 title: Glossary
 description: "The ubiquitous language of Kogg: each domain term, its meaning, and its name in the code."
 tags: [domain, glossary, ubiquitous-language]
-generated: { by: agent/mcp, at: "2026-12-28T05:09:37Z" }
+generated: { by: agent/mcp, at: "2026-12-28T18:19:04Z" }
 status: draft
 ---
 
@@ -28,7 +28,7 @@ enters the code, and code uses the term exactly as written here.
 | *Cause* | Why a component that isn't ready doesn't run, found in the pods of its latest change, such as a missing Secret or an image that can't be pulled. It ends the message of the component, in Kogg's words. A component gives one cause at most. | `cause`, in `internal/inspect` (spec `0007`) |
 | *Inspection* | What Kogg makes of one Kubernetes resource and the objects it depends on: its health and its observations. Each kind of resource has its own, judged from plain Kubernetes objects, and a component type picks from the inspections of its resources what its status says (ADR-0021). | `internal/inspect`, one function per kind (spec `0007`) |
 | *Health* | Whether a Kubernetes resource is ready, and if not, a message for people that says why, ending with a cause when there is one. Part of its inspection. | In `internal/inspect` (spec `0007`) |
-| *Observations* | Short, named facts about what runs, for people to read, such as the replicas of a Deployment or the address of a Service. A component reports those its component type picks from the inspections of its resources. Tools rely on conditions instead. | The `details` field of `v1alpha1.ComponentStatus`, renamed `observations` by step 1 of spec `0007` |
+| *Observations* | Short, named facts about what runs, for people to read, such as the replicas of a Deployment or the address of a Service. A component reports those its component type picks from the inspections of its resources. Tools rely on conditions instead. | The `observations` field of `v1alpha1.ComponentStatus`; `Observations` of `inspect.Inspection`, gathered by `inspect.Merge` |
 
 **Draft.** OAM terms such as *trait*, *policy* and
 *workflow* are added when a spec first needs them, with the

@@ -35,10 +35,10 @@ type observed struct {
 // component is what the application developer reads of the status of a
 // component.
 type component struct {
-	Name    string            `json:"name"`
-	Ready   bool              `json:"ready"`
-	Message string            `json:"message"`
-	Details map[string]string `json:"details"`
+	Name         string            `json:"name"`
+	Ready        bool              `json:"ready"`
+	Message      string            `json:"message"`
+	Observations map[string]string `json:"observations"`
 }
 
 // components are the columns of a table of components.
@@ -58,7 +58,7 @@ func (s Steps) registerStatus(sc *godog.ScenarioContext) {
 	sc.Step(`^the Application "([^"]*)" is stalled, with the reason "([^"]*)"$`, s.expectStalled)
 	sc.Step(`^the Application "([^"]*)" is not stalled$`, s.expectNoCondition("Stalled"))
 	sc.Step(`^the components of the Application "([^"]*)" are:$`, s.expectComponents)
-	sc.Step(`^the details of the component "([^"]*)" of the Application "([^"]*)" are:$`, s.expectDetails)
+	sc.Step(`^the observations of the component "([^"]*)" of the Application "([^"]*)" are:$`, s.expectObservations)
 }
 
 // expectLatestGeneration waits until the status and each of its conditions
@@ -144,15 +144,15 @@ func (s Steps) expectComponents(ctx context.Context, name string, table *godog.T
 	})
 }
 
-// expectDetails waits until the component of the Application reports the
-// details of the table, and no others. The table has one detail per row,
-// its name then its value, where <namespace> stands for the namespace of
-// the scenario.
-func (s Steps) expectDetails(ctx context.Context, name, app string, table *godog.Table) error {
+// expectObservations waits until the component of the Application reports
+// the observations of the table, and no others. The table has one
+// observation per row, its name then its value, where <namespace> stands for
+// the namespace of the scenario.
+func (s Steps) expectObservations(ctx context.Context, name, app string, table *godog.Table) error {
 	expected := map[string]string{}
 	for _, r := range table.Rows {
 		if len(r.Cells) != 2 {
-			return fmt.Errorf("a row of details must have a name and a value, not %d cells", len(r.Cells))
+			return fmt.Errorf("a row of observations must have a name and a value, not %d cells", len(r.Cells))
 		}
 		expected[r.Cells[0].Value] = strings.ReplaceAll(r.Cells[1].Value, "<namespace>", s.Namespace)
 	}
@@ -160,7 +160,7 @@ func (s Steps) expectDetails(ctx context.Context, name, app string, table *godog
 		components := s.latest(ctx, g, app).Status.Components
 		i := slices.IndexFunc(components, func(c component) bool { return c.Name == name })
 		g.Expect(i).NotTo(Equal(-1), "component %s of the Application %s", name, app)
-		g.Expect(components[i].Details).To(Equal(expected), "details of the component %s of the Application %s", name, app)
+		g.Expect(components[i].Observations).To(Equal(expected), "observations of the component %s of the Application %s", name, app)
 	})
 }
 

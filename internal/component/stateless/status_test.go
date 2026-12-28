@@ -45,7 +45,7 @@ func TestComponentReportsTheReplicasOfItsDeployment(t *testing.T) {
 
 	status := stateless.Status(Mint(AComponent), Mint(ADeployment.That(Wants, 2).AndHas(Available, 1)), worker)
 
-	g.Expect(status.Details).To(HaveKeyWithValue("replicas", "1/2"))
+	g.Expect(status.Observations).To(HaveKeyWithValue("replicas", "1/2"))
 }
 
 func TestExposedComponentReportsTheAddressOfItsService(t *testing.T) {
@@ -53,7 +53,7 @@ func TestExposedComponentReportsTheAddressOfItsService(t *testing.T) {
 
 	status := stateless.Status(Mint(AComponent.ThatHas(Name, "api").AndIs(Exposed)), Mint(ADeployment), &core.Service{Name: "api", Namespace: "demo"})
 
-	g.Expect(status.Details).To(HaveKeyWithValue("address", "api.demo.svc.cluster.local"))
+	g.Expect(status.Observations).To(HaveKeyWithValue("address", "api.demo.svc.cluster.local"))
 }
 
 func TestComponentWithoutServiceReportsNoAddress(t *testing.T) {
@@ -61,5 +61,5 @@ func TestComponentWithoutServiceReportsNoAddress(t *testing.T) {
 
 	status := stateless.Status(Mint(AComponent), Mint(ADeployment), worker)
 
-	g.Expect(status.Details).NotTo(HaveKey("address"))
+	g.Expect(status.Observations).NotTo(HaveKey("address"))
 }
