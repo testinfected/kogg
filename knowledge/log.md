@@ -2,6 +2,12 @@
 
 ## 2026-12-28
 
+* **Update** [2026-12-28T04:44:03Z]: Updated concept `project/overview.md`. — Link the shared health to ADR-0021.
+
+* **Update** [2026-12-28T04:44:03Z]: Updated concept `domain/glossary.md`. — Add Health, for ADR-0021: the health of each kind of Kubernetes resource; Cause moves to internal/health.
+
+* **Creation** [2026-12-28T04:43:10Z]: Documented concept `decisions/0021-describe-the-health-of-each-kind-of-resource.md` (ADR-0021: Describe the health of each kind of Kubernetes resource). — Proposed while planning spec 0007: health per kind of resource, shared by every kind of component and a future CLI.
+
 * **Update** [2026-12-28T04:35:52Z]: Updated concept `project/open-questions.md`. — Add how CUE components get Kogg's health checks, and what a kogg CLI shows.
 
 * **Update** [2026-12-28T04:35:52Z]: Updated concept `project/overview.md`. — To consider: health shared by Go and CUE components, and a kogg CLI.

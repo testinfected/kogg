@@ -57,8 +57,12 @@ latest change.
   - **Controller:** reads the pods of a component that isn't ready, and
     watches pods, mapped to the Application of their label; permissions to
     `get`, `list` and `watch` pods.
-  - **Health:** the package `internal/health`, with the image as the only
-    cause of pods; `stateless.Status` takes the pods and gives their cause.
+  - **Health:** first, a refactoring of its own commit moves the readiness
+    and the rollout of Deployments from `stateless` to the new package
+    `internal/health`, with their tests and nothing else changed, and the
+    `aDeployment` recipe to `internal/apitest` (ADR-0021). Then the health
+    of a Deployment takes its pods, with the image as the only cause of
+    pods; `stateless.Status` takes the pods too.
   - **Tests:** an `aPod` recipe in the tests of `health`.
   - **Spec:** status `in-progress`, in the spec and in M2. Spec `0002`'s
     fixture expects the cause.
@@ -108,9 +112,9 @@ Deployment.
   [`report-why-pods-dont-start.feature`](fixtures/report-why-pods-dont-start.feature).
 - **Changes:**
   - **Health:** the condition `PodScheduled` of a pod, quoted without the
-    advice on preemption, first among the causes of pods.
-  - **Status:** the condition `ReplicaFailure` of the Deployment, quoted
-    without the names of pods, before the causes of its pods.
+    advice on preemption, first among the causes of pods; the condition
+    `ReplicaFailure` of a Deployment, quoted without the names of pods,
+    before the causes of its pods.
   - **Acceptance:** `the component "…" of the Application "…" is not ready,
     with a message containing "…"`, and `the namespace allows no pods`, in
     a new `namespace` package.
@@ -177,8 +181,8 @@ may hide the cause of the new ones, or give one of their own.
   - **Spec:** status `done`, in the spec and in
     [M2](../milestones/m2-real-applications.md); its open questions are
     answered; the spec, plan and fixtures describe what was built.
-  - **Knowledge:** ADR-0020 is accepted; what we learned goes into the
-    bundle, such as the wordings of the kubelet.
+  - **Knowledge:** ADR-0020 and ADR-0021 are accepted; what we learned goes into
+    the bundle, such as the wordings of the kubelet.
 - **Depends on:** steps 1 to 5.
 - **Done when:**
   - [ ] No scenario of the spec is tagged `@wip`, and `just ci` passes on

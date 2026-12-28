@@ -6,8 +6,9 @@ the feature are ADRs, listed in [Decisions](#decisions).
 
 The component's message gains a cause, found in the pods of its latest
 change. The API doesn't change: the controller reads pods and ReplicaSets,
-a new package `internal/health` finds the cause in the pods, and
-`internal/component/stateless` adds what only a Deployment says.
+a new package `internal/health` describes the health of the Deployment and
+its pods, and `internal/component/stateless` turns it into the status of
+the component.
 
 What this plan says of Kubernetes was tried on Kind 1.37, with throwaway
 Deployments that each failed in one way.
@@ -40,18 +41,23 @@ ReplicaSet may not exist yet, gives no cause: the replicas say enough.
 
 ### Finding the cause
 
-The cause is found in two places:
+The cause is part of the *health* of the Deployment, which a new package
+describes
+([ADR-0021](../../knowledge/decisions/0021-describe-the-health-of-each-kind-of-resource.md)):
 
-- **`internal/health`,** a new package, holds a pure function from pods to
-  the cause that stops them, or none. It takes plain Kubernetes pods and
-  knows nothing of Kogg's API or of the type of component that made them,
-  so that components defined in CUE can reuse it when their resources run
-  pods, and so can a `kogg` CLI
-  ([scope](../../knowledge/project/overview.md#to-consider)). ADR-0005
-  expected health to get its own package.
-- **`internal/component/stateless`** adds what only a Deployment says, its
-  condition `ReplicaFailure`, which comes first. `Status` takes the pods,
-  and appends the cause to the message:
+- **`internal/health`** holds one pure function per kind of resource, over
+  plain Kubernetes objects, knowing nothing of Kogg's API or of the type of
+  component. Components defined in CUE will reuse it, and so may a `kogg`
+  CLI ([scope](../../knowledge/project/overview.md#to-consider)).
+  - **Pods:** the cause that stops a pod, or none.
+  - **Deployments:** from the Deployment and its latest pods, whether it is
+    ready, and if not, `N of M replicas ready` and the cause: its condition
+    `ReplicaFailure` first, then the earliest cause of its pods. The
+    readiness and the rollout of a Deployment move here from `stateless`,
+    unchanged, before the first cause.
+- **`internal/component/stateless`** turns the health of its Deployment
+  into the status of the component, with its details. `Status` takes the
+  pods:
 
 ```go
 func Status(c v1alpha1.Component, deployment *apps.Deployment,
@@ -133,14 +139,15 @@ none on Secrets or ConfigMaps, and no `pods/log`.
 
 | Level | What | Where |
 | --- | --- | --- |
-| Unit | Each cause of a pod in that state; the order among pods; equal causes; a container that waits for nothing wrong; a running container with an old last state; a message Kogg doesn't recognise | `internal/health` |
-| Unit | A Deployment that can't create pods, before the causes of its pods; the cause at the end of the message | `internal/component/stateless` |
+| Unit | Each cause of a pod in that state; a container that waits for nothing wrong; a running container with an old last state; a message Kogg doesn't recognise. For a Deployment: the order among its pods, equal causes, `ReplicaFailure` before the causes of its pods, the cause at the end of the message, and the tests of readiness and rollout moved from `stateless` | `internal/health` |
+| Unit | The status and details of a component, from the health of its Deployment | `internal/component/stateless` |
 | Integration (envtest) | A pod of the latest ReplicaSet whose status changes changes the message without the Application being applied again; a pod of an older ReplicaSet changes nothing. Envtest runs no kubelet and no Deployment controller, so the tests create the ReplicaSet and the pod and write their status. | `internal/application` |
 | Acceptance (Kind) | Both fixtures of the spec, and the changed message of spec `0002` | `test/acceptance` |
 
-- **Test data:** an `aPod` recipe and its facts in the tests of
-  `internal/health`, until a second package needs them; the tests of
-  `stateless` need only pods with a cause, which they can write by hand.
+- **Test data:** the `aDeployment` recipe moves from the tests of
+  `stateless` to `internal/apitest`, as the tests of `health` need it too;
+  an `aPod` recipe and its facts go in the tests of `internal/health`,
+  until a second package needs them.
 - **Acceptance steps** to add:
   - `the component "…" of the Application "…" is not ready, with a message
     containing "…"`, in the `application` package, for causes that quote
@@ -164,3 +171,6 @@ Extracted from this plan:
 - [ADR-0020](../../knowledge/decisions/0020-read-pods-through-a-filtered-cache.md),
   proposed: read pods and ReplicaSets through a cache of what Kogg labels.
   To accept when the feature is closed.
+- [ADR-0021](../../knowledge/decisions/0021-describe-the-health-of-each-kind-of-resource.md),
+  proposed: describe the health of each kind of Kubernetes resource in
+  `internal/health`. To accept when the feature is closed.
