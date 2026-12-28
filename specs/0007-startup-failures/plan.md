@@ -6,7 +6,8 @@ the feature are ADRs, listed in [Decisions](#decisions).
 
 The component's message gains a cause, found in the pods of its latest
 change. The API doesn't change: the controller reads pods and ReplicaSets,
-and `internal/component/stateless` turns them into a cause.
+a new package `internal/health` finds the cause in the pods, and
+`internal/component/stateless` adds what only a Deployment says.
 
 What this plan says of Kubernetes was tried on Kind 1.37, with throwaway
 Deployments that each failed in one way.
@@ -39,9 +40,18 @@ ReplicaSet may not exist yet, gives no cause: the replicas say enough.
 
 ### Finding the cause
 
-A new file, `internal/component/stateless/cause.go`, holds a pure function
-from the Deployment and its latest pods to a cause, or none. `Status` takes
-the pods, and appends the cause to the message:
+The cause is found in two places:
+
+- **`internal/health`,** a new package, holds a pure function from pods to
+  the cause that stops them, or none. It takes plain Kubernetes pods and
+  knows nothing of Kogg's API or of the type of component that made them,
+  so that components defined in CUE can reuse it when their resources run
+  pods, and so can a `kogg` CLI
+  ([scope](../../knowledge/project/overview.md#to-consider)). ADR-0005
+  expected health to get its own package.
+- **`internal/component/stateless`** adds what only a Deployment says, its
+  condition `ReplicaFailure`, which comes first. `Status` takes the pods,
+  and appends the cause to the message:
 
 ```go
 func Status(c v1alpha1.Component, deployment *apps.Deployment,
@@ -123,13 +133,14 @@ none on Secrets or ConfigMaps, and no `pods/log`.
 
 | Level | What | Where |
 | --- | --- | --- |
-| Unit | Each cause, from a pod or a Deployment in that state; the order among pods; equal causes; a container that waits for nothing wrong; a running container with an old last state; a message Kogg doesn't recognise | `internal/component/stateless` |
+| Unit | Each cause of a pod in that state; the order among pods; equal causes; a container that waits for nothing wrong; a running container with an old last state; a message Kogg doesn't recognise | `internal/health` |
+| Unit | A Deployment that can't create pods, before the causes of its pods; the cause at the end of the message | `internal/component/stateless` |
 | Integration (envtest) | A pod of the latest ReplicaSet whose status changes changes the message without the Application being applied again; a pod of an older ReplicaSet changes nothing. Envtest runs no kubelet and no Deployment controller, so the tests create the ReplicaSet and the pod and write their status. | `internal/application` |
 | Acceptance (Kind) | Both fixtures of the spec, and the changed message of spec `0002` | `test/acceptance` |
 
 - **Test data:** an `aPod` recipe and its facts in the tests of
-  `internal/component/stateless`, next to `aDeployment`, until a second
-  package needs them.
+  `internal/health`, until a second package needs them; the tests of
+  `stateless` need only pods with a cause, which they can write by hand.
 - **Acceptance steps** to add:
   - `the component "…" of the Application "…" is not ready, with a message
     containing "…"`, in the `application` package, for causes that quote

@@ -57,9 +57,9 @@ latest change.
   - **Controller:** reads the pods of a component that isn't ready, and
     watches pods, mapped to the Application of their label; permissions to
     `get`, `list` and `watch` pods.
-  - **Status:** `cause.go`, with the image as the only cause; `Status`
-    takes the pods.
-  - **Tests:** an `aPod` recipe in the tests of `stateless`.
+  - **Health:** the package `internal/health`, with the image as the only
+    cause of pods; `stateless.Status` takes the pods and gives their cause.
+  - **Tests:** an `aPod` recipe in the tests of `health`.
   - **Spec:** status `in-progress`, in the spec and in M2. Spec `0002`'s
     fixture expects the cause.
 - **Depends on:** —
@@ -84,7 +84,7 @@ The causes that spec `0004` made possible, rewritten in Kogg's words.
   missing* of
   [`report-why-pods-dont-start.feature`](fixtures/report-why-pods-dont-start.feature).
 - **Changes:**
-  - **Status:** `CreateContainerConfigError`, rewritten from the wordings of
+  - **Health:** `CreateContainerConfigError`, rewritten from the wordings of
     the kubelet, quoted as is when Kogg doesn't recognise them.
   - **Example:** the README of `examples/` shows the message of
     `2-greeter.yaml` before its settings exist.
@@ -107,9 +107,10 @@ Deployment.
   component whose pods the cluster refuses to create says so* of
   [`report-why-pods-dont-start.feature`](fixtures/report-why-pods-dont-start.feature).
 - **Changes:**
-  - **Status:** the condition `ReplicaFailure` of the Deployment, and the
-    condition `PodScheduled` of a pod, each quoted without the names of
-    pods and the advice on preemption; they come first in the order.
+  - **Health:** the condition `PodScheduled` of a pod, quoted without the
+    advice on preemption, first among the causes of pods.
+  - **Status:** the condition `ReplicaFailure` of the Deployment, quoted
+    without the names of pods, before the causes of its pods.
   - **Acceptance:** `the component "…" of the Application "…" is not ready,
     with a message containing "…"`, and `the namespace allows no pods`, in
     a new `namespace` package.
@@ -130,7 +131,7 @@ differs between versions of Kubernetes.
   only with the cause; the scenarios of
   [`report-why-containers-fail.feature`](fixtures/report-why-containers-fail.feature).
 - **Changes:**
-  - **Status:** the command that can't start, the memory, the exit code, and
+  - **Health:** the command that can't start, the memory, the exit code, and
     the readiness probe, from the current state of a container that ended
     or its last state while it waits with `CrashLoopBackOff`.
   - **Example:** the README of `examples/` shows the message of

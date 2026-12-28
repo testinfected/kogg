@@ -2,6 +2,10 @@
 
 ## 2026-12-28
 
+* **Update** [2026-12-28T04:35:52Z]: Updated concept `project/open-questions.md`. — Add how CUE components get Kogg's health checks, and what a kogg CLI shows.
+
+* **Update** [2026-12-28T04:35:52Z]: Updated concept `project/overview.md`. — To consider: health shared by Go and CUE components, and a kogg CLI.
+
 * **Update** [2026-12-28T02:23:53Z]: Updated concept `conventions/sizes.md`. — Renamed from step-sizes: features get ship sizes, checked against the points of their steps.
 
 * **Update** [2026-12-28T01:39:50Z]: Updated concept `conventions/step-sizes.md`. — Spell sub-steps as ADR-0002 does.

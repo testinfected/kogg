@@ -3,7 +3,7 @@ type: Fact
 title: Open questions
 description: "Questions about Kogg's purpose, scope, API, implementation and delivery that are not settled yet."
 tags: [project, questions]
-generated: { by: agent/mcp, at: "2026-12-23T20:21:28Z" }
+generated: { by: agent/mcp, at: "2026-12-28T04:35:52Z" }
 status: draft
 ---
 
@@ -49,6 +49,12 @@ choice, and the question is removed
    worth building, and when?
 4. **CUE in Applications:** do application developers ever write CUE, or
    only plain YAML values checked against a definition's CUE schema?
+5. **Health of CUE components:** how does a definition get the health
+   checks Kogg writes in Go, such as the causes of pods that don't start
+   (spec `0007`)? Kogg may judge each resource a definition renders by its
+   kind, or a definition may name the checks it wants. Either way, the Go
+   checks take plain Kubernetes objects and know nothing of the type of
+   component that made them.
 
 ## Composition
 
@@ -132,13 +138,20 @@ charts as components, in milestone M4 (`specs/roadmap.md`).
 ## Command line
 
 The manager parses its few flags with the standard library's `flag`
-package.
+package. A `kogg` CLI will list Applications with their details, show the
+details of one, and stream the logs of every container of an Application
+([scope](overview.md#to-consider)).
 
 1. **Parsing:** when parsing gets more complex, as in a `kogg` CLI,
    [Kong](https://github.com/alecthomas/kong) is the library to consider.
 2. **Terminal output:** a CLI would use the charm.sh libraries, like the
    manager's logs, which are to use Charm's `log` (step 1.3 of spec
    `0001`).
+3. **What the CLI shows:** does it show only what the manager wrote in the
+   status, or read the pods itself, with the code of the manager, for what
+   the status leaves out, such as the cause of every pod? It finds the pods
+   and the containers of an Application by their labels
+   ([ADR-0015](../decisions/0015-ownership-and-labels.md)).
 
 ## Delivery
 
