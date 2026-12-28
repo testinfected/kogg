@@ -3,7 +3,7 @@ type: Fact
 title: Open questions
 description: "Questions about Kogg's purpose, scope, API, implementation and delivery that are not settled yet."
 tags: [project, questions]
-generated: { by: agent/mcp, at: "2026-12-28T04:59:31Z" }
+generated: { by: agent/mcp, at: "2026-12-28T05:02:31Z" }
 status: draft
 ---
 
@@ -61,10 +61,16 @@ choice, and the question is removed
    functions it writes in Go, as KubeVela's providers do
    ([KubeVela features](../reference/kubevela-features.md#definitions-and-cue))?
    A definition could call the inspections through them (question 5), and
-   helpers CUE lacks, such as reading quantities or durations. Rendering
-   today is pure: the same Application gives the same resources. Functions
-   that only compute keep it so; functions that read the cluster, as
-   KubeVela's do, would not, so the lean is to offer only the former.
+   helpers CUE lacks, such as reading quantities or durations. The lean
+   depends on what the definition computes:
+   - **Rendering** calls only functions that compute, so it stays pure:
+     the same Application gives the same resources, and an unchanged one
+     writes nothing.
+   - **Health and status** may call functions that read the cluster, as
+     KubeVela's do, such as the pods of a Deployment, as the controller
+     already reads them for spec `0007`. They only read, and through the
+     manager's cache
+     ([ADR-0020](../decisions/0020-read-pods-through-a-filtered-cache.md)).
 
 ## Composition
 
