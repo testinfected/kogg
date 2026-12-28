@@ -3,7 +3,7 @@ type: Fact
 title: Open questions
 description: "Questions about Kogg's purpose, scope, API, implementation and delivery that are not settled yet."
 tags: [project, questions]
-generated: { by: agent/mcp, at: "2026-12-28T04:35:52Z" }
+generated: { by: agent/mcp, at: "2026-12-28T04:53:22Z" }
 status: draft
 ---
 
@@ -49,12 +49,14 @@ choice, and the question is removed
    worth building, and when?
 4. **CUE in Applications:** do application developers ever write CUE, or
    only plain YAML values checked against a definition's CUE schema?
-5. **Health of CUE components:** how does a definition get the health
-   checks Kogg writes in Go, such as the causes of pods that don't start
-   (spec `0007`)? Kogg may judge each resource a definition renders by its
-   kind, or a definition may name the checks it wants. Either way, the Go
-   checks take plain Kubernetes objects and know nothing of the type of
-   component that made them.
+5. **Inspection of CUE components:** how does a definition get the
+   inspections Kogg writes in Go, such as the causes of pods that don't
+   start (spec `0007`), and pick the observations its components show?
+   Kogg may inspect each resource a definition renders by its kind, or a
+   definition may name the resources to inspect. Either way, inspections
+   take plain Kubernetes objects and know nothing of the type of component
+   that made them
+   ([ADR-0021](../decisions/0021-inspect-each-kind-of-resource.md)).
 
 ## Composition
 

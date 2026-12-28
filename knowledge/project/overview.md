@@ -3,7 +3,7 @@ type: Fact
 title: Kogg — project overview
 description: "Kogg is an OAM runtime for Kubernetes, similar to KubeVela: a clean-slate Go operator that keeps KubeVela's good parts with a cleaner implementation and a modernized feature set, without aiming for full compatibility."
 tags: [project, overview, oam]
-generated: { by: agent/mcp, at: "2026-12-28T04:44:03Z" }
+generated: { by: agent/mcp, at: "2026-12-28T04:53:22Z" }
 status: draft
 ---
 
@@ -63,12 +63,12 @@ that Kogg considers from the start:
   components, traits and policies in CUE, as in KubeVela, which also eases
   the transition from it. Templates get a cleaner shape than KubeVela's; a
   converter from KubeVela definitions may come later.
-- **Health shared by every kind of component:** what Kogg knows of the
-  health of each kind of Kubernetes resource, written in Go for its
-  built-in types, serves the components defined in CUE too. A component
-  whose resources run pods reports why they don't start as a `stateless`
-  one does, without its definition saying how
-  ([ADR-0021](../decisions/0021-describe-the-health-of-each-kind-of-resource.md)).
+- **Inspection shared by every kind of component:** what Kogg knows of
+  each kind of Kubernetes resource, its health and its observations,
+  written in Go for its built-in types, serves the components defined in
+  CUE too. A component whose resources run pods reports why they don't
+  start as a `stateless` one does, without its definition saying how
+  ([ADR-0021](../decisions/0021-inspect-each-kind-of-resource.md)).
 - **A `kogg` CLI:** a command line for application developers, which lists
   Applications with their details, shows the details of one, and streams
   the logs of every container of an Application. It reads what the

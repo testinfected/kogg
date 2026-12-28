@@ -2,6 +2,14 @@
 
 ## 2026-12-28
 
+* **Update** [2026-12-28T04:53:22Z]: Updated concept `project/open-questions.md`. — CUE question 5 asks how definitions get inspections, ADR-0021.
+
+* **Update** [2026-12-28T04:53:22Z]: Updated concept `project/overview.md`. — Shared health becomes a shared inspection: health and observations.
+
+* **Update** [2026-12-28T04:53:22Z]: Updated concept `domain/glossary.md`. — Add Inspection and Observations, which replace Details, for ADR-0021; Health and Cause live in internal/inspect.
+
+* **Update** [2026-12-28T04:52:02Z]: Updated concept `decisions/0021-inspect-each-kind-of-resource.md`. — Renamed from describe-the-health-of-each-kind-of-resource: inspect gives health and observations; details become observations.
+
 * **Update** [2026-12-28T04:44:03Z]: Updated concept `project/overview.md`. — Link the shared health to ADR-0021.
 
 * **Update** [2026-12-28T04:44:03Z]: Updated concept `domain/glossary.md`. — Add Health, for ADR-0021: the health of each kind of Kubernetes resource; Cause moves to internal/health.

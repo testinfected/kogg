@@ -31,7 +31,7 @@ done in `knowledge/conventions/definition-of-done.md`, and is sized as
 | Step | Title | Size | Status |
 | --- | --- | --- | --- |
 | 0 | Task breakdown | XS | done |
-| 1 | Walking skeleton: an image that can't be pulled | L | todo |
+| 1 | Walking skeleton: an image that can't be pulled | XL | todo |
 | 2 | A missing Secret, ConfigMap or key | S | todo |
 | 3 | Pods that can't be scheduled or created | M | todo |
 | 4 | Containers that fail | M | todo |
@@ -57,15 +57,23 @@ latest change.
   - **Controller:** reads the pods of a component that isn't ready, and
     watches pods, mapped to the Application of their label; permissions to
     `get`, `list` and `watch` pods.
-  - **Health:** first, a refactoring of its own commit moves the readiness
-    and the rollout of Deployments from `stateless` to the new package
-    `internal/health`, with their tests and nothing else changed, and the
-    `aDeployment` recipe to `internal/apitest` (ADR-0021). Then the health
-    of a Deployment takes its pods, with the image as the only cause of
-    pods; `stateless.Status` takes the pods too.
-  - **Tests:** an `aPod` recipe in the tests of `health`.
+  - **Inspect:** the health of a Deployment takes its pods, with the image
+    as the only cause of pods; `stateless.Status` takes the pods too.
+  - **Tests:** an `aPod` recipe in the tests of `inspect`.
   - **Spec:** status `in-progress`, in the spec and in M2. Spec `0002`'s
     fixture expects the cause.
+- **Sub-steps,** each its own commit (XL, see
+  `knowledge/conventions/sizes.md`):
+  1. **Inspect Deployments and Services (S):** a refactoring that moves the
+     readiness, rollout and replicas of Deployments and the address of
+     Services from `stateless` to the new package `internal/inspect`, with
+     their tests and nothing else changed, and the `aDeployment` recipe to
+     `internal/apitest` (ADR-0021).
+  2. **Call details observations (S):** the field `details` of a
+     component's status becomes `observations`, in the API, the CRD, the
+     code and the acceptance step; spec `0002`'s `report-details.feature`
+     becomes `report-observations.feature`, and its spec and plan follow.
+  3. **Report an image that can't be pulled (L):** everything else above.
 - **Depends on:** —
 - **Done when:**
   - [ ] The scenario passes and is no longer tagged `@wip`, and that of spec
@@ -88,7 +96,7 @@ The causes that spec `0004` made possible, rewritten in Kogg's words.
   missing* of
   [`report-why-pods-dont-start.feature`](fixtures/report-why-pods-dont-start.feature).
 - **Changes:**
-  - **Health:** `CreateContainerConfigError`, rewritten from the wordings of
+  - **Inspect:** `CreateContainerConfigError`, rewritten from the wordings of
     the kubelet, quoted as is when Kogg doesn't recognise them.
   - **Example:** the README of `examples/` shows the message of
     `2-greeter.yaml` before its settings exist.
@@ -111,7 +119,7 @@ Deployment.
   component whose pods the cluster refuses to create says so* of
   [`report-why-pods-dont-start.feature`](fixtures/report-why-pods-dont-start.feature).
 - **Changes:**
-  - **Health:** the condition `PodScheduled` of a pod, quoted without the
+  - **Inspect:** the condition `PodScheduled` of a pod, quoted without the
     advice on preemption, first among the causes of pods; the condition
     `ReplicaFailure` of a Deployment, quoted without the names of pods,
     before the causes of its pods.
@@ -135,7 +143,7 @@ differs between versions of Kubernetes.
   only with the cause; the scenarios of
   [`report-why-containers-fail.feature`](fixtures/report-why-containers-fail.feature).
 - **Changes:**
-  - **Health:** the command that can't start, the memory, the exit code, and
+  - **Inspect:** the command that can't start, the memory, the exit code, and
     the readiness probe, from the current state of a container that ended
     or its last state while it waits with `CrashLoopBackOff`.
   - **Example:** the README of `examples/` shows the message of

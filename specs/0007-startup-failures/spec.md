@@ -30,7 +30,7 @@ status:
     - name: api
       ready: false
       message: '0 of 1 replicas ready: Secret "database" not found'
-      details:
+      observations:
         replicas: "0/1"
 ```
 

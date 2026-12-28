@@ -3,7 +3,7 @@ type: Fact
 title: Glossary
 description: "The ubiquitous language of Kogg: each domain term, its meaning, and its name in the code."
 tags: [domain, glossary, ubiquitous-language]
-generated: { by: agent/mcp, at: "2026-12-28T04:44:03Z" }
+generated: { by: agent/mcp, at: "2026-12-28T04:53:22Z" }
 status: draft
 ---
 
@@ -25,9 +25,10 @@ enters the code, and code uses the term exactly as written here.
 | *Ready* | Whether something runs what was last applied. A component is ready when every desired replica of its workload is updated and available, zero replicas included; an Application is ready when all its components are, and no leftover failed to be removed. Reported by the `Ready` condition of the Application. | `v1alpha1.ReadyCondition`; the `ready` field of `v1alpha1.ComponentStatus`, computed by `stateless.Status` |
 | *Reconciling* | Whether an Application is still moving towards its latest change: until Kogg has applied it and every replica of each component runs it, available or not, and while a leftover can't be removed. Reported by the `Reconciling` condition, which tools built on `kstatus` read as work in progress. | `v1alpha1.ReconcilingCondition`, from the `reconciliation` type of `internal/application` |
 | *Stalled* | Whether an Application can't become ready until someone acts, such as when a foreign resource is in the way. A component that is still starting, or whose pods fail, doesn't stall it, as it may recover by itself. Reported by the `Stalled` condition, which tools built on `kstatus` read as a failure. | `v1alpha1.StalledCondition` |
-| *Cause* | Why a component that isn't ready doesn't run, found in the pods of its latest change, such as a missing Secret or an image that can't be pulled. It ends the message of the component, in Kogg's words. A component gives one cause at most. | `cause`, in `internal/health` (spec `0007`) |
-| *Health* | Whether a Kubernetes resource is ready, and if not, a message for people that says why, ending with a cause when there is one. Each kind of resource has its own health, judged from plain Kubernetes objects; a component type turns the health of its resources into the status of the component (ADR-0021). | `internal/health`, one function per kind (spec `0007`) |
-| *Details* | Facts a component reports for people to read, as strings chosen by its component type, such as the replicas and the address of a `stateless` component. Tools rely on conditions instead. | The `details` field of `v1alpha1.ComponentStatus` |
+| *Cause* | Why a component that isn't ready doesn't run, found in the pods of its latest change, such as a missing Secret or an image that can't be pulled. It ends the message of the component, in Kogg's words. A component gives one cause at most. | `cause`, in `internal/inspect` (spec `0007`) |
+| *Inspection* | What Kogg makes of one Kubernetes resource and the objects it depends on: its health and its observations. Each kind of resource has its own, judged from plain Kubernetes objects, and a component type picks from the inspections of its resources what its status says (ADR-0021). | `internal/inspect`, one function per kind (spec `0007`) |
+| *Health* | Whether a Kubernetes resource is ready, and if not, a message for people that says why, ending with a cause when there is one. Part of its inspection. | In `internal/inspect` (spec `0007`) |
+| *Observations* | Short, named facts about what runs, for people to read, such as the replicas of a Deployment or the address of a Service. A component reports those its component type picks from the inspections of its resources. Tools rely on conditions instead. | The `details` field of `v1alpha1.ComponentStatus`, renamed `observations` by step 1 of spec `0007` |
 
 **Draft.** OAM terms such as *trait*, *policy* and
 *workflow* are added when a spec first needs them, with the
