@@ -98,6 +98,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, config fu
 	}
 	mgr, err := ctrl.NewManager(cfg, ctrl.Options{
 		Scheme:                 scheme,
+		Cache:                  application.CacheOptions(),
 		Logger:                 logger,
 		HealthProbeBindAddress: o.healthAddr,
 		Metrics:                metricsserver.Options{BindAddress: o.metricsAddr},

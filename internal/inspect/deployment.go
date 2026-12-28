@@ -4,20 +4,30 @@ import (
 	"fmt"
 
 	apps "k8s.io/api/apps/v1"
+	core "k8s.io/api/core/v1"
 )
 
-// Deployment inspects the Deployment as the API server stored it. It is
-// ready when it runs what was last applied: every desired replica is updated
-// and available, zero included. Its observations are its replicas.
-func Deployment(d *apps.Deployment) Inspection {
+// Deployment inspects the Deployment as the API server stored it, with the
+// pods of its latest change. It is ready when it runs what was last applied:
+// every desired replica is updated and available, zero included. Its
+// observations are its replicas.
+func Deployment(d *apps.Deployment, pods ...core.Pod) Inspection {
 	inspection := Inspection{
 		Ready:        rolledOut(d) && allAvailable(d),
 		Observations: map[string]string{"replicas": replicas(d)},
 	}
 	if !inspection.Ready {
-		inspection.Message = replicasReady(d)
+		inspection.Message = withCause(replicasReady(d), causeOf(pods))
 	}
 	return inspection
+}
+
+// withCause ends the message with the cause, if there is one.
+func withCause(message, cause string) string {
+	if cause == "" {
+		return message
+	}
+	return message + ": " + cause
 }
 
 // replicas shows the replicas of the Deployment as ready over desired.

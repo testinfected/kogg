@@ -9,11 +9,11 @@ import (
 )
 
 // Status reports whether component c is ready, and if not, why, from the
-// health of its Deployment as the API server stored it. It shows the
-// observations of its Deployment, and of its Service when it is exposed:
-// service is nil otherwise.
-func Status(c v1alpha1.Component, deployment *apps.Deployment, service *core.Service) v1alpha1.ComponentStatus {
-	workload := inspect.Deployment(deployment)
+// health of its Deployment as the API server stored it, with its pods. It
+// shows the observations of its Deployment, and of its Service when it is
+// exposed: service is nil otherwise.
+func Status(c v1alpha1.Component, deployment *apps.Deployment, service *core.Service, pods ...core.Pod) v1alpha1.ComponentStatus {
+	workload := inspect.Deployment(deployment, pods...)
 	exposure := inspectService(service)
 	return v1alpha1.ComponentStatus{
 		Name:         c.Name,

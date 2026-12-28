@@ -66,13 +66,12 @@ Feature: Report why pods don't start
       | configMap | settings | color    | ConfigMap "settings" not found               |
       | secret    | database | username | key "username" not found in Secret "database" |
 
-  @wip
   Scenario: A component whose image can't be pulled says so
     When the application developer applies the Application "shop" with the components:
       | name | type      | image                      |
       | api  | stateless | registry.invalid/api:0.0.0 |
     Then the components of the Application "shop" are:
-      | name | ready | message                                                         |
+      | name | ready | message                                                                   |
       | api  | false | 0 of 1 replicas ready: image "registry.invalid/api:0.0.0" can't be pulled |
 
   @wip

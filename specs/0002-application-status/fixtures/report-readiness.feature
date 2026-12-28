@@ -22,10 +22,8 @@ Feature: Report readiness
     Then the Application "shop" is not ready, with the reason "ComponentsNotReady" and a message containing "mailer"
     And the Application "shop" is not reconciling
     And the Application "shop" is not stalled
-    And the components of the Application "shop" are:
-      | name   | ready | message               |
-      | web    | true  |                       |
-      | mailer | false | 0 of 1 replicas ready |
+    And the component "web" of the Application "shop" is ready
+    And the component "mailer" of the Application "shop" is not ready, with a message containing "0 of 1 replicas ready"
 
   Scenario: A component scaled to zero is ready
     When the application developer applies the Application "shop" with the components:

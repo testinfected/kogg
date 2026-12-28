@@ -32,6 +32,17 @@ func (r *Reconciler) applicationsNeeding(ctx context.Context, resource client.Ob
 	return requests
 }
 
+// applicationOf returns the Application of the pod, named by its labels, in
+// its namespace, so that a change to the pod, such as the state of its
+// containers, reports in the status of its component.
+func applicationOf(_ context.Context, pod client.Object) []reconcile.Request {
+	name, labelled := pod.GetLabels()[v1alpha1.ApplicationLabel]
+	if !labelled {
+		return nil
+	}
+	return []reconcile.Request{{Name: name, Namespace: pod.GetNamespace()}}
+}
+
 // hasComponent tells whether app has a component of that name.
 func hasComponent(app v1alpha1.Application, name string) bool {
 	return slices.ContainsFunc(app.Spec.Components, func(c v1alpha1.Component) bool { return c.Name == name })

@@ -58,6 +58,8 @@ func (s Steps) registerStatus(sc *godog.ScenarioContext) {
 	sc.Step(`^the Application "([^"]*)" is stalled, with the reason "([^"]*)"$`, s.expectStalled)
 	sc.Step(`^the Application "([^"]*)" is not stalled$`, s.expectNoCondition("Stalled"))
 	sc.Step(`^the components of the Application "([^"]*)" are:$`, s.expectComponents)
+	sc.Step(`^the component "([^"]*)" of the Application "([^"]*)" is ready$`, s.expectComponentReady)
+	sc.Step(`^the component "([^"]*)" of the Application "([^"]*)" is not ready, with a message containing "([^"]*)"$`, s.expectComponentNotReady)
 	sc.Step(`^the observations of the component "([^"]*)" of the Application "([^"]*)" are:$`, s.expectObservations)
 }
 
@@ -144,6 +146,37 @@ func (s Steps) expectComponents(ctx context.Context, name string, table *godog.T
 	})
 }
 
+// expectComponentReady waits until the component of the Application is
+// ready.
+func (s Steps) expectComponentReady(ctx context.Context, name, app string) error {
+	return harness.Eventually(func(g Gomega) {
+		c := s.latestComponent(ctx, g, app, name)
+		g.Expect(c.Ready).To(BeTrue(), "readiness of component %s of the Application %s", name, app)
+	})
+}
+
+// expectComponentNotReady waits until the component of the Application is
+// not ready, with a message that contains the text: only the part that
+// matters to the scenario, such as the replicas without the cause.
+func (s Steps) expectComponentNotReady(ctx context.Context, name, app, message string) error {
+	return harness.Eventually(func(g Gomega) {
+		c := s.latestComponent(ctx, g, app, name)
+		g.Expect(c.Ready).To(BeFalse(), "readiness of component %s of the Application %s", name, app)
+		g.Expect(c.Message).To(ContainSubstring(message), "message of component %s of the Application %s", name, app)
+	})
+}
+
+// latestComponent returns the component of that name in the status of the
+// latest version of the Application app. It fails through g when the status
+// has no such component, so that the step waiting for it tries again.
+func (s Steps) latestComponent(ctx context.Context, g Gomega, app string, name string) component {
+	latest := s.latest(ctx, g, app)
+	components := latest.Status.Components
+	i := slices.IndexFunc(components, func(c component) bool { return c.Name == name })
+	g.Expect(i).NotTo(Equal(-1), "component %s of the Application %s", name, app)
+	return components[i]
+}
+
 // expectObservations waits until the component of the Application reports
 // the observations of the table, and no others. The table has one
 // observation per row, its name then its value, where <namespace> stands for
@@ -157,10 +190,8 @@ func (s Steps) expectObservations(ctx context.Context, name, app string, table *
 		expected[r.Cells[0].Value] = strings.ReplaceAll(r.Cells[1].Value, "<namespace>", s.Namespace)
 	}
 	return harness.Eventually(func(g Gomega) {
-		components := s.latest(ctx, g, app).Status.Components
-		i := slices.IndexFunc(components, func(c component) bool { return c.Name == name })
-		g.Expect(i).NotTo(Equal(-1), "component %s of the Application %s", name, app)
-		g.Expect(components[i].Observations).To(Equal(expected), "observations of the component %s of the Application %s", name, app)
+		c := s.latestComponent(ctx, g, app, name)
+		g.Expect(c.Observations).To(Equal(expected), "observations of the component %s of the Application %s", name, app)
 	})
 }
 

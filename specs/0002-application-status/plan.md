@@ -142,7 +142,7 @@ available ones of the latest template, `status.availableReplicas` less
 | --- | --- |
 | Rolled out | `status.observedGeneration` ≥ `metadata.generation`, `status.updatedReplicas` equals `desired`, and `old` is zero: every pod runs the latest template, available or not |
 | Ready | Rolled out, and `status.availableReplicas` equals `desired`. Zero desired replicas is ready once rolled out |
-| Message, when not ready | `ready` of `desired`, such as `1 of 2 replicas ready` |
+| Message, when not ready | `ready` of `desired`, such as `1 of 2 replicas ready`, which spec `0007` ends with why the pods don't run |
 | `observations.replicas` | `ready/desired`, such as `1/2` |
 | `observations.address` | `web.demo.svc.cluster.local`, only when the component is exposed |
 
@@ -218,6 +218,9 @@ One rule is added to the ClusterRole of spec 0001:
   generation, then check the condition.
 - `the components of the Application "…" are:`, where the `message`
   column is checked only when the table has it.
+- `the component "…" of the Application "…" is ready` and `is not ready,
+  with a message containing "…"`, added by spec `0007`, so that a scenario
+  checks one component without the cause at the end of its message.
 - `the observations of the component "…" of the Application "…" are:`, where
   `<namespace>` stands for the namespace of the scenario.
 - `the status of the Application "…" describes its latest generation`.

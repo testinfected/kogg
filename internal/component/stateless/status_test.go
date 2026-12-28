@@ -40,6 +40,15 @@ func TestComponentNotReadySaysWhyItsDeploymentIsNot(t *testing.T) {
 	g.Expect(status.Message).To(Equal("1 of 2 replicas ready"))
 }
 
+func TestComponentNotReadySaysWhyItsPodsDontRun(t *testing.T) {
+	g := NewWithT(t)
+	pod := Mint(APod.ThatHas(PodImage, "registry.invalid/api:0.0.0").AndHas(WaitingReason, "ErrImagePull"))
+
+	status := stateless.Status(Mint(AComponent), Mint(ADeployment.ThatHas(Available, 0)), worker, pod)
+
+	g.Expect(status.Message).To(Equal(`0 of 1 replicas ready: image "registry.invalid/api:0.0.0" can't be pulled`))
+}
+
 func TestComponentReportsTheReplicasOfItsDeployment(t *testing.T) {
 	g := NewWithT(t)
 

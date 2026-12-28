@@ -32,8 +32,12 @@ import (
 	"github.com/testinfected/kogg/internal/testenv"
 )
 
-// k8s is a client of the envtest API server, on which the controller runs.
-var k8s client.Client
+var (
+	// cfg reaches the envtest API server, on which the controller runs.
+	cfg *rest.Config
+	// k8s is a client of the envtest API server.
+	k8s client.Client
+)
 
 func TestMain(m *testing.M) {
 	os.Exit(runWithEnvtest(m))
@@ -42,7 +46,9 @@ func TestMain(m *testing.M) {
 // runWithEnvtest runs the tests against an envtest API server, with the
 // controller running on it.
 func runWithEnvtest(m *testing.M) int {
-	cfg, stop, err := testenv.Start()
+	var stop func()
+	var err error
+	cfg, stop, err = testenv.Start()
 	if err != nil {
 		return fail(err)
 	}
@@ -68,6 +74,7 @@ func runWithEnvtest(m *testing.M) int {
 func startManager(ctx context.Context, cfg *rest.Config, scheme *runtime.Scheme) error {
 	mgr, err := ctrl.NewManager(cfg, ctrl.Options{
 		Scheme:  scheme,
+		Cache:   application.CacheOptions(),
 		Metrics: metricsserver.Options{BindAddress: "0"},
 	})
 	if err != nil {
@@ -337,6 +344,22 @@ func TestStatusFollowsTheDeploymentWithoutTheApplicationBeingApplied(t *testing.
 
 	eventuallyReady(t, app, meta.ConditionTrue)
 	NewWithT(t).Expect(app.Status.Components).To(HaveExactElements(HaveField("Ready", BeTrue())))
+}
+
+func TestStatusSaysWhyThePodsDontRunWithoutTheApplicationBeingApplied(t *testing.T) {
+	ns := newNamespace(t)
+	app := shop(ns, Mint(AComponent))
+	NewWithT(t).Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	eventuallyReady(t, app, meta.ConditionFalse)
+	settle(t, app)
+
+	run(t, ns, "web", Mint(APod.ThatHas(PodImage, "registry.invalid/web:0.0.0").AndHas(WaitingReason, "ErrImagePull")))
+
+	NewWithT(t).Eventually(func(g Gomega) {
+		g.Expect(k8s.Get(t.Context(), client.ObjectKeyFromObject(app), app)).To(Succeed())
+		g.Expect(app.Status.Components).To(HaveExactElements(
+			HaveField("Message", `0 of 1 replicas ready: image "registry.invalid/web:0.0.0" can't be pulled`)))
+	}).WithTimeout(10 * time.Second).Should(Succeed())
 }
 
 func TestApplicationIsReconcilingUntilItsComponentsHaveRolledOut(t *testing.T) {
@@ -1045,6 +1068,20 @@ func eventuallyStalled(t *testing.T, app *v1alpha1.Application, conflict string)
 			HaveField("ObservedGeneration", app.Generation),
 		)), "Stalled condition of the Application")
 	}).WithTimeout(10 * time.Second).Should(Succeed())
+}
+
+// run stands for the kubelet, which envtest doesn't run: it creates the pod
+// in namespace ns, labelled as a pod of the component of shop, then writes
+// its status.
+func run(t *testing.T, ns, component string, pod core.Pod) {
+	t.Helper()
+	g := NewWithT(t)
+	pod.Namespace = ns
+	pod.Labels = map[string]string{v1alpha1.ApplicationLabel: "shop", v1alpha1.ComponentLabel: component}
+	status := pod.Status
+	g.Expect(k8s.Create(t.Context(), &pod)).To(Succeed())
+	pod.Status = status
+	g.Expect(k8s.Status().Update(t.Context(), &pod)).To(Succeed())
 }
 
 // rollOut writes the status the Deployment controller would once every

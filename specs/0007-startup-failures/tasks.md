@@ -53,15 +53,16 @@ latest change.
   ready* of spec `0002`, whose message changes.
 - **Changes:**
   - **Manager:** the cache holds only the pods labelled
-    `kogg.io/component` (ADR-0020).
-  - **Controller:** reads the pods of a component that isn't ready, and
+    `kogg.io/component` (ADR-0020), from `application.CacheOptions`.
+  - **Controller:** reads the pods of each component from the cache, and
     watches pods, mapped to the Application of their label; permissions to
     `get`, `list` and `watch` pods.
   - **Inspect:** the health of a Deployment takes its pods, with the image
     as the only cause of pods; `stateless.Status` takes the pods too.
-  - **Tests:** an `aPod` recipe in the tests of `inspect`.
+  - **Tests:** an `APod` recipe in `internal/apitest`.
   - **Spec:** status `in-progress`, in the spec and in M2. Spec `0002`'s
-    fixture expects the cause.
+    scenario checks the readiness of each component and the start of the
+    message, and leaves the cause to this spec.
 - **Sub-steps,** each its own commit (XL, see
   `knowledge/conventions/sizes.md`):
   1. **Inspect Deployments and Services (S), done:** a refactoring that
@@ -76,18 +77,26 @@ latest change.
      component's status becomes `observations`, in the API, the CRD, the
      code and the acceptance step; spec `0002`'s `report-details.feature`
      becomes `report-observations.feature`, and its spec and plan follow.
-  3. **Report an image that can't be pulled (L):** everything else above.
+  3. **Report an image that can't be pulled (L), done:** everything else
+     above, and the acceptance steps on the readiness of one component. The
+     pods are read for every component, since the cache makes it cheap,
+     rather than only for one that isn't ready, which would have split
+     `stateless.Status` in two; an envtest checks the filter of the cache,
+     so only the role was left to check by hand.
+  4. **Nested recipes in `mint` (S):** a refactoring after the step, so the
+     pods of step 4 can hold containers made by their own recipe (see the
+     plan's tests).
 - **Depends on:** —
 - **Done when:**
-  - [ ] The scenario passes and is no longer tagged `@wip`, and that of spec
+  - [x] The scenario passes and is no longer tagged `@wip`, and that of spec
     `0002` passes with its new message.
-  - [ ] Unit tests cover each waiting reason of an image, a ready pod, and a
+  - [x] Unit tests cover each waiting reason of an image, a ready pod, and a
     pod still starting.
-  - [ ] Envtest shows that a pod whose status changes changes the message,
+  - [x] Envtest shows that a pod whose status changes changes the message,
     without the Application being applied again.
-  - [ ] The role grants only reading pods, and the cache of a running
-    manager holds no pod without the label, checked by hand on Kind.
-  - [ ] `just ci` passes.
+  - [x] The role grants only reading pods, checked by hand on Kind, and the
+    cache holds no pod without the label, checked by an envtest.
+  - [x] `just ci` passes.
 
 ## Step 2 — A missing Secret, ConfigMap or key
 

@@ -48,6 +48,7 @@ func NewReconciler(mgr ctrl.Manager) *Reconciler {
 // +kubebuilder:rbac:groups=kogg.io,resources=applications/status,verbs=get;patch
 // +kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;watch;create;patch;delete
 // +kubebuilder:rbac:groups="",resources=services,verbs=get;list;watch;create;patch;delete
+// +kubebuilder:rbac:groups="",resources=pods,verbs=get;list;watch
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
 
 // Reconcile applies the resources of each component of the Application,
@@ -140,7 +141,23 @@ func (r *Reconciler) reconcileComponent(ctx context.Context, app *v1alpha1.Appli
 	if conflicting != nil || failed != nil {
 		return notDeployed(c, conflicting, failed)
 	}
-	return reconciled(c, deployment, service)
+	pods, err := r.podsOf(ctx, app, c)
+	if err != nil {
+		return unreadable(c, &core.Pod{}, err)
+	}
+	return reconciled(c, deployment, service, pods)
+}
+
+// podsOf returns the pods of component c, read from the cache by the labels
+// of the component.
+func (r *Reconciler) podsOf(ctx context.Context, app *v1alpha1.Application, c v1alpha1.Component) ([]core.Pod, error) {
+	var pods core.PodList
+	err := r.List(ctx, &pods, client.InNamespace(app.Namespace),
+		client.MatchingLabels{v1alpha1.ApplicationLabel: app.Name, v1alpha1.ComponentLabel: c.Name})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list them: %w", err)
+	}
+	return pods.Items, nil
 }
 
 // deploymentOf returns the Deployment of component c, owned by app.
@@ -191,8 +208,9 @@ func (r *Reconciler) applyResources(ctx context.Context, app *v1alpha1.Applicati
 
 // reconciled returns the status and the rollout of component c from its
 // Deployment and its Service, if any, as the apply returned them: the cache
-// may not have their latest generation yet.
-func reconciled(c v1alpha1.Component, deployment, service runtime.ApplyConfiguration) component {
+// may not have their latest generation yet. Its pods tell why it isn't
+// ready, if it isn't.
+func reconciled(c v1alpha1.Component, deployment, service runtime.ApplyConfiguration, pods []core.Pod) component {
 	appliedDeployment := &apps.Deployment{}
 	if err := decode(deployment, appliedDeployment); err != nil {
 		return unreadable(c, appliedDeployment, err)
@@ -205,7 +223,7 @@ func reconciled(c v1alpha1.Component, deployment, service runtime.ApplyConfigura
 		}
 	}
 	return component{
-		status:  stateless.Status(c, appliedDeployment, appliedService),
+		status:  stateless.Status(c, appliedDeployment, appliedService, pods...),
 		rollout: inspect.RolloutOf(appliedDeployment),
 	}
 }
@@ -316,8 +334,8 @@ func ownerReference(app *v1alpha1.Application) *meta.OwnerReferenceApplyConfigur
 }
 
 // SetupWithManager registers the reconciler with mgr, watching Applications,
-// the Deployments and Services they own, and those in the way of their
-// components.
+// the Deployments and Services they own, those in the way of their
+// components, and the pods of their components.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		Named("application").
@@ -326,5 +344,6 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Owns(&core.Service{}).
 		Watches(&apps.Deployment{}, handler.EnqueueRequestsFromMapFunc(r.applicationsNeeding)).
 		Watches(&core.Service{}, handler.EnqueueRequestsFromMapFunc(r.applicationsNeeding)).
+		Watches(&core.Pod{}, handler.EnqueueRequestsFromMapFunc(applicationOf)).
 		Complete(r)
 }

@@ -25,7 +25,9 @@ them.
 
 ### What Kogg reads
 
-For a component that isn't ready, the controller reads, from the cache:
+For each component it applied, the controller reads from the cache, which
+costs no call to the API server; only a component that isn't ready uses
+what it read:
 
 1. **The latest ReplicaSet** of its Deployment: the one owned by the
    Deployment whose annotation `deployment.kubernetes.io/revision` is the
@@ -105,7 +107,9 @@ Following
 proposed:
 
 - **The cache** of the manager holds only the pods and ReplicaSets labelled
-  `kogg.io/component`, set in `cmd/kogg` with `cache.Options.ByObject`.
+  `kogg.io/component`, set with `cache.Options.ByObject` by
+  `application.CacheOptions`, which both `cmd/kogg` and the manager of the
+  envtests use. Step 1 filters the pods; the ReplicaSets join with step 5.
 - **A watch on pods** maps each pod to the Application of its label
   `kogg.io/application`, in its namespace. The Deployment's own watch
   already brings the condition `ReplicaFailure`.
@@ -148,17 +152,27 @@ none on Secrets or ConfigMaps, and no `pods/log`.
 | --- | --- | --- |
 | Unit | Each cause of a pod in that state; a container that waits for nothing wrong; a running container with an old last state; a message Kogg doesn't recognise. For a Deployment: the order among its pods, equal causes, `ReplicaFailure` before the causes of its pods, the cause at the end of the message, and the tests of readiness, rollout, replicas and address moved from `stateless` | `internal/inspect` |
 | Unit | The status and observations of a component, from the inspections of its Deployment and Service | `internal/component/stateless` |
-| Integration (envtest) | A pod of the latest ReplicaSet whose status changes changes the message without the Application being applied again; a pod of an older ReplicaSet changes nothing. Envtest runs no kubelet and no Deployment controller, so the tests create the ReplicaSet and the pod and write their status. | `internal/application` |
+| Integration (envtest) | A pod of the latest ReplicaSet whose status changes changes the message without the Application being applied again; a pod of an older ReplicaSet changes nothing. Envtest runs no kubelet and no Deployment controller, so the tests create the ReplicaSet and the pod and write their status. A cache made from `CacheOptions` holds no pod without the label. | `internal/application` |
 | Acceptance (Kind) | Both fixtures of the spec, and the changed message of spec `0002` | `test/acceptance` |
 
 - **Test data:** the `aDeployment` recipe moves from the tests of
   `stateless` to `internal/apitest`, as the tests of `inspect` need it too;
-  an `aPod` recipe and its facts go in the tests of `internal/inspect`,
-  until a second package needs them.
-- **Acceptance steps** to add:
+  so does an `APod` recipe, with its facts `PodName`, `PodImage` and
+  `WaitingReason`, as the tests of `inspect`, `stateless` and the
+  controller need it.
+- **Nested recipes in `mint`,** a refactoring right after step 1: an
+  attribute whose value is an `Order[V]`, which the recipe mints with
+  `f.Mint(a, otherwise)` when the outer order is minted, and a list of
+  orders with `f.MintAll`. A recipe is reused inside another, such as a
+  container inside a pod, and orders stay shareable, since each `Mint`
+  makes fresh values. The pods of `inspect` and the components of an
+  Application in the tests move to it.
+- **Acceptance steps** to add, in the `application` package, both with
+  step 1, where spec `0002`'s scenario checks only the readiness of its
+  components and leaves the cause to this spec:
+  - `the component "…" of the Application "…" is ready`.
   - `the component "…" of the Application "…" is not ready, with a message
-    containing "…"`, in the `application` package, for causes that quote
-    Kubernetes.
+    containing "…"`, also for causes that quote Kubernetes.
   - `the namespace allows no pods`, which creates a `ResourceQuota` of zero
     pods, in a new `namespace` package.
 - **Spec `0002`** changes with the first step: in `report-readiness.feature`,

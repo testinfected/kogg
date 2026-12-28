@@ -13,10 +13,13 @@ import (
 	"time"
 
 	"k8s.io/client-go/rest"
+
+	"github.com/testinfected/kogg/internal/testenv"
 )
 
-// noCluster is a configuration for an API server that isn't there: the
-// manager starts without contacting it as long as nothing watches resources.
+// noCluster is a configuration for an API server that isn't there, for the
+// tests that don't start the manager: its cache asks the API server about
+// the pods it filters, so it can't start without one.
 func noCluster() (*rest.Config, error) {
 	return &rest.Config{Host: "https://127.0.0.1:1"}, nil
 }
@@ -62,12 +65,13 @@ func TestRunRejectsInvalidSettings(t *testing.T) {
 	}
 }
 
-// startManager runs the manager in the background, with JSON logs, no
-// metrics, and its probes on a free address, which it returns. The stop
-// function stops the manager, fails the test if it doesn't stop cleanly, and
-// returns its logs.
+// startManager runs the manager in the background on an envtest API server,
+// with JSON logs, no metrics, and its probes on a free address, which it
+// returns. The stop function stops the manager, fails the test if it doesn't
+// stop cleanly, and returns its logs. The API server stops with the test.
 func startManager(t *testing.T) (addr string, stop func() string) {
 	t.Helper()
+	cluster := startEnvtest(t)
 	addr = freeAddress(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	var logs bytes.Buffer
@@ -77,7 +81,7 @@ func startManager(t *testing.T) (addr string, stop func() string) {
 			"--log-format=json",
 			"--health-probe-bind-address=" + addr,
 			"--metrics-bind-address=0",
-		}, &bytes.Buffer{}, &logs, noCluster)
+		}, &bytes.Buffer{}, &logs, cluster)
 	}()
 
 	stop = func() string {
@@ -94,6 +98,18 @@ func startManager(t *testing.T) (addr string, stop func() string) {
 		return logs.String()
 	}
 	return addr, stop
+}
+
+// startEnvtest starts an envtest API server until the test ends, and returns
+// how to reach it, as the manager asks for its configuration.
+func startEnvtest(t *testing.T) func() (*rest.Config, error) {
+	t.Helper()
+	cfg, stop, err := testenv.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(stop)
+	return func() (*rest.Config, error) { return cfg, nil }
 }
 
 func freeAddress(t *testing.T) string {
