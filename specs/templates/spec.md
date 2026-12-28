@@ -1,5 +1,6 @@
 ---
 status: draft          # draft → in-progress → done
+size: cog              # dinghy, sloop, cog, frigate or galleon: knowledge/conventions/sizes.md
 ---
 
 # NNNN — Feature name

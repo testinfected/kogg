@@ -1,5 +1,6 @@
 ---
 status: done    # draft → in-progress → done
+size: frigate   # dinghy, sloop, cog, frigate or galleon
 ---
 
 # 0001 — Application components

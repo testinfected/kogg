@@ -1,5 +1,6 @@
 ---
 status: draft    # draft → in-progress → done
+size: cog        # dinghy, sloop, cog, frigate or galleon
 ---
 
 # 0007 — Startup failures

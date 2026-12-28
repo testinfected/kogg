@@ -4,8 +4,8 @@
 
 Every step follows the step rules of ADR-0002 and meets the definition of
 done in `knowledge/conventions/definition-of-done.md`. Its size follows
-`knowledge/conventions/step-sizes.md`: an XL step is split into sub-steps
-before it starts.
+`knowledge/conventions/sizes.md`: an XL step is split into sub-steps before
+it starts, and the points of the steps check the ship size of the spec.
 
 ## Decisions to make
 

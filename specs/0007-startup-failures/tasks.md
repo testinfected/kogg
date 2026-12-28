@@ -4,7 +4,7 @@
 
 Every step follows the step rules of ADR-0002 and meets the definition of
 done in `knowledge/conventions/definition-of-done.md`, and is sized as
-`knowledge/conventions/step-sizes.md` says. In this spec, also:
+`knowledge/conventions/sizes.md` says. In this spec, also:
 
 - **Outside-in:** a step starts by removing the `@wip` tag from the
   scenarios it covers and running them, then goes down through the envtest

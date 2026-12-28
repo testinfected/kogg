@@ -1,5 +1,6 @@
 ---
 status: done    # draft → in-progress → done
+size: cog       # dinghy, sloop, cog, frigate or galleon
 ---
 
 # 0002 — Application status

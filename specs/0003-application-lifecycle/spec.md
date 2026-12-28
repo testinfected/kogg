@@ -1,5 +1,6 @@
 ---
 status: done    # draft → in-progress → done
+size: sloop     # dinghy, sloop, cog, frigate or galleon
 ---
 
 # 0003 — Application lifecycle

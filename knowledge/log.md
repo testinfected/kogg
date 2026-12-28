@@ -2,6 +2,8 @@
 
 ## 2026-12-28
 
+* **Update** [2026-12-28T02:23:53Z]: Updated concept `conventions/sizes.md`. — Renamed from step-sizes: features get ship sizes, checked against the points of their steps.
+
 * **Update** [2026-12-28T01:39:50Z]: Updated concept `conventions/step-sizes.md`. — Spell sub-steps as ADR-0002 does.
 
 * **Creation** [2026-12-28T01:38:44Z]: Documented concept `conventions/step-sizes.md` (Step sizes). — Steps get a size from spec 0007 on; the done specs were sized afterwards, from their commits.

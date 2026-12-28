@@ -22,9 +22,9 @@ The scope as a user sees it, in a few features.
 
 The specs of the milestone, in the order they are built.
 
-| Spec | Value delivered | Depends on | Status |
-| --- | --- | --- | --- |
-| `NNNN-slug` | … | — | to write |
+| Spec | Value delivered | Depends on | Size | Status |
+| --- | --- | --- | --- | --- |
+| `NNNN-slug` | … | — | cog | to write |
 
 ## Release points
 
