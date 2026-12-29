@@ -26,11 +26,18 @@ kd exec deploy/web -- curl -s http://api
 
 ```sh
 kd apply -f examples/2-greeter.yaml
-kd get pods
+kd get application greeter -o jsonpath='{range .status.components[*]}{.name}: {.message}{"\n"}{end}'
 ```
 
 The pod can't start: it takes variables from a ConfigMap and a Secret that
-don't exist yet. Create them, and it starts by itself after a few seconds:
+don't exist yet. After a few seconds, the component says which one it misses
+first, without reading its pods:
+
+```text
+greeter: 0 of 1 replicas ready: ConfigMap "greeter" not found
+```
+
+Create them, and it starts by itself after a few seconds, its message gone:
 
 ```sh
 kd apply -f examples/2-greeter-settings.yaml

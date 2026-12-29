@@ -3,7 +3,6 @@ Feature: Report why pods don't start
   what is missing, or what keeps its pods from being created, scheduled or
   pulled.
 
-  @wip
   Scenario: A component whose Secret doesn't exist says so, until it exists
     When the application developer applies the Application:
       """yaml
@@ -36,7 +35,6 @@ Feature: Report why pods don't start
       | name | ready | message |
       | api  | true  |         |
 
-  @wip
   Scenario Outline: A component says which ConfigMap or key is missing
     Given the Secret "database" with:
       | key      | value  |

@@ -51,6 +51,28 @@ func TestDeploymentNotReadySaysTheImageOfItsPodsCantBePulled(t *testing.T) {
 	}
 }
 
+func TestDeploymentNotReadySaysWhatItsPodsMiss(t *testing.T) {
+	// What the kubelet says, and what Kogg says in its place; a wording Kogg
+	// doesn't recognise is quoted as is.
+	for said, cause := range map[string]string{
+		`secret "database" not found`:                                      `Secret "database" not found`,
+		`configmap "settings" not found`:                                   `ConfigMap "settings" not found`,
+		`couldn't find key username in Secret default/database`:            `key "username" not found in Secret "database"`,
+		`couldn't find key color in ConfigMap default/settings-1`:          `key "color" not found in ConfigMap "settings-1"`,
+		`failed to sync secret cache: timed out waiting for the condition`: `failed to sync secret cache: timed out waiting for the condition`,
+	} {
+		t.Run(said, func(t *testing.T) {
+			g := NewWithT(t)
+			pod := Mint(APod.ThatHas(Containers, AListOf(
+				AContainer.ThatHas(WaitingReason, "CreateContainerConfigError").AndHas(WaitingMessage, said))))
+
+			inspection := inspect.Deployment(Mint(ADeployment.ThatHas(Available, 0)), pod)
+
+			g.Expect(inspection.Message).To(Equal("0 of 1 replicas ready: " + cause))
+		})
+	}
+}
+
 func TestDeploymentNotReadyGivesNoCauseWhenItsPodsAreFine(t *testing.T) {
 	for name, pod := range map[string]Order[core.Pod]{
 		"running":       APod,

@@ -32,7 +32,7 @@ done in `knowledge/conventions/definition-of-done.md`, and is sized as
 | --- | --- | --- | --- |
 | 0 | Task breakdown | XS | done |
 | 1 | Walking skeleton: an image that can't be pulled | XL | done |
-| 2 | A missing Secret, ConfigMap or key | S | todo |
+| 2 | A missing Secret, ConfigMap or key | S | done |
 | 3 | Pods that can't be scheduled or created | M | todo |
 | 4 | Containers that fail | M | todo |
 | 5 | Only the pods of the latest change | M | todo |
@@ -116,12 +116,19 @@ The causes that spec `0004` made possible, rewritten in Kogg's words.
     `2-greeter.yaml` before its settings exist.
 - **Depends on:** step 1.
 - **Done when:**
-  - [ ] Both scenarios pass, and are no longer tagged `@wip`.
-  - [ ] Unit tests cover a missing Secret, ConfigMap and key, and a wording
+  - [x] Both scenarios pass, and are no longer tagged `@wip`.
+  - [x] Unit tests cover a missing Secret, ConfigMap and key, and a wording
     Kogg doesn't recognise.
-  - [ ] The example shows the message on Kind, then none once its settings
+  - [x] The example shows the message on Kind, then none once its settings
     exist.
-  - [ ] `just ci` passes.
+  - [x] `just ci` passes.
+- **As built:** the rewrites are a table of patterns and replacements,
+  tried in order, the first that recognises the message winning. The key of
+  a Secret and of a ConfigMap share one, as the kubelet spells their kind as
+  Kogg does; the namespace it adds is dropped. The message of the container
+  status carries no `Error:` prefix, which only the event adds. The kubelet
+  stops at the first value it can't resolve, so the example names its
+  ConfigMap, which comes first.
 
 ## Step 3 — Pods that can't be scheduled or created
 
@@ -205,6 +212,8 @@ may hide the cause of the new ones, or give one of their own.
     answered; the spec, plan and fixtures describe what was built.
   - **Knowledge:** ADR-0020 and ADR-0021 are accepted; what we learned goes into
     the bundle, such as the wordings of the kubelet.
+  - **Examples:** the README of `examples/` names the release its examples
+    run on, which shows the causes of this spec.
 - **Depends on:** steps 1 to 5.
 - **Done when:**
   - [ ] No scenario of the spec is tagged `@wip`, and `just ci` passes on

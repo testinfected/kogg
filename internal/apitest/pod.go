@@ -61,6 +61,9 @@ var (
 	// WaitingReason is why the container waits to run, such as
 	// ErrImagePull. It runs when there is none.
 	WaitingReason = mint.NewAttribute[Container, string]()
+	// WaitingMessage is what the kubelet says of why the container waits,
+	// such as `secret "database" not found`. There is none by default.
+	WaitingMessage = mint.NewAttribute[Container, string]()
 )
 
 // AContainer mints a container named web that runs nginx, unless told
@@ -68,16 +71,23 @@ var (
 var AContainer = mint.A(func(f *mint.Facts[Container]) Container {
 	image := f.Get(ContainerImage, "nginx:1.27")
 	return Container{
-		Spec:   core.Container{Name: "web", Image: image},
-		Status: core.ContainerStatus{Name: "web", Image: image, State: stateOf(f.Get(WaitingReason, ""))},
+		Spec: core.Container{Name: "web", Image: image},
+		Status: core.ContainerStatus{
+			Name:  "web",
+			Image: image,
+			State: stateOf(f.Get(WaitingReason, ""), f.Get(WaitingMessage, "")),
+		},
 	}
 })
 
-// stateOf returns the state of a container that waits for that reason, or
-// that runs when there is no reason.
-func stateOf(reason string) core.ContainerState {
+// stateOf returns the state of a container that waits for that reason, with
+// the kubelet's message, or that runs when there is no reason.
+func stateOf(reason, message string) core.ContainerState {
 	if reason == "" {
 		return core.ContainerState{Running: &core.ContainerStateRunning{}}
 	}
-	return core.ContainerState{Waiting: &core.ContainerStateWaiting{Reason: reason}}
+	return core.ContainerState{Waiting: &core.ContainerStateWaiting{
+		Reason:  reason,
+		Message: message,
+	}}
 }
