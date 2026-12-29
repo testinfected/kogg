@@ -3,8 +3,9 @@ type: Decision
 title: "ADR-0021: Inspect each kind of Kubernetes resource"
 description: "The package internal/inspect gives the health and the observations of each kind of Kubernetes resource Kogg creates, one function per kind over plain Kubernetes objects, knowing nothing of Kogg's API, so built-in types, components defined in CUE and a kogg CLI share it; a component's details become observations."
 tags: [adr, status, health, packages]
-generated: { by: agent/mcp, at: "2026-12-28T18:02:02Z" }
-status: draft
+generated: { by: agent/mcp, at: "2026-12-29T21:25:05Z" }
+status: stable
+decided: "2026-12-29"
 ---
 
 ## Context

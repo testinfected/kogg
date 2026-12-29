@@ -2,8 +2,12 @@
 
 ## 2026-12-29
 
+* **Update** [2026-12-29T21:36:52Z]: Updated concept `reference/kubernetes-api-behaviour.md`. — Quote the message of ImagePullBackOff without a trailing space.
+* **Update** [2026-12-29T21:26:07Z]: Updated concept `project/overview.md`. — Spec 0007 is done on main: a component that doesn't run says why in its status; no release has it yet.
+* **Update** [2026-12-29T21:25:35Z]: Updated concept `reference/kubernetes-api-behaviour.md`. — Add what spec 0007 taught: the wordings of the kubelet, containerd and the scheduler, where each version shows a container's end, and how to find the pods of a Deployment's latest change.
+* **Update** [2026-12-29T21:25:05Z]: Updated concept `decisions/0021-inspect-each-kind-of-resource.md`. — Accepted, as spec 0007 closes: internal/inspect gives the health and observations of Deployments and Services.
+* **Update** [2026-12-29T21:25:05Z]: Updated concept `decisions/0020-read-pods-through-a-filtered-cache.md`. — Accepted, as spec 0007 closes: the cache holds only the pods and ReplicaSets labelled kogg.io/component.
 * **Update** [2026-12-29T20:41:38Z]: Updated concept `conventions/repository.md`. — Add octocov and gocloc, run by just coverage and just stats, and .octocov.yml; list the ReplicaSet recipe and the states that take orders.
-
 * **Update** [2026-12-29T00:27:05Z]: Updated concept `conventions/repository.md`. — Tests nest recipes in mint: f.Mint, AListOf and TheSame; APod and AContainer in apitest (spec 0007, sub-step 1.4)
 
 ## 2026-12-28

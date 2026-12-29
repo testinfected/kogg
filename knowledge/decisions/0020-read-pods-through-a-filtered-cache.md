@@ -3,8 +3,9 @@ type: Decision
 title: "ADR-0020: Read pods through a cache of what Kogg labels"
 description: "Kogg reads the pods and ReplicaSets of its components, only to report why they don't run, from a cache that holds only the objects labelled kogg.io/component, and never writes them."
 tags: [adr, reconciliation, cache, status]
-generated: { by: agent/mcp, at: "2026-12-27T23:54:29Z" }
-status: draft
+generated: { by: agent/mcp, at: "2026-12-29T21:25:05Z" }
+status: stable
+decided: "2026-12-29"
 ---
 
 ## Context

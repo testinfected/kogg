@@ -38,7 +38,7 @@ done in `knowledge/conventions/definition-of-done.md`, and is sized as
 | 5 | Only the pods of the latest change | M | done |
 | 6 | Why an image can't be pulled | S | done |
 | 7 | One cause among several pods | S | done |
-| 8 | Close the feature | S | todo |
+| 8 | Close the feature | S | done |
 
 ## Step 1 — Walking skeleton: an image that can't be pulled
 
@@ -305,17 +305,28 @@ reconcile.
   - **Knowledge:** ADR-0020 and ADR-0021 are accepted; what we learned goes into
     the bundle, such as the wordings of the kubelet.
   - **Examples:** the README of `examples/` names the release its examples
-    run on, which shows the causes of this spec.
+    run on, which shows the causes of this spec, in the commit of that
+    release.
 - **Depends on:** steps 1 to 7.
 - **Done when:**
-  - [ ] No scenario of the spec is tagged `@wip`, and `just ci` passes on
+  - [x] No scenario of the spec is tagged `@wip`, and `just ci` passes on
     fresh clusters.
-  - [ ] By hand on the Kind cluster: each example that fails shows its
+  - [x] By hand on the Kind cluster: each example that fails shows its
     cause, and the manager's memory doesn't grow with pods of other
     namespaces.
-  - [ ] After the acceptance tests, the manager logs no reconcile error
+  - [x] After the acceptance tests, the manager logs no reconcile error
     that repeats.
-  - [ ] The bundle is current, and `just lint` passes.
+  - [x] The bundle is current, and `just lint` passes.
+- **As built:** reading the spec against the code found that the earliest
+  cause among pods wasn't picked, which became step 7. On Kind, `greeter`,
+  `catalog` once broken and `thumbnails` gave their causes as the README of
+  `examples/` says, and `search` is ready between its restarts. 500 pending
+  pods without Kogg's labels in another namespace left the manager's heap
+  where it was, about 11 MiB, while 500 labelled ones added about 3.6 MiB.
+  After the 77 scenarios, the manager logged no error at all. The README of
+  `examples/` names its release in the commit of the release, as for spec
+  `0004`: naming `v0.2.0-alpha.2` before its tag would send readers to a
+  release that doesn't exist.
 
 An alpha release comes next, `v0.2.0-alpha.2`, as M2 plans one after each
 spec. It is a commit and a tag of its own, when the user asks for it.

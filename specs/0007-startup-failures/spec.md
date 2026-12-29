@@ -1,5 +1,5 @@
 ---
-status: in-progress    # draft → in-progress → done
+status: done           # draft → in-progress → done
 size: cog              # dinghy, sloop, cog, frigate or galleon
 ---
 
@@ -68,7 +68,10 @@ status:
   of pods or namespaces.
 - **One cause for each component,** the earliest in the order of the table:
   a pod that can't be scheduled is further from running than one whose
-  image can't be pulled. Several pods with the same cause give it once.
+  image can't be pulled. Several pods with the same cause give it once, and
+  among pods whose causes come at the same place, such as two exit codes,
+  the first pod by name gives it, so that the message doesn't change with
+  the order in which Kubernetes lists the pods.
 - **Only the pods of the latest change count,** as for the replicas that are
   ready (spec `0002`): while a change can't roll out, the cause is that of
   its new pods, and the old pods that still run say nothing.

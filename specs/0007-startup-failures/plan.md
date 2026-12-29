@@ -73,7 +73,7 @@ cause. `Status` takes the pods:
 
 ```go
 func Status(c v1alpha1.Component, deployment *apps.Deployment,
-    pods []core.Pod) v1alpha1.ComponentStatus
+    service *core.Service, pods ...core.Pod) v1alpha1.ComponentStatus
 ```
 
 Each pod that isn't ready gives the first cause that applies, in this order;
@@ -101,13 +101,16 @@ among equals, so the message doesn't change with the order of the list:
   is still starting.
 - **A message of Kubernetes that Kogg doesn't recognise** is quoted as it
   is, rather than lost: the kubelet and the container runtime word them,
-  not the API. The unit tests pin the wordings seen on Kind.
+  not the API. The unit tests pin the wordings seen on Kind. An image that
+  can't be pulled is the exception: its message names addresses and
+  servers, too long to quote, so the image alone is given.
+- **Each cause has its rank,** its place in the table, so that the
+  component takes the lowest among its pods, after sorting them by name.
 
 ### Watches and cache
 
 Following
-[ADR-0020](../../knowledge/decisions/0020-read-pods-through-a-filtered-cache.md),
-proposed:
+[ADR-0020](../../knowledge/decisions/0020-read-pods-through-a-filtered-cache.md):
 
 - **The cache** of the manager holds only the pods and ReplicaSets labelled
   `kogg.io/component`, set with `cache.Options.ByObject` by
@@ -200,9 +203,8 @@ Relies on:
 Extracted from this plan:
 
 - [ADR-0020](../../knowledge/decisions/0020-read-pods-through-a-filtered-cache.md),
-  proposed: read pods and ReplicaSets through a cache of what Kogg labels.
-  To accept when the feature is closed.
+  accepted when the feature closed: read pods and ReplicaSets through a
+  cache of what Kogg labels.
 - [ADR-0021](../../knowledge/decisions/0021-inspect-each-kind-of-resource.md),
-  proposed: inspect each kind of Kubernetes resource in `internal/inspect`,
-  for its health and its observations. To accept when the feature is
-  closed.
+  accepted when the feature closed: inspect each kind of Kubernetes
+  resource in `internal/inspect`, for its health and its observations.

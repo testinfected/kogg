@@ -1,9 +1,9 @@
 ---
 type: Fact
 title: Kubernetes API behaviour Kogg relies on
-description: "What building Kogg taught about the Kubernetes API that its documentation doesn't make obvious: CEL rules in a CRD schema, and server-side apply with values Kubernetes stores in a form of its own."
-tags: [kubernetes, crd, cel, server-side-apply]
-generated: { by: agent/mcp, at: "2026-12-27T23:09:19Z" }
+description: "What building Kogg taught about the Kubernetes API that its documentation doesn't make obvious: CEL rules in a CRD schema, server-side apply with values Kubernetes stores in a form of its own, and how pods, containers and Deployments say why they don't run."
+tags: [kubernetes, crd, cel, server-side-apply, pods, kubelet]
+generated: { by: agent/mcp, at: "2026-12-29T21:36:52Z" }
 status: stable
 ---
 
@@ -57,3 +57,45 @@ Kogg writes its resources with server-side apply
   not `CrashLoopBackOff`.
 - **A pod whose Secret or ConfigMap is missing** waits, and the kubelet
   starts it by itself once it exists, about 12 seconds later when tried.
+- **Where a container's end shows depends on the version.** Kubernetes 1.37
+  keeps a container that ended in its current state, `terminated`, until
+  it is restarted. Older versions show it waiting with `CrashLoopBackOff`,
+  its end in its last state. A running container's last state is an end
+  that is over, and says nothing of now.
+- **A command that can't start** waits with `RunContainerError` or
+  `CreateContainerError`, or ends with `StartError`, exit code 128, which
+  must be checked before the exit code. The runtime's message ends with
+  what matters, from `error during container init:` on.
+
+## Why pods don't run
+
+Spec `0007` reads these, through
+[ADR-0020](../decisions/0020-read-pods-through-a-filtered-cache.md). The
+kubelet, the container runtime and the scheduler word them, not the API, so
+they may change between versions.
+
+- **The message of a container status has no `Error:` prefix,** which only
+  its event adds. A missing Secret reads `secret "x" not found`, a missing
+  key `couldn't find key k in Secret ns/x`, ConfigMaps alike. The kubelet
+  stops at the first value it can't resolve.
+- **An image that can't be pulled** waits with `ErrImagePull`, then
+  `ImagePullBackOff`, whose message is `Back-off pulling image "…":
+  ErrImagePull:` followed by containerd's. A tag that doesn't exist ends
+  with `: not found`, a registry that doesn't resolve with `no such host`.
+  A registry answers alike for an image that doesn't exist and one it
+  refuses, as ghcr.io does with `403 Forbidden`. CRI-O words them
+  otherwise.
+- **The scheduler's message** ends with advice on preemption, from
+  `preemption:` on, which depends on the cluster rather than on the cause.
+- **Pods the cluster refuses,** such as by a quota, show only in the
+  Deployment's condition `ReplicaFailure`, reason `FailedCreate`, whose
+  message starts with `pods "…" is forbidden:` and the name of a pod that
+  changes on each try.
+- **The pods of a Deployment's latest change** are those whose label
+  `pod-template-hash` is that of the ReplicaSet the Deployment controls
+  with its revision, the annotation `deployment.kubernetes.io/revision`.
+  While the Deployment's generation is unseen, that ReplicaSet may not
+  exist yet. A Deployment deleted and created again under the same name has
+  a new UID, and ReplicaSets of the old one may still be listed.
+- **The cache lists pods in no order of their own:** anything picked among
+  them needs an order, or the status may change at each reconcile.
