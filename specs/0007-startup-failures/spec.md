@@ -83,6 +83,9 @@ status:
   Secret may be created, a node may free memory, and the pods then start by
   themselves. The Application is not ready, and not reconciling once its
   latest change has rolled out.
+- **The Ready condition names the components that are not ready,** as in
+  `Components not ready: api`, without their causes: the components give
+  them, and the condition stays short whatever their number.
 
 ### Causes
 
@@ -92,7 +95,7 @@ In the order that picks one cause for a component:
 | --- | --- |
 | The ReplicaSet can't create pods, such as when a quota refuses them | `pods can't be created:` and what Kubernetes says, as in `exceeded quota: no-pods, …` |
 | No node can run a pod | `pods can't be scheduled:` and what Kubernetes says, as in `0/1 nodes are available: 1 Insufficient memory` |
-| The image can't be pulled | `image "registry.example.com/api:2.0" can't be pulled` |
+| The image can't be pulled | `image "registry.example.com/api:2.0" can't be pulled`, then why when Kubernetes says it: `: not found`, `: registry unreachable`, or `: not found, or access refused`, as a registry answers alike for an image that doesn't exist and one it refuses |
 | A Secret or a ConfigMap doesn't exist | `Secret "database" not found`, or `ConfigMap "settings" not found` |
 | A key doesn't exist | `key "password" not found in Secret "database"`, or in a ConfigMap |
 | The command can't start | `the container can't start:` and what Kubernetes says, as in `exec: "/bin/api": stat /bin/api: no such file or directory` |
@@ -130,16 +133,11 @@ In the order that picks one cause for a component:
   only one, and `kubectl describe` shows the message.
 - The causes of the component types to come, such as a volume that can't be
   bound for `stateful`, or a task that fails: each type's spec adds its own.
+- The wordings of container runtimes other than containerd, such as CRI-O:
+  Kogg reads containerd's, which Kind and most clusters run. Another
+  runtime's wording gives the short form of a cause, such as `image "…"
+  can't be pulled`, until a later change reads it too.
 
 ## Open questions
 
-- **Why an image can't be pulled:** Kubernetes tells apart an image that
-  doesn't exist, a registry that refuses access and one it can't reach, but
-  in a long message that names its own addresses. The proposal is to give
-  only `can't be pulled`, which already points at the image, and leave the
-  rest to the events of the pods.
-- **The Ready condition:** its message names the components that are not
-  ready, as in `Components not ready: api`. Should it give their causes too,
-  for tools that show only the conditions, such as `kubectl wait`? The
-  proposal is no: the message would grow with each component, and the
-  components say it.
+- None for now.

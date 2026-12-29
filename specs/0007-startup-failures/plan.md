@@ -84,7 +84,7 @@ among equals, so the message doesn't change with the order of the list:
 | --- | --- | --- |
 | Pods can't be created | Deployment: condition `ReplicaFailure` | `pods can't be created:` and the message, without `pods "…" is forbidden:` |
 | Pods can't be scheduled | Pod: condition `PodScheduled` false, reason `Unschedulable` | `pods can't be scheduled:` and the message, up to `. preemption:` |
-| Image can't be pulled | Container waiting: `ErrImagePull`, `ImagePullBackOff` or `InvalidImageName` | `image "…" can't be pulled`, with the image of the container |
+| Image can't be pulled | Container waiting: `ErrImagePull`, `ImagePullBackOff` or `InvalidImageName` | `image "…" can't be pulled`, with the image of the container, then why from the message, as containerd words it: ending with `: not found` gives `: not found`; `no such host`, `connection refused` or `i/o timeout` give `: registry unreachable`; `401 Unauthorized`, `403 Forbidden` or `pull access denied` give `: not found, or access refused`. Any other wording gives the image alone |
 | Secret, ConfigMap or key missing | Container waiting: `CreateContainerConfigError` | rewritten from the message: `secret "x" not found` gives `Secret "x" not found`, `couldn't find key k in Secret ns/x` gives `key "k" not found in Secret "x"`, and the same for ConfigMaps |
 | Command can't start | Container waiting: `RunContainerError` or `CreateContainerError`, or ended: `StartError` | `the container can't start:` and the message, from `error during container init:` on when it says so |
 | Memory | Container ended: `OOMKilled` | `the container goes over its memory limit, and is restarted` |

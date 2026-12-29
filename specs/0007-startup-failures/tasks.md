@@ -21,10 +21,10 @@ done in `knowledge/conventions/definition-of-done.md`, and is sized as
 
 | Decision | Proposal | Needed by |
 | --- | --- | --- |
-| Why an image can't be pulled | Open question of the [spec](spec.md#open-questions): only `can't be pulled`, the events of the pods say the rest | step 1 |
+| Why an image can't be pulled | Decided in the [spec](spec.md#causes): `can't be pulled` in step 1, then why, as containerd words it, in step 6 | step 6 |
 | How a scenario makes the cluster refuse pods | A `ResourceQuota` of zero pods in the namespace of the scenario | step 3 |
 | How long a scenario waits for a container that fails | The harness's usual wait: the first exit and the first `OOMKilled` come within seconds, before the back-off grows | step 4 |
-| Whether the Ready condition gives the causes | Open question of the [spec](spec.md#open-questions): no, the components say them | step 6 |
+| Whether the Ready condition gives the causes | Decided in the [spec](spec.md#rules): no, the components say them | step 7 |
 
 ## Steps
 
@@ -36,7 +36,8 @@ done in `knowledge/conventions/definition-of-done.md`, and is sized as
 | 3 | Pods that can't be scheduled or created | M | done |
 | 4 | Containers that fail | M | done |
 | 5 | Only the pods of the latest change | M | done |
-| 6 | Close the feature | S | todo |
+| 6 | Why an image can't be pulled | S | todo |
+| 7 | Close the feature | S | todo |
 
 ## Step 1 — Walking skeleton: an image that can't be pulled
 
@@ -234,7 +235,33 @@ may hide the cause of the new ones, or give one of their own.
   states that take orders: `OwnedBy` for a ReplicaSet, `MadeBy` for a pod,
   with `Superseded`, `OfAnOlderChange`, `Recreated` and `Unrevised`.
 
-## Step 6 — Close the feature
+## Step 6 — Why an image can't be pulled
+
+Until now, an image that can't be pulled gives only `can't be pulled`,
+whether the image doesn't exist, the registry refuses it or can't be
+reached.
+
+- **Covers:** the cause *The image can't be pulled* of the
+  [spec](spec.md#causes), with why; the scenarios that name an image of
+  `registry.invalid` in
+  [`report-why-pods-dont-start.feature`](fixtures/report-why-pods-dont-start.feature)
+  change with it.
+- **Changes:**
+  - **`inspect`:** the waiting message of a container whose image can't be
+    pulled is rewritten, as containerd words it, into `not found`,
+    `registry unreachable`, or `not found, or access refused`; any other
+    wording gives the image alone. The README of `examples/` shows no image
+    that can't be pulled, so it doesn't change.
+- **Depends on:** step 1.
+- **Done when:**
+  - [ ] The scenarios pass with `registry unreachable` on both versions of
+    `just ci`: `registry.invalid` resolves nowhere, without the cluster
+    pulling from the internet.
+  - [ ] Unit tests cover each wording, with the message as Kind gave it, and
+    a wording Kogg doesn't recognise.
+  - [ ] `just ci` passes.
+
+## Step 7 — Close the feature
 
 - **Covers:** the spec as a whole.
 - **Changes:**
@@ -245,7 +272,7 @@ may hide the cause of the new ones, or give one of their own.
     the bundle, such as the wordings of the kubelet.
   - **Examples:** the README of `examples/` names the release its examples
     run on, which shows the causes of this spec.
-- **Depends on:** steps 1 to 5.
+- **Depends on:** steps 1 to 6.
 - **Done when:**
   - [ ] No scenario of the spec is tagged `@wip`, and `just ci` passes on
     fresh clusters.
