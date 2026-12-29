@@ -1,6 +1,7 @@
 package inspect
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
@@ -9,58 +10,100 @@ import (
 	core "k8s.io/api/core/v1"
 )
 
-// causeOf says why the pods don't run: the cause of the first pod that has
-// one, or none.
-func causeOf(pods []core.Pod) string {
-	for _, p := range pods {
-		if cause := podCause(p); cause != "" {
-			return cause
-		}
-	}
-	return ""
+// cause is why pods don't run, in Kogg's words, with its rank: the lower,
+// the further the pods are from running. Its zero value is no cause.
+type cause struct {
+	rank rank
+	says string
 }
 
-// podCause says why the pod doesn't run: that no node can run it, or else the
-// cause of its first container that has one, or none.
-func podCause(p core.Pod) string {
-	if cause := schedulingCause(p.Status); cause != "" {
-		return cause
+// rank is the place of a cause in the order of the causes, from the one
+// furthest from running.
+type rank int
+
+// The ranks of the causes of pods, in their order.
+const (
+	schedulingRank rank = iota
+	imagePullRank
+	settingsRank
+	startRank
+	memoryRank
+	exitRank
+	readinessRank
+)
+
+// found tells whether there is a cause.
+func (c cause) found() bool {
+	return c.says != ""
+}
+
+// byRank orders causes by their rank.
+func byRank(a, b cause) int {
+	return cmp.Compare(a.rank, b.rank)
+}
+
+// causeOf says why the pods don't run: the earliest of their causes, that of
+// the first pod by name among equals, so that it doesn't change with the
+// order of pods, or none.
+func causeOf(pods []core.Pod) string {
+	causes := causesOf(slices.SortedFunc(slices.Values(pods), byName))
+	if len(causes) == 0 {
+		return ""
 	}
+	return slices.MinFunc(causes, byRank).says
+}
+
+// byName orders pods by their name.
+func byName(a, b core.Pod) int {
+	return strings.Compare(a.Name, b.Name)
+}
+
+// causesOf returns the causes of each pod, in the order of pods.
+func causesOf(pods []core.Pod) []cause {
+	var causes []cause
+	for _, p := range pods {
+		causes = append(causes, podCauses(p)...)
+	}
+	return causes
+}
+
+// podCauses returns why the pod doesn't run: that no node can run it, and
+// the cause of each container that has one.
+func podCauses(p core.Pod) []cause {
+	causes := []cause{schedulingCause(p.Status)}
 	for _, status := range p.Status.ContainerStatuses {
-		if cause := containerCause(status); cause != "" {
-			return cause
-		}
+		causes = append(causes, containerCause(status))
 	}
-	return ""
+	return slices.DeleteFunc(causes, func(c cause) bool { return !c.found() })
 }
 
 // containerCause says why the container doesn't run as it should: what it
 // waits for, or that it runs without being ready, or why it ended, or gives
 // no cause.
-func containerCause(status core.ContainerStatus) string {
-	if cause := waitingCause(status); cause != "" {
-		return cause
+func containerCause(status core.ContainerStatus) cause {
+	if c := waitingCause(status); c.found() {
+		return c
 	}
-	if cause := runningCause(status); cause != "" {
-		return cause
+	if c := runningCause(status); c.found() {
+		return c
 	}
 	return endedCause(status)
 }
 
 // endedCause says why the container ended, and that it is restarted, or
 // gives no cause when it hasn't ended.
-func endedCause(status core.ContainerStatus) string {
+func endedCause(status core.ContainerStatus) cause {
 	ended := endOf(status)
 	if ended == nil {
-		return ""
+		return cause{}
 	}
 	if failedToStart(ended) {
-		return startFailure(ended.Message)
+		return cause{startRank, startFailure(ended.Message)}
 	}
 	if outOfMemory(ended) {
-		return "the container goes over its memory limit, and is restarted"
+		return cause{memoryRank, "the container goes over its memory limit, and is restarted"}
 	}
-	return fmt.Sprintf("the container exits with code %d, and is restarted", ended.ExitCode)
+	return cause{exitRank, fmt.Sprintf("the container exits with code %d, and is restarted", ended.ExitCode)}
 }
 
 // endOf returns how the container ended: its state, as Kubernetes 1.37 shows
@@ -97,11 +140,11 @@ func outOfMemory(ended *core.ContainerStateTerminated) bool {
 
 // runningCause says that the container runs but its readiness probe fails,
 // or gives no cause.
-func runningCause(status core.ContainerStatus) string {
+func runningCause(status core.ContainerStatus) cause {
 	if failsReadiness(status) {
-		return "its readiness probe fails"
+		return cause{readinessRank, "its readiness probe fails"}
 	}
-	return ""
+	return cause{}
 }
 
 // failsReadiness tells whether the container runs without being ready.
@@ -112,12 +155,12 @@ func failsReadiness(status core.ContainerStatus) bool {
 // schedulingCause says that no node can run the pod, in the scheduler's
 // words without its advice on preemption, or gives no cause when the pod is
 // scheduled or waits to be.
-func schedulingCause(status core.PodStatus) string {
-	cause := withoutPreemptionAdvice(schedulerMessage(status))
-	if cause == "" {
-		return ""
+func schedulingCause(status core.PodStatus) cause {
+	said := withoutPreemptionAdvice(schedulerMessage(status))
+	if said == "" {
+		return cause{}
 	}
-	return fmt.Sprintf("pods can't be scheduled: %s", cause)
+	return cause{schedulingRank, fmt.Sprintf("pods can't be scheduled: %s", said)}
 }
 
 // withoutPreemptionAdvice returns what the scheduler says up to its advice
@@ -145,21 +188,21 @@ func unschedulable(condition core.PodCondition) bool {
 
 // waitingCause says why the container waits to run, when it waits for
 // something wrong, or gives no cause.
-func waitingCause(status core.ContainerStatus) string {
+func waitingCause(status core.ContainerStatus) cause {
 	waiting := status.State.Waiting
 	if waiting == nil {
-		return ""
+		return cause{}
 	}
 	if cantPullImage(waiting.Reason) {
-		return imagePullFailure(status.Image, waiting.Message)
+		return cause{imagePullRank, imagePullFailure(status.Image, waiting.Message)}
 	}
 	if misconfigured(waiting.Reason) {
-		return misconfigurationFailure(waiting.Message)
+		return cause{settingsRank, misconfigurationFailure(waiting.Message)}
 	}
 	if cantStart(waiting.Reason) {
-		return startFailure(waiting.Message)
+		return cause{startRank, startFailure(waiting.Message)}
 	}
-	return ""
+	return cause{}
 }
 
 // cantPullImage tells whether a container that waits for that reason does

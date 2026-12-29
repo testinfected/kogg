@@ -244,6 +244,47 @@ func TestDeploymentNotReadyGivesTheCauseThatComesFirst(t *testing.T) {
 	}
 }
 
+func TestDeploymentNotReadyGivesTheCauseOfItsPodsThatComesFirst(t *testing.T) {
+	exits := func(code int32) Order[Container] {
+		return AContainer.ThatHas(EndReason, "Error").AndHas(ExitCode, code)
+	}
+	// The pods come in no order of their own, as the cache lists them: the
+	// earliest cause wins, then the first pod by name among equals, so that
+	// the message doesn't change with the order of the list.
+	for first, c := range map[string]struct {
+		pods  []Order[core.Pod]
+		cause string
+	}{
+		"scheduling before an image, whatever the pod": {
+			pods: []Order[core.Pod]{
+				APod.ThatHas(PodName, "web-a").AndHas(Containers, AListOf(
+					AContainer.ThatHas(ContainerImage, "registry.invalid/api:0.0.0").AndHas(WaitingReason, "ErrImagePull"))),
+				APod.ThatHas(PodName, "web-b").AndHas(Unschedulable, "0/1 nodes are available: 1 Insufficient memory."),
+			},
+			cause: "pods can't be scheduled: 0/1 nodes are available: 1 Insufficient memory.",
+		},
+		"the first pod by name among equals": {
+			pods: []Order[core.Pod]{
+				APod.ThatHas(PodName, "web-b").AndHas(Containers, AListOf(exits(4))),
+				APod.ThatHas(PodName, "web-a").AndHas(Containers, AListOf(exits(3))),
+			},
+			cause: "the container exits with code 3, and is restarted",
+		},
+	} {
+		t.Run(first, func(t *testing.T) {
+			g := NewWithT(t)
+			var pods []core.Pod
+			for _, pod := range c.pods {
+				pods = append(pods, Mint(pod))
+			}
+
+			inspection := inspect.Deployment(Mint(ADeployment.That(Wants, 2).AndHas(Available, 0)), pods...)
+
+			g.Expect(inspection.Message).To(Equal("0 of 2 replicas ready: " + c.cause))
+		})
+	}
+}
+
 func TestDeploymentNotReadyGivesNoCauseWhenItsPodsAreFine(t *testing.T) {
 	for name, pod := range map[string]Order[core.Pod]{
 		"running":       APod,

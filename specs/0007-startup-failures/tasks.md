@@ -24,7 +24,7 @@ done in `knowledge/conventions/definition-of-done.md`, and is sized as
 | Why an image can't be pulled | Decided in the [spec](spec.md#causes): `can't be pulled` in step 1, then why, as containerd words it, in step 6 | step 6 |
 | How a scenario makes the cluster refuse pods | A `ResourceQuota` of zero pods in the namespace of the scenario | step 3 |
 | How long a scenario waits for a container that fails | The harness's usual wait: the first exit and the first `OOMKilled` come within seconds, before the back-off grows | step 4 |
-| Whether the Ready condition gives the causes | Decided in the [spec](spec.md#rules): no, the components say them | step 7 |
+| Whether the Ready condition gives the causes | Decided in the [spec](spec.md#rules): no, the components say them | step 8 |
 
 ## Steps
 
@@ -37,7 +37,8 @@ done in `knowledge/conventions/definition-of-done.md`, and is sized as
 | 4 | Containers that fail | M | done |
 | 5 | Only the pods of the latest change | M | done |
 | 6 | Why an image can't be pulled | S | done |
-| 7 | Close the feature | S | todo |
+| 7 | One cause among several pods | S | done |
+| 8 | Close the feature | S | todo |
 
 ## Step 1 — Walking skeleton: an image that can't be pulled
 
@@ -268,7 +269,33 @@ reached.
   whether one does, and `rewrite` falls back on the message itself through
   it.
 
-## Step 7 — Close the feature
+## Step 7 — One cause among several pods
+
+Found while closing the feature: the component gave the cause of the first
+pod of the list that had one, not the earliest cause in the order of the
+[spec](spec.md#causes), and the cache lists pods in no order of their own,
+so two pods failing differently could make the message change at each
+reconcile.
+
+- **Covers:** the rule *One cause for each component* of the
+  [spec](spec.md#rules), across pods.
+- **Changes:**
+  - **`inspect`:** each cause has its rank in the order of the causes; the
+    component gives the earliest among its pods, the first pod by name
+    among equals.
+- **Depends on:** steps 1 to 6.
+- **Done when:**
+  - [x] Unit tests show that the earliest cause wins whatever the order of
+    the pods, and the first pod by name among equals. No scenario: Kind
+    can't make two pods of one component fail differently on purpose.
+  - [x] `just ci` passes.
+- **As built:** every function that says a cause returns a `cause`, its
+  words with its `rank`, whose zero value is no cause. `causeOf` sorts the
+  pods by name and takes the first cause of lowest rank, with
+  `slices.MinFunc`, which keeps the first among equals. Within a pod, the
+  causes of its scheduling and of each container compete the same way.
+
+## Step 8 — Close the feature
 
 - **Covers:** the spec as a whole.
 - **Changes:**
@@ -279,7 +306,7 @@ reached.
     the bundle, such as the wordings of the kubelet.
   - **Examples:** the README of `examples/` names the release its examples
     run on, which shows the causes of this spec.
-- **Depends on:** steps 1 to 6.
+- **Depends on:** steps 1 to 7.
 - **Done when:**
   - [ ] No scenario of the spec is tagged `@wip`, and `just ci` passes on
     fresh clusters.
