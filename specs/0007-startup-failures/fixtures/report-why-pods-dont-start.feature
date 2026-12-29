@@ -100,11 +100,22 @@ Feature: Report why pods don't start
     Then the component "api" of the Application "shop" is not ready, with a message containing "0 of 1 replicas ready: pods can't be created: "
     And the component "api" of the Application "shop" is not ready, with a message containing "exceeded quota"
 
-  @wip
   Scenario: While a change can't roll out, the component gives the cause of its new pods
-    Given the application developer applied the Application "shop" with the components:
-      | name | type      | image      |
-      | api  | stateless | nginx:1.27 |
+    Given the application developer applied the Application:
+      """yaml
+      apiVersion: kogg.io/v1alpha1
+      kind: Application
+      metadata:
+        name: shop
+      spec:
+        components:
+          - name: api
+            type: stateless
+            properties:
+              image: nginx:1.27
+              command: [sh, -c, "exit 3"]
+      """
+    And the component "api" of the Application "shop" is not ready, with a message containing "the container exits with code 3"
     When the application developer applies the Application "shop" with the components:
       | name | type      | image                      |
       | api  | stateless | registry.invalid/api:0.0.0 |

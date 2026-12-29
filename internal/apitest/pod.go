@@ -1,6 +1,7 @@
 package apitest
 
 import (
+	apps "k8s.io/api/apps/v1"
 	core "k8s.io/api/core/v1"
 
 	"github.com/testinfected/kogg/internal/mint"
@@ -17,15 +18,41 @@ var (
 	// pod, such as `0/1 nodes are available: 1 Insufficient memory.`. The
 	// pod is scheduled when there is none.
 	Unschedulable = mint.NewAttribute[core.Pod, string]()
+	// TemplateHash is the hash of the pod template the pod was made from,
+	// which its ReplicaSet gives it as the label pod-template-hash: it tells
+	// the change of the Deployment the pod belongs to. It takes the place of
+	// the hash of the ReplicaSet the pod is MadeBy, for a ReplicaSet a test
+	// makes itself.
+	TemplateHash = mint.NewAttribute[core.Pod, string]()
+	// madeBy is the ReplicaSet that made the pod.
+	madeBy = mint.NewAttribute[core.Pod, mint.Order[apps.ReplicaSet]]()
 )
 
-// APod mints a pod named web-1 of one container as AContainer mints it,
-// unless told otherwise.
+// MadeBy is the state of a pod made by the ReplicaSet of order rs, such as
+// mint.TheSame(replicaSet) for one the test minted: the pod has the hash of
+// its pod template. Unlike most states, it takes what it relates the pod
+// to.
+func MadeBy(rs mint.Order[apps.ReplicaSet]) mint.State[core.Pod] {
+	return func(o mint.Order[core.Pod]) mint.Order[core.Pod] {
+		return o.ThatHas(madeBy, rs)
+	}
+}
+
+// OfAnOlderChange is the state of a pod of an older change of its
+// Deployment, made by a ReplicaSet that is Superseded.
+var OfAnOlderChange mint.State[core.Pod] = func(o mint.Order[core.Pod]) mint.Order[core.Pod] {
+	return o.ThatIs(MadeBy(AReplicaSet.ThatIs(Superseded)))
+}
+
+// APod mints a pod named web-1 made by the ReplicaSet AReplicaSet mints, of
+// the latest change of its Deployment, of one container as AContainer mints
+// it, unless told otherwise.
 var APod = mint.A(func(f *mint.Facts[core.Pod]) core.Pod {
 	containers := f.Mint(Containers, mint.AListOf(AContainer))
 	return core.Pod{
 		Name:      f.Get(PodName, "web-1"),
 		Namespace: "default",
+		Labels:    templateLabels(templateHashOf(f)),
 		Spec:      core.PodSpec{Containers: specsOf(containers)},
 		Status: core.PodStatus{
 			Conditions:        scheduling(f.Get(Unschedulable, "")),
@@ -33,6 +60,22 @@ var APod = mint.A(func(f *mint.Facts[core.Pod]) core.Pod {
 		},
 	}
 })
+
+// templateHashOf returns the hash of the pod template of the pod of facts
+// f: the one the test gave, or else that of the ReplicaSet that made it,
+// AReplicaSet by default.
+func templateHashOf(f *mint.Facts[core.Pod]) string {
+	if f.Given(TemplateHash) {
+		return f.Get(TemplateHash, "")
+	}
+	return f.Mint(madeBy, AReplicaSet).Labels[apps.DefaultDeploymentUniqueLabelKey]
+}
+
+// templateLabels returns the label of a pod made from the template of
+// hash, which its ReplicaSet has too.
+func templateLabels(hash string) map[string]string {
+	return map[string]string{apps.DefaultDeploymentUniqueLabelKey: hash}
+}
 
 // scheduling returns the condition of a pod that no node can run, for the
 // reason the scheduler gives, or of a pod scheduled when there is none.

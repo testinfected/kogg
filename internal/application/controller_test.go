@@ -3,8 +3,10 @@ package application_test
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -351,9 +353,10 @@ func TestStatusSaysWhyThePodsDontRunWithoutTheApplicationBeingApplied(t *testing
 	app := shop(ns, AComponent)
 	NewWithT(t).Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	eventuallyReady(t, app, meta.ConditionFalse)
+	changed(t, app, "1")
 	settle(t, app)
 
-	run(t, ns, "web", Mint(APod.ThatHas(Containers, AListOf(
+	run(t, ns, "web", Mint(APod.ThatHas(TemplateHash, "1").AndHas(Containers, AListOf(
 		AContainer.ThatHas(ContainerImage, "registry.invalid/web:0.0.0").AndHas(WaitingReason, "ErrImagePull")))))
 
 	NewWithT(t).Eventually(func(g Gomega) {
@@ -368,8 +371,9 @@ func TestContainerThatEndsAgainWritesNoStatus(t *testing.T) {
 	app := shop(ns, AComponent)
 	NewWithT(t).Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	eventuallyReady(t, app, meta.ConditionFalse)
+	changed(t, app, "1")
 	settle(t, app)
-	run(t, ns, "web", Mint(APod.ThatHas(Containers, AListOf(
+	run(t, ns, "web", Mint(APod.ThatHas(TemplateHash, "1").AndHas(Containers, AListOf(
 		AContainer.ThatHas(EndReason, "Error").AndHas(ExitCode, 3).AndHas(Restarts, 1)))))
 	NewWithT(t).Eventually(func(g Gomega) {
 		g.Expect(k8s.Get(t.Context(), client.ObjectKeyFromObject(app), app)).To(Succeed())
@@ -395,6 +399,76 @@ func restart(t *testing.T, key client.ObjectKey) {
 		pod.Status.ContainerStatuses[i].RestartCount++
 	}
 	g.Expect(k8s.Status().Update(t.Context(), &pod)).To(Succeed())
+}
+
+func TestPodOfAnOlderChangeWritesNoStatus(t *testing.T) {
+	ns := newNamespace(t)
+	app := shop(ns, AComponent)
+	NewWithT(t).Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	eventuallyReady(t, app, meta.ConditionFalse)
+	changed(t, app, "old", "new")
+	settle(t, app)
+
+	run(t, ns, "web", Mint(APod.ThatHas(TemplateHash, "old").AndHas(Containers, AListOf(
+		AContainer.ThatHas(EndReason, "Error").AndHas(ExitCode, 3)))))
+
+	settle(t, app)
+}
+
+// changed writes what the Deployment controller would once the Deployment
+// web of app went through one change for each hash, the latest last, which
+// envtest doesn't do: a ReplicaSet of each change, at revisions 1, 2 and on,
+// and the Deployment at the latest revision, with one replica of each
+// change. It waits until the status of app says so: the rollout is done
+// after a single change, and has every replica updated after more.
+func changed(t *testing.T, app *v1alpha1.Application, hashes ...string) {
+	t.Helper()
+	g := NewWithT(t)
+	var deployment apps.Deployment
+	eventuallyGet(t, client.ObjectKey{Namespace: app.Namespace, Name: "web"}, &deployment)
+	for i, hash := range hashes {
+		g.Expect(k8s.Create(t.Context(), replicaSetOf(&deployment, hash, strconv.Itoa(i+1)))).To(Succeed())
+	}
+
+	revised := deployment.DeepCopy()
+	revised.Annotations = map[string]string{revisionAnnotation: strconv.Itoa(len(hashes))}
+	g.Expect(k8s.Patch(t.Context(), revised, client.MergeFrom(&deployment))).To(Succeed())
+	revised.Status = apps.DeploymentStatus{
+		ObservedGeneration: revised.Generation,
+		Replicas:           int32(len(hashes)),
+		UpdatedReplicas:    1,
+	}
+	g.Expect(k8s.Status().Update(t.Context(), revised)).To(Succeed())
+
+	g.Eventually(func(g Gomega) {
+		g.Expect(k8s.Get(t.Context(), client.ObjectKeyFromObject(app), app)).To(Succeed())
+		g.Expect(apimeta.FindStatusCondition(app.Status.Conditions, v1alpha1.ReconcilingCondition)).To(Or(
+			BeNil(), HaveValue(HaveField("Message", ContainSubstring("1 of 1 replicas updated")))),
+			"Reconciling condition of the Application")
+	}).WithTimeout(10 * time.Second).Should(Succeed())
+}
+
+// revisionAnnotation is where the Deployment controller writes the revision
+// of a Deployment and of each of its ReplicaSets.
+const revisionAnnotation = "deployment.kubernetes.io/revision"
+
+// replicaSetOf returns the ReplicaSet the Deployment controller would make
+// for the template of deployment of hash, at revision: owned by deployment,
+// with the labels of the template and the hash.
+func replicaSetOf(deployment *apps.Deployment, hash, revision string) *apps.ReplicaSet {
+	template := deployment.Spec.Template.DeepCopy()
+	template.Labels[apps.DefaultDeploymentUniqueLabelKey] = hash
+	return &apps.ReplicaSet{
+		Name:            deployment.Name + "-" + hash,
+		Namespace:       deployment.Namespace,
+		Labels:          template.Labels,
+		Annotations:     map[string]string{revisionAnnotation: revision},
+		OwnerReferences: []meta.OwnerReference{*meta.NewControllerRef(deployment, apps.SchemeGroupVersion.WithKind("Deployment"))},
+		Spec: apps.ReplicaSetSpec{
+			Selector: &meta.LabelSelector{MatchLabels: template.Labels},
+			Template: *template,
+		},
+	}
 }
 
 func TestApplicationIsReconcilingUntilItsComponentsHaveRolledOut(t *testing.T) {
@@ -1111,13 +1185,15 @@ func eventuallyStalled(t *testing.T, app *v1alpha1.Application, conflict string)
 }
 
 // run stands for the kubelet, which envtest doesn't run: it creates the pod
-// in namespace ns, labelled as a pod of the component of shop, then writes
-// its status.
+// in namespace ns, labelled as a pod of the component of shop besides its
+// own labels, then writes its status.
 func run(t *testing.T, ns, component string, pod core.Pod) {
 	t.Helper()
 	g := NewWithT(t)
 	pod.Namespace = ns
-	pod.Labels = map[string]string{v1alpha1.ApplicationLabel: "shop", v1alpha1.ComponentLabel: component}
+	labels := map[string]string{v1alpha1.ApplicationLabel: "shop", v1alpha1.ComponentLabel: component}
+	maps.Copy(labels, pod.Labels)
+	pod.Labels = labels
 	status := pod.Status
 	g.Expect(k8s.Create(t.Context(), &pod)).To(Succeed())
 	pod.Status = status

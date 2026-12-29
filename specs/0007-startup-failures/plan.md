@@ -42,7 +42,10 @@ condition `ReplicaFailure`, with the reason `FailedCreate`, carries the
 message of the API server, such as a quota that refuses them.
 
 A ready component needs none of it, and an unseen generation, whose latest
-ReplicaSet may not exist yet, gives no cause: the replicas say enough.
+ReplicaSet may not exist yet, gives no cause: the replicas say enough. Nor
+does a Deployment without a revision, or whose latest ReplicaSet isn't in
+the cache yet: Kogg can't tell which pods are of the latest change.
+`inspect.PodsOfLatestChange` picks them, so that a CLI could too.
 
 ### Finding the cause
 

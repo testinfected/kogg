@@ -35,7 +35,7 @@ done in `knowledge/conventions/definition-of-done.md`, and is sized as
 | 2 | A missing Secret, ConfigMap or key | S | done |
 | 3 | Pods that can't be scheduled or created | M | done |
 | 4 | Containers that fail | M | done |
-| 5 | Only the pods of the latest change | M | todo |
+| 5 | Only the pods of the latest change | M | done |
 | 6 | Close the feature | S | todo |
 
 ## Step 1 — Walking skeleton: an image that can't be pulled
@@ -217,11 +217,22 @@ may hide the cause of the new ones, or give one of their own.
     permissions to `get`, `list` and `watch` ReplicaSets.
 - **Depends on:** step 1.
 - **Done when:**
-  - [ ] The scenario passes, and is no longer tagged `@wip`.
-  - [ ] Envtest shows that a pod of an older ReplicaSet changes nothing.
-  - [ ] Unit tests or envtest cover a Deployment whose latest ReplicaSet
+  - [x] The scenario passes, and is no longer tagged `@wip`.
+  - [x] Envtest shows that a pod of an older ReplicaSet changes nothing.
+  - [x] Unit tests or envtest cover a Deployment whose latest ReplicaSet
     isn't in the cache yet.
-  - [ ] `just ci` passes.
+  - [x] `just ci` passes.
+- **As built:** the scenario passed before any change, since the old pods
+  ran fine; its old version now exits with code 3. It still passes before
+  the change, because its last step waits until the message is right: by
+  hand on Kind, the message gave the old pods' cause for a few seconds. The
+  envtest is the red that drives the step. The pods of the latest change
+  are picked by `inspect.PodsOfLatestChange`, pure, so that a CLI could use
+  it: none while the generation is unseen, the same rule as the rollout,
+  none for a Deployment without a revision, and none until its latest
+  ReplicaSet, controlled by it, is cached. The recipes link objects by
+  states that take orders: `OwnedBy` for a ReplicaSet, `MadeBy` for a pod,
+  with `Superseded`, `OfAnOlderChange`, `Recreated` and `Unrevised`.
 
 ## Step 6 — Close the feature
 

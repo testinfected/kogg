@@ -49,6 +49,7 @@ func NewReconciler(mgr ctrl.Manager) *Reconciler {
 // +kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;watch;create;patch;delete
 // +kubebuilder:rbac:groups="",resources=services,verbs=get;list;watch;create;patch;delete
 // +kubebuilder:rbac:groups="",resources=pods,verbs=get;list;watch
+// +kubebuilder:rbac:groups=apps,resources=replicasets,verbs=get;list;watch
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
 
 // Reconcile applies the resources of each component of the Application,
@@ -141,23 +142,41 @@ func (r *Reconciler) reconcileComponent(ctx context.Context, app *v1alpha1.Appli
 	if conflicting != nil || failed != nil {
 		return notDeployed(c, conflicting, failed)
 	}
+	replicaSets, err := r.replicaSetsOf(ctx, app, c)
+	if err != nil {
+		return unreadable(c, &apps.ReplicaSet{}, err)
+	}
 	pods, err := r.podsOf(ctx, app, c)
 	if err != nil {
 		return unreadable(c, &core.Pod{}, err)
 	}
-	return reconciled(c, deployment, service, pods)
+	return reconciled(c, deployment, service, replicaSets, pods)
+}
+
+// replicaSetsOf returns the ReplicaSets of component c, read from the cache
+// by the labels of the component, which they get from its pod template.
+func (r *Reconciler) replicaSetsOf(ctx context.Context, app *v1alpha1.Application, c v1alpha1.Component) ([]apps.ReplicaSet, error) {
+	var replicaSets apps.ReplicaSetList
+	if err := r.List(ctx, &replicaSets, client.InNamespace(app.Namespace), componentLabels(app, c)); err != nil {
+		return nil, fmt.Errorf("failed to list them: %w", err)
+	}
+	return replicaSets.Items, nil
 }
 
 // podsOf returns the pods of component c, read from the cache by the labels
 // of the component.
 func (r *Reconciler) podsOf(ctx context.Context, app *v1alpha1.Application, c v1alpha1.Component) ([]core.Pod, error) {
 	var pods core.PodList
-	err := r.List(ctx, &pods, client.InNamespace(app.Namespace),
-		client.MatchingLabels{v1alpha1.ApplicationLabel: app.Name, v1alpha1.ComponentLabel: c.Name})
-	if err != nil {
+	if err := r.List(ctx, &pods, client.InNamespace(app.Namespace), componentLabels(app, c)); err != nil {
 		return nil, fmt.Errorf("failed to list them: %w", err)
 	}
 	return pods.Items, nil
+}
+
+// componentLabels selects the resources of component c of app by their
+// labels.
+func componentLabels(app *v1alpha1.Application, c v1alpha1.Component) client.MatchingLabels {
+	return client.MatchingLabels{v1alpha1.ApplicationLabel: app.Name, v1alpha1.ComponentLabel: c.Name}
 }
 
 // deploymentOf returns the Deployment of component c, owned by app.
@@ -208,9 +227,10 @@ func (r *Reconciler) applyResources(ctx context.Context, app *v1alpha1.Applicati
 
 // reconciled returns the status and the rollout of component c from its
 // Deployment and its Service, if any, as the apply returned them: the cache
-// may not have their latest generation yet. Its pods tell why it isn't
-// ready, if it isn't.
-func reconciled(c v1alpha1.Component, deployment, service runtime.ApplyConfiguration, pods []core.Pod) component {
+// may not have their latest generation yet. The pods of the latest change
+// of its Deployment, found through its ReplicaSets, tell why it isn't ready,
+// if it isn't.
+func reconciled(c v1alpha1.Component, deployment, service runtime.ApplyConfiguration, replicaSets []apps.ReplicaSet, pods []core.Pod) component {
 	appliedDeployment := &apps.Deployment{}
 	if err := decode(deployment, appliedDeployment); err != nil {
 		return unreadable(c, appliedDeployment, err)
@@ -223,7 +243,7 @@ func reconciled(c v1alpha1.Component, deployment, service runtime.ApplyConfigura
 		}
 	}
 	return component{
-		status:  stateless.Status(c, appliedDeployment, appliedService, pods...),
+		status:  stateless.Status(c, appliedDeployment, appliedService, inspect.PodsOfLatestChange(appliedDeployment, replicaSets, pods)...),
 		rollout: inspect.RolloutOf(appliedDeployment),
 	}
 }

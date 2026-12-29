@@ -26,8 +26,14 @@ func RolloutOf(d *apps.Deployment) Rollout {
 		Updated: d.Status.UpdatedReplicas,
 		Desired: desiredReplicas(d),
 		Old:     oldReplicas(d),
-		Unseen:  d.Status.ObservedGeneration < d.Generation,
+		Unseen:  unseen(d),
 	}
+}
+
+// unseen tells whether the Deployment controller has yet to see the latest
+// generation of d: its status and its revision then describe an older one.
+func unseen(d *apps.Deployment) bool {
+	return d.Status.ObservedGeneration < d.Generation
 }
 
 // Done tells whether the rollout is over: the Deployment controller has
