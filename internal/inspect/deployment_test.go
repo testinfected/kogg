@@ -111,6 +111,86 @@ func TestDeploymentNotReadySaysItsPodsCantBeCreated(t *testing.T) {
 	}
 }
 
+func TestDeploymentNotReadySaysTheReadinessProbeOfItsPodsFails(t *testing.T) {
+	g := NewWithT(t)
+	pod := Mint(APod.ThatHas(Containers, AListOf(AContainer.ThatIs(Unready))))
+
+	inspection := inspect.Deployment(Mint(ADeployment.ThatHas(Available, 0)), pod)
+
+	g.Expect(inspection.Message).To(Equal("0 of 1 replicas ready: its readiness probe fails"))
+}
+
+func TestDeploymentNotReadySaysWhyTheContainersOfItsPodsEnd(t *testing.T) {
+	// How the container ended, as Kubernetes 1.37 shows it in its state, or
+	// as older versions show it in its last state while it backs off, and
+	// what Kogg says of it.
+	exit := AContainer.ThatHas(EndReason, "Error").AndHas(ExitCode, 3)
+	memory := AContainer.ThatHas(EndReason, "OOMKilled").AndHas(ExitCode, 137)
+	for name, c := range map[string]struct {
+		container Order[Container]
+		cause     string
+	}{
+		"exit":                {container: exit, cause: "the container exits with code 3, and is restarted"},
+		"exit, backing off":   {container: exit.AndIs(BackingOff), cause: "the container exits with code 3, and is restarted"},
+		"memory":              {container: memory, cause: "the container goes over its memory limit, and is restarted"},
+		"memory, backing off": {container: memory.AndIs(BackingOff), cause: "the container goes over its memory limit, and is restarted"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := NewWithT(t)
+			pod := Mint(APod.ThatHas(Containers, AListOf(c.container)))
+
+			inspection := inspect.Deployment(Mint(ADeployment.ThatHas(Available, 0)), pod)
+
+			g.Expect(inspection.Message).To(Equal("0 of 1 replicas ready: " + c.cause))
+		})
+	}
+}
+
+func TestDeploymentNotReadySaysTheContainersOfItsPodsCantStart(t *testing.T) {
+	// What the runtime says, as Kind shows it, and the part Kogg keeps.
+	said := `failed to create containerd task: failed to create shim task: OCI runtime create failed: ` +
+		`runc create failed: unable to start container process: error during container init: ` +
+		`exec: "/bin/api": stat /bin/api: no such file or directory`
+	kept := `error during container init: exec: "/bin/api": stat /bin/api: no such file or directory`
+	// Where the kubelet shows it: while the container waits to run it, once
+	// it ended, as Kubernetes 1.37 shows it or as older versions do; and a
+	// wording Kogg doesn't recognise, quoted as is.
+	for name, c := range map[string]struct {
+		container Order[Container]
+		cause     string
+	}{
+		"waiting to run": {
+			container: AContainer.ThatHas(WaitingReason, "RunContainerError").AndHas(WaitingMessage, said),
+			cause:     kept,
+		},
+		"waiting to be created": {
+			container: AContainer.ThatHas(WaitingReason, "CreateContainerError").AndHas(WaitingMessage, said),
+			cause:     kept,
+		},
+		"ended": {
+			container: AContainer.ThatHas(EndReason, "StartError").AndHas(ExitCode, 128).AndHas(EndMessage, said),
+			cause:     kept,
+		},
+		"ended, backing off": {
+			container: AContainer.ThatHas(EndReason, "StartError").AndHas(ExitCode, 128).AndHas(EndMessage, said).AndIs(BackingOff),
+			cause:     kept,
+		},
+		"unknown wording": {
+			container: AContainer.ThatHas(WaitingReason, "CreateContainerError").AndHas(WaitingMessage, "context deadline exceeded"),
+			cause:     "context deadline exceeded",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := NewWithT(t)
+			pod := Mint(APod.ThatHas(Containers, AListOf(c.container)))
+
+			inspection := inspect.Deployment(Mint(ADeployment.ThatHas(Available, 0)), pod)
+
+			g.Expect(inspection.Message).To(Equal("0 of 1 replicas ready: the container can't start: " + c.cause))
+		})
+	}
+}
+
 func TestDeploymentNotReadyGivesTheCauseThatComesFirst(t *testing.T) {
 	cantPull := AContainer.ThatHas(ContainerImage, "registry.invalid/api:0.0.0").AndHas(WaitingReason, "ErrImagePull")
 	// The cause of a Deployment comes before those of its pods, and that of a
@@ -146,6 +226,7 @@ func TestDeploymentNotReadyGivesNoCauseWhenItsPodsAreFine(t *testing.T) {
 	for name, pod := range map[string]Order[core.Pod]{
 		"running":       APod,
 		"being created": APod.ThatHas(Containers, AListOf(AContainer.ThatHas(WaitingReason, "ContainerCreating"))),
+		"recovered":     APod.ThatHas(Containers, AListOf(AContainer.ThatHas(EndReason, "Error").AndHas(ExitCode, 3).AndIs(Recovered))),
 	} {
 		t.Run(name, func(t *testing.T) {
 			g := NewWithT(t)

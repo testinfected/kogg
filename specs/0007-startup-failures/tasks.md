@@ -34,7 +34,7 @@ done in `knowledge/conventions/definition-of-done.md`, and is sized as
 | 1 | Walking skeleton: an image that can't be pulled | XL | done |
 | 2 | A missing Secret, ConfigMap or key | S | done |
 | 3 | Pods that can't be scheduled or created | M | done |
-| 4 | Containers that fail | M | todo |
+| 4 | Containers that fail | M | done |
 | 5 | Only the pods of the latest change | M | todo |
 | 6 | Close the feature | S | todo |
 
@@ -180,13 +180,24 @@ differs between versions of Kubernetes.
     `5-thumbnails.yaml` once it goes over its limit.
 - **Depends on:** step 1.
 - **Done when:**
-  - [ ] The four scenarios pass, and are no longer tagged `@wip`, on both
+  - [x] The four scenarios pass, and are no longer tagged `@wip`, on both
     versions of `just ci`.
-  - [ ] Unit tests cover each cause, both states of a container that ended,
+  - [x] Unit tests cover each cause, both states of a container that ended,
     and a running container whose last state ended.
-  - [ ] Envtest shows that a container that ends again, with a restart count
+  - [x] Envtest shows that a container that ends again, with a restart count
     one higher, writes no status.
-  - [ ] `just ci` passes.
+  - [x] `just ci` passes.
+- **As built:** Kind on 1.37 showed the ends in the current state, exit code
+  137 for `OOMKilled`, and a command that can't start as a waiting
+  `RunContainerError` or an ended `StartError`, both with the runtime's
+  message. A container's causes follow its life: waiting, running, ended;
+  one function reads where its end is, so the versions meet there only. A
+  start failure is checked before the memory and the exit code, which would
+  otherwise read `exits with code 128`. The runtime's message is kept from
+  `error during container init:` on, by a third table of rewrites. The
+  envtest was checked by a change that only alters the message from the
+  second restart. The example shows that between two restarts the component
+  is ready, its message empty: its container runs without a readiness probe.
 
 ## Step 5 — Only the pods of the latest change
 

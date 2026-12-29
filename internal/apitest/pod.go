@@ -85,30 +85,115 @@ var (
 	// WaitingMessage is what the kubelet says of why the container waits,
 	// such as `secret "database" not found`. There is none by default.
 	WaitingMessage = mint.NewAttribute[Container, string]()
+	// EndReason is why the container ended, such as Error or OOMKilled. Its
+	// state is then terminated, as Kubernetes 1.37 shows it until it is
+	// restarted. It hasn't ended when there is none.
+	EndReason = mint.NewAttribute[Container, string]()
+	// ExitCode is the code the container ended with, 0 by default.
+	ExitCode = mint.NewAttribute[Container, int32]()
+	// EndMessage is what the kubelet says of why the container ended, such
+	// as the runtime's error for StartError. There is none by default.
+	EndMessage = mint.NewAttribute[Container, string]()
+	// Restarts is how many times the kubelet restarted the container, 0 by
+	// default.
+	Restarts = mint.NewAttribute[Container, int32]()
+	// ready is whether the container passes its readiness probe.
+	ready = mint.NewAttribute[Container, bool]()
+	// endShown is where the status shows the end of the container.
+	endShown = mint.NewAttribute[Container, place]()
 )
 
+// place is where the status shows the end of a container.
+type place int
+
+const (
+	// inState is in its state, as Kubernetes 1.37 shows it until it is
+	// restarted.
+	inState place = iota
+	// inLastStateWhileBackingOff is in its last state, while it waits with
+	// CrashLoopBackOff, as older versions show it.
+	inLastStateWhileBackingOff
+	// inLastStateWhileRunning is in its last state, while it runs again.
+	inLastStateWhileRunning
+)
+
+// BackingOff is the state of a container that ended, as older versions of
+// Kubernetes show it until it is restarted: it waits with CrashLoopBackOff,
+// and its end is its last state.
+var BackingOff mint.State[Container] = func(o mint.Order[Container]) mint.Order[Container] {
+	return o.ThatHas(endShown, inLastStateWhileBackingOff)
+}
+
+// Recovered is the state of a container that ended, and runs again since: its
+// end is its last state.
+var Recovered mint.State[Container] = func(o mint.Order[Container]) mint.Order[Container] {
+	return o.ThatHas(endShown, inLastStateWhileRunning)
+}
+
+// Unready is the state of a container that runs, but whose readiness probe
+// fails.
+var Unready mint.State[Container] = func(o mint.Order[Container]) mint.Order[Container] {
+	return o.ThatHas(ready, false)
+}
+
 // AContainer mints a container named web that runs nginx, unless told
-// otherwise. Its spec and its status have the same name and image.
+// otherwise. Its spec and its status have the same name and image; it is
+// ready when it runs.
 var AContainer = mint.A(func(f *mint.Facts[Container]) Container {
 	image := f.Get(ContainerImage, "nginx:1.27")
+	state, last := statesOf(f)
 	return Container{
 		Spec: core.Container{Name: "web", Image: image},
 		Status: core.ContainerStatus{
-			Name:  "web",
-			Image: image,
-			State: stateOf(f.Get(WaitingReason, ""), f.Get(WaitingMessage, "")),
+			Name:                 "web",
+			Image:                image,
+			State:                state,
+			LastTerminationState: last,
+			Ready:                f.Get(ready, state.Running != nil),
+			RestartCount:         f.Get(Restarts, 0),
 		},
 	}
 })
 
-// stateOf returns the state of a container that waits for that reason, with
-// the kubelet's message, or that runs when there is no reason.
-func stateOf(reason, message string) core.ContainerState {
-	if reason == "" {
-		return core.ContainerState{Running: &core.ContainerStateRunning{}}
+// statesOf returns the state and the last state of a container: its end, if
+// it ended, where the status shows it, or else its state alone.
+func statesOf(f *mint.Facts[Container]) (state, last core.ContainerState) {
+	end := endOf(f)
+	if end == nil {
+		return stateOf(f), core.ContainerState{}
 	}
-	return core.ContainerState{Waiting: &core.ContainerStateWaiting{
-		Reason:  reason,
-		Message: message,
-	}}
+	switch f.Get(endShown, inState) {
+	case inLastStateWhileBackingOff:
+		backingOff := &core.ContainerStateWaiting{Reason: "CrashLoopBackOff"}
+		return core.ContainerState{Waiting: backingOff}, core.ContainerState{Terminated: end}
+	case inLastStateWhileRunning:
+		return core.ContainerState{Running: &core.ContainerStateRunning{}}, core.ContainerState{Terminated: end}
+	default:
+		return core.ContainerState{Terminated: end}, core.ContainerState{}
+	}
+}
+
+// endOf returns how the container ended, or nothing when it hasn't.
+func endOf(f *mint.Facts[Container]) *core.ContainerStateTerminated {
+	reason := f.Get(EndReason, "")
+	if reason == "" {
+		return nil
+	}
+	return &core.ContainerStateTerminated{
+		Reason:   reason,
+		ExitCode: f.Get(ExitCode, 0),
+		Message:  f.Get(EndMessage, ""),
+	}
+}
+
+// stateOf returns the state of a container that hasn't ended: that waits for
+// a reason, with the kubelet's message, or that runs when there is none.
+func stateOf(f *mint.Facts[Container]) core.ContainerState {
+	if reason := f.Get(WaitingReason, ""); reason != "" {
+		return core.ContainerState{Waiting: &core.ContainerStateWaiting{
+			Reason:  reason,
+			Message: f.Get(WaitingMessage, ""),
+		}}
+	}
+	return core.ContainerState{Running: &core.ContainerStateRunning{}}
 }

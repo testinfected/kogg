@@ -21,17 +21,92 @@ func causeOf(pods []core.Pod) string {
 }
 
 // podCause says why the pod doesn't run: that no node can run it, or else the
-// cause of its first container that waits for something wrong, or none.
+// cause of its first container that has one, or none.
 func podCause(p core.Pod) string {
 	if cause := schedulingCause(p.Status); cause != "" {
 		return cause
 	}
 	for _, status := range p.Status.ContainerStatuses {
-		if cause := waitingCause(status); cause != "" {
+		if cause := containerCause(status); cause != "" {
 			return cause
 		}
 	}
 	return ""
+}
+
+// containerCause says why the container doesn't run as it should: what it
+// waits for, or that it runs without being ready, or why it ended, or gives
+// no cause.
+func containerCause(status core.ContainerStatus) string {
+	if cause := waitingCause(status); cause != "" {
+		return cause
+	}
+	if cause := runningCause(status); cause != "" {
+		return cause
+	}
+	return endedCause(status)
+}
+
+// endedCause says why the container ended, and that it is restarted, or
+// gives no cause when it hasn't ended.
+func endedCause(status core.ContainerStatus) string {
+	ended := endOf(status)
+	if ended == nil {
+		return ""
+	}
+	if failedToStart(ended) {
+		return startFailure(ended.Message)
+	}
+	if outOfMemory(ended) {
+		return "the container goes over its memory limit, and is restarted"
+	}
+	return fmt.Sprintf("the container exits with code %d, and is restarted", ended.ExitCode)
+}
+
+// endOf returns how the container ended: its state, as Kubernetes 1.37 shows
+// it until the container is restarted, or its last state while it backs off,
+// as older versions show it. Never the last state of a container that runs
+// again: that end is over, and the container may have recovered since.
+func endOf(status core.ContainerStatus) *core.ContainerStateTerminated {
+	if status.State.Terminated != nil {
+		return status.State.Terminated
+	}
+	if backingOff(status) {
+		return status.LastTerminationState.Terminated
+	}
+	return nil
+}
+
+// backingOff tells whether the container waits to be restarted after it
+// ended.
+func backingOff(status core.ContainerStatus) bool {
+	return status.State.Waiting != nil && status.State.Waiting.Reason == "CrashLoopBackOff"
+}
+
+// failedToStart tells whether the container ended because the runtime
+// couldn't start its process, rather than after it ran.
+func failedToStart(ended *core.ContainerStateTerminated) bool {
+	return ended.Reason == "StartError"
+}
+
+// outOfMemory tells whether the container ended because it went over its
+// memory limit, rather than by exiting.
+func outOfMemory(ended *core.ContainerStateTerminated) bool {
+	return ended.Reason == "OOMKilled"
+}
+
+// runningCause says that the container runs but its readiness probe fails,
+// or gives no cause.
+func runningCause(status core.ContainerStatus) string {
+	if failsReadiness(status) {
+		return "its readiness probe fails"
+	}
+	return ""
+}
+
+// failsReadiness tells whether the container runs without being ready.
+func failsReadiness(status core.ContainerStatus) bool {
+	return status.State.Running != nil && !status.Ready
 }
 
 // schedulingCause says that no node can run the pod, in the scheduler's
@@ -81,6 +156,9 @@ func waitingCause(status core.ContainerStatus) string {
 	if misconfigured(waiting.Reason) {
 		return misconfigurationFailure(waiting.Message)
 	}
+	if cantStart(waiting.Reason) {
+		return startFailure(waiting.Message)
+	}
 	return ""
 }
 
@@ -119,4 +197,29 @@ var missingSettings = rewrites{
 	{regexp.MustCompile(`^secret "([^"]+)" not found$`), `Secret "${1}" not found`},
 	{regexp.MustCompile(`^configmap "([^"]+)" not found$`), `ConfigMap "${1}" not found`},
 	{regexp.MustCompile(`^couldn't find key (\S+) in (Secret|ConfigMap) [^/]+/(.+)$`), `key "${1}" not found in ${2} "${3}"`},
+}
+
+// cantStart tells whether a container that waits for that reason does so
+// because the runtime can't create or start it, such as for a command that
+// doesn't exist.
+func cantStart(reason string) bool {
+	return slices.Contains(startFailures, reason)
+}
+
+// startFailure says that the container can't start, with what the runtime
+// says of why, without its layers when a rewrite recognises it, or as the
+// runtime says it.
+func startFailure(message string) string {
+	return "the container can't start: " + failedStarts.rewrite(message)
+}
+
+// startFailures are the reasons a container waits for when the runtime can't
+// create it or start it.
+var startFailures = []string{"CreateContainerError", "RunContainerError"}
+
+// failedStarts rewrite what the runtime says when it can't start a
+// container, from the error of the container's own process on, without the
+// runtime's layers that pass it along.
+var failedStarts = rewrites{
+	{regexp.MustCompile(`^.*?(error during container init: .+)$`), `${1}`},
 }

@@ -95,6 +95,18 @@ Kubernetes stops the container and starts it again: `RESTARTS` goes up, and
 `STATUS` shows `OOMKilled` until the next start. As with the liveness probe,
 Kubernetes waits longer before each new restart.
 
+The component says why, without reading its pods:
+
+```sh
+kd get application thumbnails \
+  -o jsonpath='{range .status.components[*]}{.name}: {.message}{"\n"}{end}'
+```
+
+Its message is `0 of 1 replicas ready: the container goes over its memory
+limit, and is restarted`. During the ten seconds the container runs after
+each restart, the component is ready and its message is empty: nothing is
+wrong yet.
+
 ## A Deployment that isn't Kogg's
 
 ```sh

@@ -363,6 +363,40 @@ func TestStatusSaysWhyThePodsDontRunWithoutTheApplicationBeingApplied(t *testing
 	}).WithTimeout(10 * time.Second).Should(Succeed())
 }
 
+func TestContainerThatEndsAgainWritesNoStatus(t *testing.T) {
+	ns := newNamespace(t)
+	app := shop(ns, AComponent)
+	NewWithT(t).Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	eventuallyReady(t, app, meta.ConditionFalse)
+	settle(t, app)
+	run(t, ns, "web", Mint(APod.ThatHas(Containers, AListOf(
+		AContainer.ThatHas(EndReason, "Error").AndHas(ExitCode, 3).AndHas(Restarts, 1)))))
+	NewWithT(t).Eventually(func(g Gomega) {
+		g.Expect(k8s.Get(t.Context(), client.ObjectKeyFromObject(app), app)).To(Succeed())
+		g.Expect(app.Status.Components).To(HaveExactElements(
+			HaveField("Message", "0 of 1 replicas ready: the container exits with code 3, and is restarted")))
+	}).WithTimeout(10 * time.Second).Should(Succeed())
+	settle(t, app)
+
+	restart(t, client.ObjectKey{Namespace: ns, Name: "web-1"})
+
+	settle(t, app)
+}
+
+// restart counts one more restart of each container of the pod of key, as
+// the kubelet would once a container ended again, which reconciles its
+// Application.
+func restart(t *testing.T, key client.ObjectKey) {
+	t.Helper()
+	g := NewWithT(t)
+	var pod core.Pod
+	g.Expect(k8s.Get(t.Context(), key, &pod)).To(Succeed())
+	for i := range pod.Status.ContainerStatuses {
+		pod.Status.ContainerStatuses[i].RestartCount++
+	}
+	g.Expect(k8s.Status().Update(t.Context(), &pod)).To(Succeed())
+}
+
 func TestApplicationIsReconcilingUntilItsComponentsHaveRolledOut(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
@@ -843,6 +877,11 @@ func eventuallyOnly(t *testing.T, ns string, list client.ObjectList, names ...st
 	}).WithTimeout(10 * time.Second).Should(Succeed())
 }
 
+// settling is how long app must stay unwritten for settle: far longer than a
+// reconcile takes to write a status. For Consistently, Gomega's timeout is
+// this duration to watch, not a deadline.
+const settling = time.Second
+
 // settle waits until Kogg is done with app: writing its status reconciles
 // it once more, which could pass for what a test expects to wake it.
 func settle(t *testing.T, app *v1alpha1.Application) {
@@ -851,7 +890,7 @@ func settle(t *testing.T, app *v1alpha1.Application) {
 	NewWithT(t).Consistently(func(g Gomega) {
 		g.Expect(k8s.Get(t.Context(), client.ObjectKeyFromObject(app), app)).To(Succeed())
 		g.Expect(app.ResourceVersion).To(Equal(settled), "resource version of the Application")
-	}).WithTimeout(time.Second).Should(Succeed())
+	}).WithTimeout(settling).Should(Succeed())
 }
 
 // deny makes the API server refuse the Deployment name in namespace ns, as
