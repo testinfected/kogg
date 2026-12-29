@@ -1,7 +1,14 @@
 # Log
 
+## 2026-12-30
+
+* **Update** [2026-12-30T20:44:43Z]: Updated concept `project/open-questions.md`. — Permissions: say what acts as someone else before the two ways, so the list stays tight.
+* **Update** [2026-12-30T20:44:06Z]: Updated concept `project/open-questions.md`. — Permissions: add acting as the user who applied the Application, by impersonation, as KubeVela does behind a feature gate. CUE: note the plan of spec 0005, where a type names the related objects it judges from.
+
 ## 2026-12-29
 
+* **Update** [2026-12-29T22:16:43Z]: Updated concept `domain/glossary.md`. — Name in the code what the plan of spec 0005 introduces: component.Type, v1alpha1.Properties, the stateful package and v1alpha1.Volume.
+* **Creation** [2026-12-29T22:16:23Z]: Documented concept `decisions/0022-read-volume-claims-and-storage-classes.md` (ADR-0022: Read volume claims and storage classes, never write them). — Propose ADR-0022, extracted from the plan of spec 0005.
 * **Update** [2026-12-29T22:03:18Z]: Updated concept `domain/glossary.md`. — Add stateful and Volume, for spec 0005.
 * **Update** [2026-12-29T21:39:09Z]: Updated concept `project/overview.md`. — Spec 0007 is released as v0.2.0-alpha.2.
 * **Update** [2026-12-29T21:36:52Z]: Updated concept `reference/kubernetes-api-behaviour.md`. — Quote the message of ImagePullBackOff without a trailing space.

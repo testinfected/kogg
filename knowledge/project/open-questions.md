@@ -3,7 +3,7 @@ type: Fact
 title: Open questions
 description: "Questions about Kogg's purpose, scope, API, implementation and delivery that are not settled yet."
 tags: [project, questions]
-generated: { by: agent/mcp, at: "2026-12-28T18:19:04Z" }
+generated: { by: agent/mcp, at: "2026-12-30T20:44:43Z" }
 status: draft
 ---
 
@@ -71,6 +71,11 @@ choice, and the question is removed
      already reads them for spec `0007`. They only read, and through the
      manager's cache
      ([ADR-0020](../decisions/0020-read-pods-through-a-filtered-cache.md)).
+     The plan of spec `0005` leans the other way for the built-in types:
+     a type names the related objects it judges from, from a closed set
+     such as pods or claims, and the controller reads them for it, so its
+     status stays pure. A definition could name them the same way, as
+     data.
 
 ## Composition
 
@@ -126,11 +131,30 @@ is built with `ko` ([ADR-0009](../decisions/0009-images-with-ko-and-podman.md)).
    from a cluster-wide resource, or from another namespace, and Helm charts
    often have such resources. The likely answer is a record of what was
    applied, and a finalizer. A change would be a new ADR.
-4. **Permissions:** Kogg may only manage Deployments and Services. Once a
-   definition, a manifest or a chart can create any kind of resource,
-   whoever writes an Application would get all the permissions of Kogg.
-   Does it act as a service account chosen for the Application, as Flux
-   does, and who chooses it?
+4. **Permissions:** Kogg applies with its own permissions, so whoever can
+   write an Application gets what Kogg may do. Today that is little: the
+   built-in types render into the namespace of the Application. It matters
+   once a definition, a manifest or a chart can create any kind of
+   resource, or resources go to another namespace or cluster. The lean is
+   that Kogg acts as the person who applied the Application, so that one
+   can only apply where they may. Only writes would act as someone else:
+   applying and removing what an Application controls. The cache keeps
+   reading with Kogg's own identity, to report status
+   ([ADR-0020](../decisions/0020-read-pods-through-a-filtered-cache.md)).
+   The controller makes every write, and component types are pure, so it
+   would change in one place. To settle with the first spec that renders
+   outside the namespace of the Application, in an ADR, choosing one of
+   two ways:
+   - **Impersonate the user,** as KubeVela does behind its alpha feature
+     gate `AuthenticateApplication`: a mutating webhook writes the name
+     and groups of the user who applies an Application into its
+     annotations, which users can't forge, and the controller sends
+     `Impersonate-User` and `Impersonate-Group` with its requests. Kogg
+     would need a webhook, which it doesn't have
+     ([ADR-0008](../decisions/0008-validate-with-the-crd-schema.md)), and
+     the user would be the last one to change the Application.
+   - **Act as a service account chosen for the Application,** as Flux
+     does. Who chooses it, and who may?
 
 ## Existing software
 
