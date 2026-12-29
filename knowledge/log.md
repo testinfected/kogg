@@ -2,6 +2,7 @@
 
 ## 2026-12-29
 
+* **Update** [2026-12-29T21:39:09Z]: Updated concept `project/overview.md`. — Spec 0007 is released as v0.2.0-alpha.2.
 * **Update** [2026-12-29T21:36:52Z]: Updated concept `reference/kubernetes-api-behaviour.md`. — Quote the message of ImagePullBackOff without a trailing space.
 * **Update** [2026-12-29T21:26:07Z]: Updated concept `project/overview.md`. — Spec 0007 is done on main: a component that doesn't run says why in its status; no release has it yet.
 * **Update** [2026-12-29T21:25:35Z]: Updated concept `reference/kubernetes-api-behaviour.md`. — Add what spec 0007 taught: the wordings of the kubelet, containerd and the scheduler, where each version shows a container's end, and how to find the pods of a Deployment's latest change.

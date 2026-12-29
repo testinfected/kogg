@@ -77,7 +77,9 @@ create.
 
 A component can take its passwords from Secrets, tell Kubernetes how to check
 that it works, and say how much CPU and memory it needs, in a shape simpler
-than a Deployment's.
+than a Deployment's. A component that doesn't run says why in the status of
+the Application, such as a missing Secret or an image that can't be pulled,
+without anyone looking up its pods.
 
 ## Install
 
@@ -86,7 +88,7 @@ Kogg is tested on Kubernetes 1.35 and 1.37. Install a
 of the cluster:
 
 ```sh
-VERSION=v0.2.0-alpha.1
+VERSION=v0.2.0-alpha.2
 RELEASE=https://github.com/testinfected/kogg/releases/download/$VERSION
 kubectl apply -f $RELEASE/install.yaml
 kubectl -n kogg-system rollout status deployment/kogg-manager
@@ -136,15 +138,17 @@ sha256sum --check checksums.txt
 | [Application status](specs/0002-application-status/spec.md): `Ready`, `Reconciling` and `Stalled` conditions, per-component status | Done |
 | [Application lifecycle](specs/0003-application-lifecycle/spec.md): changing and removing components | Done |
 
-`v0.2.0-alpha.1` adds the first spec of milestone
-[M2, Real applications](specs/milestones/m2-real-applications.md):
+The alphas of `0.2.0` add the specs of milestone
+[M2, Real applications](specs/milestones/m2-real-applications.md), one
+each:
 
-| Spec | Status |
-| --- | --- |
-| [Component settings](specs/0004-component-settings/spec.md): command and arguments, variables from Secrets and ConfigMaps, readiness and liveness probes, CPU and memory | Done |
+| Spec | Status | Since |
+| --- | --- | --- |
+| [Component settings](specs/0004-component-settings/spec.md): command and arguments, variables from Secrets and ConfigMaps, readiness and liveness probes, CPU and memory | Done | `v0.2.0-alpha.1` |
+| [Startup failures](specs/0007-startup-failures/spec.md): why a component doesn't run, such as a missing Secret, an image that can't be pulled, or a container that exits, in its status | Done | `v0.2.0-alpha.2` |
 
-M2 goes on with the reasons a component doesn't start, and the component
-types `stateful` and `task`, each in an alpha of its own. Component
+M2 goes on with the component types `stateful` and `task`, each in an
+alpha of its own. Component
 definitions written by platform developers follow in M3
 ([roadmap](specs/roadmap.md)).
 

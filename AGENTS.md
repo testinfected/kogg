@@ -6,7 +6,8 @@ compatible with KubeVela, it keeps the good parts with a much cleaner
 implementation and a modernized feature set (ADR-0003). Milestone
 M1 is done, and released as `v0.1.0-alpha.1`. M2 is under way
 (`specs/milestones/m2-real-applications.md`): its first spec, `0004`, is
-done, and released as `v0.2.0-alpha.1`.
+done, and released as `v0.2.0-alpha.1`; its second, `0007`, is done, and
+released as `v0.2.0-alpha.2`.
 
 ## Where things are
 

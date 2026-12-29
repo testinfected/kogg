@@ -1,6 +1,6 @@
 # Examples
 
-Applications to try, one situation at a time. They run on `v0.2.0-alpha.1`,
+Applications to try, one situation at a time. They run on `v0.2.0-alpha.2`,
 [installed](../README.md#install) on a cluster, or on the latest code
 [deployed on Kind](../README.md#try-the-latest-code).
 
