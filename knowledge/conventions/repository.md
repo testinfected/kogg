@@ -1,9 +1,9 @@
 ---
 type: Process
 title: Repository layout and tools
-description: "What each top-level folder of the repository holds, and the tools used to work in it: mise for tool versions, just for tasks, okf, Serena, rumdl and Vale."
+description: "What each top-level folder of the repository holds, and the tools used to work in it: mise for tool versions, just for tasks, okf, Serena, rumdl, Vale, octocov and gocloc."
 tags: [conventions, repository, tools]
-generated: { by: agent/mcp, at: "2026-12-29T00:27:05Z" }
+generated: { by: agent/mcp, at: "2026-12-29T20:41:38Z" }
 status: stable
 ---
 
@@ -18,6 +18,7 @@ status: stable
 | `styles/` | Vale styles, used to check commit messages ([commits](commits.md)); fetched by `vale sync` and not committed, except the project vocabulary in `styles/config/vocabularies/Kogg/` |
 | `justfile` | Task recipes, such as `just lint` |
 | `mise.toml` | The tools and their versions |
+| `.octocov.yml` | What `just coverage` reports: the coverage profile to read, and which files are code and which are tests for the ratio of code to test |
 | `.mcp.json` | MCP servers for agents: okf-memory and Serena |
 | `README.md` | The project's front page, for people who find it on GitHub |
 | `assets/` | The logo, `kogg.svg`, drawn by hand as SVG |
@@ -78,16 +79,23 @@ it mints with `f.Mint(a, otherwise)`, so each mint gets values of its own:
 ignoring facts and shared by every mint. Helpers such as `shop` take orders
 rather than values.
 
+A relation between objects is a state that takes an order, read with
+`ThatIs`: `AReplicaSet.ThatIs(OwnedBy(TheSame(deployment)))` and
+`APod.ThatIs(MadeBy(TheSame(replicaSet)))`. The recipe derives what the
+relation implies from the object it relates to, such as the revision of a
+ReplicaSet from its Deployment's, so a test that changes one keeps them
+linked.
+
 The recipes shared by several packages live in `internal/apitest`, also
 imported with a dot: `AComponent` and `AnApplication`, `ADeployment`,
-`APod` and `AContainer`, a test-only pair of a container's spec and status,
-their attributes, states such as `Exposed`, `FullySet` and `Unseen`, and
-`Amount("64Mi")` and `Lasting("1m")`, which read values as an Application
-writes them. A component's name is `Name`, an Application's `AppName`, as
-dot-imported names can't repeat. A recipe stays in the tests of its package
-until a second package needs it, as `ADeployment` did until `inspect`
-needed it; shortcuts such as `shop(ns, components...)` stay in the tests
-that use them.
+`AReplicaSet`, `APod` and `AContainer`, a test-only pair of a container's
+spec and status, their attributes, states such as `Exposed`, `FullySet`,
+`Unseen`, `Superseded` and `OfAnOlderChange`, and `Amount("64Mi")` and
+`Lasting("1m")`, which read values as an Application writes them. A
+component's name is `Name`, an Application's `AppName`, as dot-imported
+names can't repeat. A recipe stays in the tests of its package until a
+second package needs it, as `ADeployment` did until `inspect` needed it;
+shortcuts such as `shop(ns, components...)` stay in the tests that use them.
 
 ## Tools
 
@@ -109,6 +117,9 @@ that use them.
 - **just** runs the tasks. The CI pipeline is a set of `just` recipes that run
   the same way on a laptop and in CI, where GitHub Actions only installs mise
   and calls a recipe ([ADR-0011](../decisions/0011-ci-with-just-and-mise.md)).
+  Go tools that only recipes run, such as `controller-gen`, `setup-envtest`,
+  `octocov` and `gocloc`, are pinned in the `justfile` and installed into
+  `bin/` by `just install`, on first use.
 - **Podman** runs containers, Kind's nodes included, rather than Docker. It
   is installed with the system, not by mise, and runs rootless
   ([ADR-0009](../decisions/0009-images-with-ko-and-podman.md)).
@@ -117,6 +128,16 @@ that use them.
 - **gotestsum** runs the Go tests for `just test`, printing each test as a
   sentence made from its name (`--format testdox`), so tests are named as
   sentences about behaviour.
+- **octocov** reports, for `just coverage`, how much of the production code
+  the unit and envtest tests run, and the ratio of code to test, as
+  `.octocov.yml` defines them. The recipe runs the tests with `-coverpkg`
+  over every production package, so a test counts for each package it runs,
+  and leaves the generated code out. `just coverage --html` then opens the
+  code with its covered lines, with `go tool cover`. The acceptance tests
+  don't count: the manager runs in Kind as a normal build.
+- **gocloc** counts lines for `just stats`: production code, test code,
+  which includes the test helpers `internal/apitest`, `internal/mint` and
+  `internal/testenv`, acceptance specs, and generated code apart.
 - **okf** reads, changes and validates the knowledge bundle.
 - **Serena** gives agents semantic code navigation and editing through the
   Go language server, gopls: find symbols, references and implementations,

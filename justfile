@@ -16,6 +16,16 @@ controller_gen_version := "v0.23.0"
 envtest := "sigs.k8s.io/controller-runtime/tools/setup-envtest"
 envtest_version := mod_version("sigs.k8s.io/controller-runtime")
 use_envtest(print) := shell(f'{{ bin_dir }}/setup-envtest use {{ kube_version(mod_version(kube_api)) }} --bin-dir {{ bin_dir }} -p {{ print }}')
+octocov := "github.com/k1LoW/octocov"
+octocov_version := "v0.83.5"
+gocloc := "github.com/hhatto/gocloc/cmd/gocloc"
+gocloc_version := "v0.7.1"
+
+# Where `just coverage` writes its profiles, which .octocov.yml reads
+coverage_dir := bin_dir / "coverage"
+
+# The Go files of the tests and of their helpers, as `just stats` counts them
+test_files := '(_test\.go|^(test|internal/(apitest|mint|testenv))/.*\.go)$'
 
 # The manifests to install, in the order they apply: the namespace first
 install_manifests := "-f config/namespace.yaml -f config/crd -f config/rbac -f config/manager"
@@ -59,6 +69,30 @@ generate: (install controller_gen controller_gen_version)
 # Run the unit and envtest tests, one sentence per test
 test *args: envtest
     KUBEBUILDER_ASSETS={{ use_envtest("path") }} gotestsum --format testdox -- {{ args }} ./...
+
+# Report how much of the production code the unit and envtest tests run, and the ratio of code to test: --html opens the code, covered lines in green
+[arg("html", long="html", value="true")]
+coverage html="false": envtest (install octocov octocov_version)
+    mkdir -p {{ coverage_dir }}
+    # Every production package, so that a test counts for each package it runs
+    packages=$(go list ./cmd/... ./api/... ./internal/... | grep -vE '/internal/(apitest|mint|testenv)$' | paste -sd, -)
+    KUBEBUILDER_ASSETS={{ use_envtest("path") }} gotestsum --format dots -- -coverpkg="${packages}" -coverprofile={{ coverage_dir }}/all.out ./...
+    grep -v zz_generated {{ coverage_dir }}/all.out > {{ coverage_dir }}/cover.out
+    {{ bin_dir }}/octocov
+    if [ {{ html }} = true ]; then
+        go tool cover -html={{ coverage_dir }}/cover.out
+    fi
+
+# Count the lines of production code, of test code and of acceptance specs, and of generated code apart
+stats: (install gocloc gocloc_version)
+    count() {
+        {{ bin_dir }}/gocloc "$@" | awk '$1 == "TOTAL" { printf "%6d %7d %9d %7d\n", $2, $3, $4, $5 }'
+    }
+    printf '%-20s %6s %7s %9s %7s\n' "" Files Blank Comment Code
+    printf '%-20s %s\n' "Production code" "$(count --fullpath --include-lang=Go --not-match='{{ test_files }}|zz_generated' cmd api internal test)"
+    printf '%-20s %s\n' "Test code" "$(count --fullpath --include-lang=Go --match='{{ test_files }}' cmd api internal test)"
+    printf '%-20s %s\n' "Acceptance specs" "$(count --include-lang=Gherkin specs)"
+    printf '%-20s %s\n' "Generated code" "$(count --include-lang=Go --match='zz_generated' api)"
 
 # Run the manager locally against the Kind cluster, with text logs: flags for the manager go after --
 [arg("cluster", long="cluster")]

@@ -2,6 +2,8 @@
 
 ## 2026-12-29
 
+* **Update** [2026-12-29T20:41:38Z]: Updated concept `conventions/repository.md`. — Add octocov and gocloc, run by just coverage and just stats, and .octocov.yml; list the ReplicaSet recipe and the states that take orders.
+
 * **Update** [2026-12-29T00:27:05Z]: Updated concept `conventions/repository.md`. — Tests nest recipes in mint: f.Mint, AListOf and TheSame; APod and AContainer in apitest (spec 0007, sub-step 1.4)
 
 ## 2026-12-28

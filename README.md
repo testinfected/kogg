@@ -176,6 +176,8 @@ a readiness probe.
 | Run the manager locally against the cluster | `just run` |
 | Regenerate the CRD, the RBAC role and the deep copies | `just generate` |
 | Run every check, on fresh clusters, as CI does | `just ci` |
+| Report the coverage of the tests, and the ratio of code to test | `just coverage` |
+| Count the lines of production code, tests and specs | `just stats` |
 
 Work follows a spec-driven process: each feature has a spec, a plan,
 examples written in Gherkin that run as acceptance tests, and a task list,

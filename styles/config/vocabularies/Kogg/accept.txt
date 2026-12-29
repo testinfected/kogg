@@ -9,6 +9,8 @@ Godog
 Podman
 GoReleaser
 gotestsum
+octocov
+gocloc
 Gomega
 Ginkgo
 ci

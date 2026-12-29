@@ -1,0 +1,25 @@
+# What `just coverage` reports, with octocov: how much of the production
+# code the unit and envtest tests run, and how many lines of test there are
+# for each line of production code. Generated code counts in neither.
+coverage:
+  # Written by `just coverage`, without the generated code
+  paths:
+    - bin/coverage/cover.out
+codeToTestRatio:
+  code:
+    - "cmd/**/*.go"
+    - "api/**/*.go"
+    - "internal/**/*.go"
+    - "!**/*_test.go"
+    - "!**/zz_generated*.go"
+    - "!internal/apitest/**"
+    - "!internal/mint/**"
+    - "!internal/testenv/**"
+  # The tests, their helpers and the acceptance specs
+  test:
+    - "**/*_test.go"
+    - "test/**/*.go"
+    - "internal/apitest/**/*.go"
+    - "internal/mint/**/*.go"
+    - "internal/testenv/**/*.go"
+    - "specs/**/*.feature"
