@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 
 	core "k8s.io/api/core/v1"
 )
@@ -19,15 +20,52 @@ func causeOf(pods []core.Pod) string {
 	return ""
 }
 
-// podCause says why the pod doesn't run: the cause of its first container
-// that waits for something wrong, or none.
+// podCause says why the pod doesn't run: that no node can run it, or else the
+// cause of its first container that waits for something wrong, or none.
 func podCause(p core.Pod) string {
+	if cause := schedulingCause(p.Status); cause != "" {
+		return cause
+	}
 	for _, status := range p.Status.ContainerStatuses {
 		if cause := waitingCause(status); cause != "" {
 			return cause
 		}
 	}
 	return ""
+}
+
+// schedulingCause says that no node can run the pod, in the scheduler's
+// words without its advice on preemption, or gives no cause when the pod is
+// scheduled or waits to be.
+func schedulingCause(status core.PodStatus) string {
+	cause := withoutPreemptionAdvice(schedulerMessage(status))
+	if cause == "" {
+		return ""
+	}
+	return fmt.Sprintf("pods can't be scheduled: %s", cause)
+}
+
+// withoutPreemptionAdvice returns what the scheduler says up to its advice
+// on preemption, which depends on the cluster rather than on the cause.
+func withoutPreemptionAdvice(message string) string {
+	kept, _, _ := strings.Cut(message, " preemption: ")
+	return kept
+}
+
+// schedulerMessage returns what the scheduler says of why no node can run
+// the pod, or nothing when it hasn't said so.
+func schedulerMessage(status core.PodStatus) string {
+	found := slices.IndexFunc(status.Conditions, unschedulable)
+	if found < 0 {
+		return ""
+	}
+	return status.Conditions[found].Message
+}
+
+// unschedulable tells whether the condition says that no node can run the
+// pod.
+func unschedulable(condition core.PodCondition) bool {
+	return condition.Type == core.PodScheduled && condition.Reason == core.PodReasonUnschedulable
 }
 
 // waitingCause says why the container waits to run, when it waits for
@@ -72,34 +110,13 @@ func misconfigured(reason string) bool {
 // words when a rewrite recognises the kubelet's message, or as the kubelet
 // says it.
 func misconfigurationFailure(message string) string {
-	for _, r := range missingSettings {
-		if failure, recognised := r.apply(message); recognised {
-			return failure
-		}
-	}
-	return message
+	return missingSettings.rewrite(message)
 }
 
 // missingSettings rewrite what the kubelet says when a Secret, a ConfigMap
 // or one of their keys that a container takes values from doesn't exist.
-var missingSettings = []rewrite{
+var missingSettings = rewrites{
 	{regexp.MustCompile(`^secret "([^"]+)" not found$`), `Secret "${1}" not found`},
 	{regexp.MustCompile(`^configmap "([^"]+)" not found$`), `ConfigMap "${1}" not found`},
 	{regexp.MustCompile(`^couldn't find key (\S+) in (Secret|ConfigMap) [^/]+/(.+)$`), `key "${1}" not found in ${2} "${3}"`},
-}
-
-// rewrite turns what the kubelet says into Kogg's words.
-type rewrite struct {
-	said *regexp.Regexp // what the kubelet says, with captures
-	says string         // what Kogg says, with ${1}, ${2}…
-}
-
-// apply returns what Kogg says in place of msg, and whether r recognises
-// msg; what it returns means nothing when it doesn't.
-func (r rewrite) apply(msg string) (string, bool) {
-	match := r.said.FindStringSubmatchIndex(msg)
-	if match == nil {
-		return "", false
-	}
-	return string(r.said.ExpandString(nil, r.says, msg, match)), true
 }

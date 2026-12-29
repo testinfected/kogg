@@ -33,7 +33,7 @@ done in `knowledge/conventions/definition-of-done.md`, and is sized as
 | 0 | Task breakdown | XS | done |
 | 1 | Walking skeleton: an image that can't be pulled | XL | done |
 | 2 | A missing Secret, ConfigMap or key | S | done |
-| 3 | Pods that can't be scheduled or created | M | todo |
+| 3 | Pods that can't be scheduled or created | M | done |
 | 4 | Containers that fail | M | todo |
 | 5 | Only the pods of the latest change | M | todo |
 | 6 | Close the feature | S | todo |
@@ -149,10 +149,19 @@ Deployment.
     a new `namespace` package.
 - **Depends on:** step 1.
 - **Done when:**
-  - [ ] Both scenarios pass, and are no longer tagged `@wip`.
-  - [ ] Unit tests cover both causes, what is left out of their messages,
+  - [x] Both scenarios pass, and are no longer tagged `@wip`.
+  - [x] Unit tests cover both causes, what is left out of their messages,
     and the order against an image that can't be pulled.
-  - [ ] `just ci` passes.
+  - [x] `just ci` passes.
+- **As built:** the scheduler's message is cut at the space before
+  `preemption:`, so its own full stop stays and a message without that
+  advice is kept whole.
+  The prefix `pods can't be created:` is Kogg's, so it comes before any
+  refusal, one Kogg recognises (`pods "…" is forbidden:` dropped) or not,
+  such as an admission webhook's. The table of rewrites became a type of
+  its own, `rewrites`, shared by missing settings and refused pods. A test
+  of the order holds a pod both unschedulable and pulling, which a real pod
+  never is; swapping either order in the code makes it fail.
 
 ## Step 4 — Containers that fail
 

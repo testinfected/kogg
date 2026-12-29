@@ -2,6 +2,8 @@ package inspect
 
 import (
 	"fmt"
+	"regexp"
+	"slices"
 
 	apps "k8s.io/api/apps/v1"
 	core "k8s.io/api/core/v1"
@@ -17,9 +19,45 @@ func Deployment(d *apps.Deployment, pods ...core.Pod) Inspection {
 		Observations: map[string]string{"replicas": replicas(d)},
 	}
 	if !inspection.Ready {
-		inspection.Message = withCause(replicasReady(d), causeOf(pods))
+		cause := creationCause(d.Status)
+		if cause == "" {
+			cause = causeOf(pods)
+		}
+		inspection.Message = withCause(replicasReady(d), cause)
 	}
 	return inspection
+}
+
+// refusedPods rewrite what the API server says when it refuses the pods of a
+// Deployment, without the name of the pod, which changes on each try.
+var refusedPods = rewrites{
+	{said: regexp.MustCompile(`^pods "[^"]+" is forbidden: (.+)$`), says: `${1}`},
+}
+
+// creationCause says that the Deployment's pods can't be created, and why,
+// or gives no cause when they can.
+func creationCause(status apps.DeploymentStatus) string {
+	message := refusal(status)
+	if message == "" {
+		return ""
+	}
+	return fmt.Sprintf("pods can't be created: %s", refusedPods.rewrite(message))
+}
+
+// refusal returns what the API server said when it refused the Deployment's
+// pods, or nothing when it hasn't refused them.
+func refusal(status apps.DeploymentStatus) string {
+	found := slices.IndexFunc(status.Conditions, cantCreatePods)
+	if found < 0 {
+		return ""
+	}
+	return status.Conditions[found].Message
+}
+
+// cantCreatePods tells whether the condition says that the Deployment's pods
+// can't be created.
+func cantCreatePods(condition apps.DeploymentCondition) bool {
+	return condition.Type == apps.DeploymentReplicaFailure && condition.Status == core.ConditionTrue
 }
 
 // withCause ends the message with the cause, if there is one.

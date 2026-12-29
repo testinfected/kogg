@@ -19,6 +19,7 @@ import (
 	"github.com/testinfected/kogg/test/acceptance/configuration"
 	"github.com/testinfected/kogg/test/acceptance/deployment"
 	"github.com/testinfected/kogg/test/acceptance/harness"
+	"github.com/testinfected/kogg/test/acceptance/namespace"
 	"github.com/testinfected/kogg/test/acceptance/pod"
 	"github.com/testinfected/kogg/test/acceptance/resource"
 	"github.com/testinfected/kogg/test/acceptance/service"
@@ -47,6 +48,7 @@ func (s scenario) register(sc *godog.ScenarioContext) {
 	service.Steps{Scenario: s.Scenario}.Register(sc)
 	resource.Steps{Scenario: s.Scenario}.Register(sc)
 	pod.Steps{Scenario: s.Scenario}.Register(sc)
+	namespace.Steps{Scenario: s.Scenario}.Register(sc)
 }
 
 // createNamespace gives the scenario a namespace of its own.

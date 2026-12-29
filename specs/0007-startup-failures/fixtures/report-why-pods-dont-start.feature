@@ -72,7 +72,6 @@ Feature: Report why pods don't start
       | name | ready | message                                                                   |
       | api  | false | 0 of 1 replicas ready: image "registry.invalid/api:0.0.0" can't be pulled |
 
-  @wip
   Scenario: A component whose pods no node can run says so
     When the application developer applies the Application:
       """yaml
@@ -93,7 +92,6 @@ Feature: Report why pods don't start
     Then the component "api" of the Application "shop" is not ready, with a message containing "0 of 1 replicas ready: pods can't be scheduled: "
     And the component "api" of the Application "shop" is not ready, with a message containing "Insufficient memory"
 
-  @wip
   Scenario: A component whose pods the cluster refuses to create says so
     Given the namespace allows no pods
     When the application developer applies the Application "shop" with the components:

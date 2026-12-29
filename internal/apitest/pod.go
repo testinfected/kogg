@@ -13,6 +13,10 @@ var (
 	// Containers are the containers of the pod, such as
 	// mint.AListOf(AContainer).
 	Containers = mint.NewAttribute[core.Pod, mint.Order[[]Container]]()
+	// Unschedulable is what the scheduler says of why no node can run the
+	// pod, such as `0/1 nodes are available: 1 Insufficient memory.`. The
+	// pod is scheduled when there is none.
+	Unschedulable = mint.NewAttribute[core.Pod, string]()
 )
 
 // APod mints a pod named web-1 of one container as AContainer mints it,
@@ -23,9 +27,26 @@ var APod = mint.A(func(f *mint.Facts[core.Pod]) core.Pod {
 		Name:      f.Get(PodName, "web-1"),
 		Namespace: "default",
 		Spec:      core.PodSpec{Containers: specsOf(containers)},
-		Status:    core.PodStatus{ContainerStatuses: statusesOf(containers)},
+		Status: core.PodStatus{
+			Conditions:        scheduling(f.Get(Unschedulable, "")),
+			ContainerStatuses: statusesOf(containers),
+		},
 	}
 })
+
+// scheduling returns the condition of a pod that no node can run, for the
+// reason the scheduler gives, or of a pod scheduled when there is none.
+func scheduling(unschedulable string) []core.PodCondition {
+	if unschedulable == "" {
+		return []core.PodCondition{{Type: core.PodScheduled, Status: core.ConditionTrue}}
+	}
+	return []core.PodCondition{{
+		Type:    core.PodScheduled,
+		Status:  core.ConditionFalse,
+		Reason:  core.PodReasonUnschedulable,
+		Message: unschedulable,
+	}}
+}
 
 // specsOf returns what the containers ask for, in their order.
 func specsOf(containers []Container) []core.Container {
