@@ -69,8 +69,8 @@ Feature: Report why pods don't start
       | name | type      | image                      |
       | api  | stateless | registry.invalid/api:0.0.0 |
     Then the components of the Application "shop" are:
-      | name | ready | message                                                                   |
-      | api  | false | 0 of 1 replicas ready: image "registry.invalid/api:0.0.0" can't be pulled |
+      | name | ready | message                                                                                         |
+      | api  | false | 0 of 1 replicas ready: image "registry.invalid/api:0.0.0" can't be pulled: registry unreachable |
 
   Scenario: A component whose pods no node can run says so
     When the application developer applies the Application:
@@ -121,5 +121,5 @@ Feature: Report why pods don't start
       | api  | stateless | registry.invalid/api:0.0.0 |
     Then the Application "shop" is reconciling, with the reason "Progressing" and a message containing "1 old replica left"
     And the components of the Application "shop" are:
-      | name | ready | message                                                         |
-      | api  | false | 0 of 1 replicas ready: image "registry.invalid/api:0.0.0" can't be pulled |
+      | name | ready | message                                                                                         |
+      | api  | false | 0 of 1 replicas ready: image "registry.invalid/api:0.0.0" can't be pulled: registry unreachable |

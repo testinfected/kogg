@@ -52,6 +52,28 @@ func TestDeploymentNotReadySaysTheImageOfItsPodsCantBePulled(t *testing.T) {
 	}
 }
 
+func TestDeploymentNotReadySaysWhyTheImageOfItsPodsCantBePulled(t *testing.T) {
+	// Why Kogg says, for what the kubelet says through containerd, as Kind
+	// gave it, before the next try or at the first failure; a wording Kogg
+	// doesn't recognise gives the image alone.
+	for why, said := range map[string]string{
+		": not found":                    `Back-off pulling image "api:0.0.0": ErrImagePull: rpc error: code = NotFound desc = failed to pull and unpack image "docker.io/library/api:0.0.0": failed to resolve reference "docker.io/library/api:0.0.0": docker.io/library/api:0.0.0: not found`,
+		": registry unreachable":         `failed to pull and unpack image "api:0.0.0": failed to resolve reference "api:0.0.0": failed to do request: Head "https://registry.invalid/v2/api/manifests/0.0.0": dial tcp: lookup registry.invalid on 10.89.1.1:53: no such host`,
+		": not found, or access refused": `Back-off pulling image "api:0.0.0": ErrImagePull: failed to pull and unpack image "api:0.0.0": failed to resolve reference "api:0.0.0": failed to authorize: failed to fetch anonymous token: unexpected status from GET request to https://ghcr.io/token?scope=repository%3Atestinfected%2Fapi%3Apull&service=ghcr.io: 403 Forbidden`,
+		"":                               `rpc error: code = Unknown desc = something new`,
+	} {
+		t.Run(why, func(t *testing.T) {
+			g := NewWithT(t)
+			pod := Mint(APod.ThatHas(Containers, AListOf(
+				AContainer.ThatHas(ContainerImage, "api:0.0.0").AndHas(WaitingReason, "ImagePullBackOff").AndHas(WaitingMessage, said))))
+
+			inspection := inspect.Deployment(Mint(ADeployment.ThatHas(Available, 0)), pod)
+
+			g.Expect(inspection.Message).To(Equal(`0 of 1 replicas ready: image "api:0.0.0" can't be pulled` + why))
+		})
+	}
+}
+
 func TestDeploymentNotReadySaysWhatItsPodsMiss(t *testing.T) {
 	// What the kubelet says, and what Kogg says in its place; a wording Kogg
 	// doesn't recognise is quoted as is.

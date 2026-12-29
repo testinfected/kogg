@@ -26,10 +26,20 @@ type rewrites []rewrite
 // rewrite returns the message in Kogg's words, by the first rewrite that
 // recognises it, or as is when none does.
 func (rs rewrites) rewrite(message string) string {
-	for _, r := range rs {
-		if says, recognised := r.apply(message); recognised {
-			return says
-		}
+	if says, recognised := rs.recognise(message); recognised {
+		return says
 	}
 	return message
+}
+
+// recognise returns the message in Kogg's words, by the first rewrite that
+// recognises it, and whether one does; what it returns means nothing when
+// none does.
+func (rs rewrites) recognise(message string) (string, bool) {
+	for _, r := range rs {
+		if says, recognised := r.apply(message); recognised {
+			return says, true
+		}
+	}
+	return "", false
 }

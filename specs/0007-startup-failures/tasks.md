@@ -36,7 +36,7 @@ done in `knowledge/conventions/definition-of-done.md`, and is sized as
 | 3 | Pods that can't be scheduled or created | M | done |
 | 4 | Containers that fail | M | done |
 | 5 | Only the pods of the latest change | M | done |
-| 6 | Why an image can't be pulled | S | todo |
+| 6 | Why an image can't be pulled | S | done |
 | 7 | Close the feature | S | todo |
 
 ## Step 1 — Walking skeleton: an image that can't be pulled
@@ -254,12 +254,19 @@ reached.
     that can't be pulled, so it doesn't change.
 - **Depends on:** step 1.
 - **Done when:**
-  - [ ] The scenarios pass with `registry unreachable` on both versions of
+  - [x] The scenarios pass with `registry unreachable` on both versions of
     `just ci`: `registry.invalid` resolves nowhere, without the cluster
     pulling from the internet.
-  - [ ] Unit tests cover each wording, with the message as Kind gave it, and
+  - [x] Unit tests cover each wording, with the message as Kind gave it, and
     a wording Kogg doesn't recognise.
-  - [ ] `just ci` passes.
+  - [x] `just ci` passes.
+- **As built:** Kind gave the three wordings from pods whose image is a tag
+  that doesn't exist on Docker Hub, a registry that doesn't resolve, and a
+  repository that doesn't exist on ghcr.io, which answers `403 Forbidden`
+  as for a private one. Unlike the other causes, a wording no rewrite
+  recognises isn't quoted: `rewrites` gained `recognise`, which says
+  whether one does, and `rewrite` falls back on the message itself through
+  it.
 
 ## Step 7 — Close the feature
 

@@ -151,7 +151,7 @@ func waitingCause(status core.ContainerStatus) string {
 		return ""
 	}
 	if cantPullImage(waiting.Reason) {
-		return imagePullFailure(status.Image)
+		return imagePullFailure(status.Image, waiting.Message)
 	}
 	if misconfigured(waiting.Reason) {
 		return misconfigurationFailure(waiting.Message)
@@ -168,9 +168,29 @@ func cantPullImage(reason string) bool {
 	return slices.Contains(imagePullFailures, reason)
 }
 
-// imagePullFailure says that the image can't be pulled.
-func imagePullFailure(image string) string {
-	return fmt.Sprintf("image \"%s\" can't be pulled", image)
+// imagePullFailure says that the image can't be pulled, and why when a
+// rewrite recognises what the kubelet says of it.
+func imagePullFailure(image, message string) string {
+	return fmt.Sprintf("image \"%s\" can't be pulled", image) + pullFailureReason(message)
+}
+
+// pullFailureReason says why an image can't be pulled, in Kogg's words, or
+// nothing when no rewrite recognises the message: the kubelet's message
+// names addresses of its own, too long to quote.
+func pullFailureReason(message string) string {
+	if says, recognised := failedPulls.recognise(message); recognised {
+		return ": " + says
+	}
+	return ""
+}
+
+// failedPulls rewrite what the kubelet says, through containerd, when it
+// can't pull an image. A registry answers alike for an image that doesn't
+// exist and one it refuses, so as not to tell which private images exist.
+var failedPulls = rewrites{
+	{regexp.MustCompile(`: not found$`), "not found"},
+	{regexp.MustCompile(`no such host|connection refused|i/o timeout`), "registry unreachable"},
+	{regexp.MustCompile(`401 Unauthorized|403 Forbidden|pull access denied`), "not found, or access refused"},
 }
 
 // imagePullFailures are the reasons a container waits for when its image
