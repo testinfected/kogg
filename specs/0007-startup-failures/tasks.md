@@ -31,7 +31,7 @@ done in `knowledge/conventions/definition-of-done.md`, and is sized as
 | Step | Title | Size | Status |
 | --- | --- | --- | --- |
 | 0 | Task breakdown | XS | done |
-| 1 | Walking skeleton: an image that can't be pulled | XL | in-progress |
+| 1 | Walking skeleton: an image that can't be pulled | XL | done |
 | 2 | A missing Secret, ConfigMap or key | S | todo |
 | 3 | Pods that can't be scheduled or created | M | todo |
 | 4 | Containers that fail | M | todo |
@@ -83,9 +83,11 @@ latest change.
      rather than only for one that isn't ready, which would have split
      `stateless.Status` in two; an envtest checks the filter of the cache,
      so only the role was left to check by hand.
-  4. **Nested recipes in `mint` (S):** a refactoring after the step, so the
-     pods of step 4 can hold containers made by their own recipe (see the
-     plan's tests).
+  4. **Nested recipes in `mint` (S), done:** a refactoring after the step,
+     so the pods of step 4 can hold containers made by their own recipe, and
+     `TheSame` for values a test already has (see the plan's tests).
+     `AListOf` makes a list an order of its own, minted by `f.Mint`, rather
+     than a `MintAll` beside it; `shop` and `change` take orders.
 - **Depends on:** —
 - **Done when:**
   - [x] The scenario passes and is no longer tagged `@wip`, and that of spec

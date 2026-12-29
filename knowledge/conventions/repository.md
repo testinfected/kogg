@@ -3,7 +3,7 @@ type: Process
 title: Repository layout and tools
 description: "What each top-level folder of the repository holds, and the tools used to work in it: mise for tool versions, just for tasks, okf, Serena, rumdl and Vale."
 tags: [conventions, repository, tools]
-generated: { by: agent/mcp, at: "2026-12-28T05:09:37Z" }
+generated: { by: agent/mcp, at: "2026-12-29T00:27:05Z" }
 status: stable
 ---
 
@@ -70,9 +70,18 @@ named by a verb, `ThatHas` for one named by a noun, `ThatIs` for a state,
 and `And`, `AndHas` and `AndIs` after the first clause, such as
 `Mint(ADeployment.That(Wants, 2).AndHas(Available, 1))`.
 
+A recipe holds another through an attribute whose value is an order, which
+it mints with `f.Mint(a, otherwise)`, so each mint gets values of its own:
+`APod.ThatHas(Containers, AListOf(AContainer.ThatHas(WaitingReason,
+"ErrImagePull")))`. `AListOf(orders...)` is an order for a list, and
+`TheSame(value)` an order that always gives a value the test already has,
+ignoring facts and shared by every mint. Helpers such as `shop` take orders
+rather than values.
+
 The recipes shared by several packages live in `internal/apitest`, also
-imported with a dot: `AComponent` and `AnApplication`, `ADeployment`, their
-attributes, states such as `Exposed`, `FullySet` and `Unseen`, and
+imported with a dot: `AComponent` and `AnApplication`, `ADeployment`,
+`APod` and `AContainer`, a test-only pair of a container's spec and status,
+their attributes, states such as `Exposed`, `FullySet` and `Unseen`, and
 `Amount("64Mi")` and `Lasting("1m")`, which read values as an Application
 writes them. A component's name is `Name`, an Application's `AppName`, as
 dot-imported names can't repeat. A recipe stays in the tests of its package

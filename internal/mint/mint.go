@@ -28,6 +28,13 @@ func (f *Facts[T]) Get[V any](a *Attribute[T, V], otherwise V) V {
 	return otherwise
 }
 
+// Mint makes the V of the order given to attribute a, or of otherwise when
+// none was. The order is minted with the T, so each T gets a V of its own,
+// and orders stay shared and unchanged.
+func (f *Facts[T]) Mint[V any](a *Attribute[T, Order[V]], otherwise Order[V]) V {
+	return Mint(f.Get(a, otherwise))
+}
+
 // Given tells whether a value was given to attribute a, even its zero value.
 func (f *Facts[T]) Given[V any](a *Attribute[T, V]) bool {
 	_, ok := f.given[a]
@@ -46,6 +53,29 @@ type Order[T any] struct {
 // A returns an order for a T made by recipe.
 func A[T any](recipe Recipe[T]) Order[T] {
 	return Order[T]{recipe: recipe}
+}
+
+// AListOf returns an order for a list of what the orders make, in their
+// order, such as AListOf(aCoin, aCoin.ThatHas(metal, "gold")). Each mint of
+// the list mints the orders anew. A list of none gives nil.
+func AListOf[V any](orders ...Order[V]) Order[[]V] {
+	return A(func(*Facts[[]V]) []V {
+		var minted []V
+		for _, order := range orders {
+			minted = append(minted, Mint(order))
+		}
+		return minted
+	})
+}
+
+// TheSame returns an order that always gives value, such as an object a
+// test read from the API server. Unlike the orders of a recipe, it ignores
+// the facts it is given, and every mint shares value, its pointers, slices
+// and maps included.
+func TheSame[T any](value T) Order[T] {
+	return A(func(*Facts[T]) T {
+		return value
+	})
 }
 
 // The methods of an order read as a sentence about the T: That for an

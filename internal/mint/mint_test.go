@@ -35,6 +35,27 @@ var aCoin = A(func(f *Facts[coin]) coin {
 	return c
 })
 
+// purse is what the tests mint from a recipe that holds another: a purse
+// holds coins made by the recipe of coins.
+type purse struct {
+	// keepsake is the coin kept apart from the others.
+	keepsake coin
+	// coins are the other coins, in the order they were put in.
+	coins []coin
+}
+
+// The attributes of a purse.
+var (
+	keepsake = NewAttribute[purse, Order[coin]]()
+	coins    = NewAttribute[purse, Order[[]coin]]()
+)
+
+// aPurse mints a purse whose keepsake is a coin as aCoin mints it, and
+// which holds no other coin, unless told otherwise.
+var aPurse = A(func(f *Facts[purse]) purse {
+	return purse{keepsake: f.Mint(keepsake, aCoin), coins: f.Mint(coins, AListOf[coin]())}
+})
+
 // commemorative is the state of a silver coin of value 5, from 2026.
 var commemorative State[coin] = func(o Order[coin]) Order[coin] {
 	return o.ThatHas(metal, "silver").AndHas(value, 5).AndHas(year, 2026)
@@ -120,4 +141,49 @@ func TestRecipeTellsAFactNotGivenFromAZeroValue(t *testing.T) {
 
 	g.Expect(unmarked.mark).To(BeNil())
 	g.Expect(blankMark.mark).To(HaveValue(BeEmpty()))
+}
+
+func TestRecipeMintsTheOrderGivenForAFact(t *testing.T) {
+	g := NewWithT(t)
+
+	p := Mint(aPurse.ThatHas(keepsake, aCoin.ThatHas(metal, "silver")))
+
+	g.Expect(p.keepsake).To(Equal(coin{metal: "silver", value: 1, year: 2000}))
+}
+
+func TestRecipeMintsTheOrderItHoldsByDefault(t *testing.T) {
+	g := NewWithT(t)
+
+	p := Mint(aPurse)
+
+	g.Expect(p.keepsake).To(Equal(Mint(aCoin)))
+	g.Expect(p.coins).To(BeNil())
+}
+
+func TestEachMintGetsAnOrderGivenForAFactMintedAnew(t *testing.T) {
+	g := NewWithT(t)
+	// The mark is a pointer: the only way two keepsakes could be shared.
+	order := aPurse.ThatHas(keepsake, aCoin.That(isMarked, "D"))
+	first, second := Mint(order), Mint(order)
+
+	*first.keepsake.mark = "S"
+
+	g.Expect(second.keepsake.mark).To(HaveValue(Equal("D")))
+}
+
+func TestRecipeMintsEachOrderOfAListGivenForAFactInItsPlace(t *testing.T) {
+	g := NewWithT(t)
+
+	p := Mint(aPurse.ThatHas(coins, AListOf(aCoin, aCoin.ThatHas(metal, "gold"))))
+
+	g.Expect(p.coins).To(Equal([]coin{Mint(aCoin), Mint(aCoin.ThatHas(metal, "gold"))}))
+}
+
+func TestTheSameGivesTheValueItHolds(t *testing.T) {
+	g := NewWithT(t)
+	found := coin{metal: "bronze", value: 2, year: 1999}
+
+	p := Mint(aPurse.ThatHas(keepsake, TheSame(found)))
+
+	g.Expect(p.keepsake).To(Equal(found))
 }

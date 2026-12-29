@@ -1,5 +1,9 @@
 # Log
 
+## 2026-12-29
+
+* **Update** [2026-12-29T00:27:05Z]: Updated concept `conventions/repository.md`. — Tests nest recipes in mint: f.Mint, AListOf and TheSame; APod and AContainer in apitest (spec 0007, sub-step 1.4)
+
 ## 2026-12-28
 
 * **Update** [2026-12-28T18:19:04Z]: Updated concept `project/open-questions.md`. — The address is reported in observations.

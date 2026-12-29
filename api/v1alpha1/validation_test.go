@@ -154,9 +154,9 @@ func TestValidResourcesAreAccepted(t *testing.T) {
 func TestEmptyValueOfAVariableIsAcceptedFromGo(t *testing.T) {
 	g := NewWithT(t)
 
-	web := Mint(AComponent.ThatHas(Env, []v1alpha1.EnvVar{{Name: "A", Value: new("")}}))
+	web := AComponent.ThatHas(Env, []v1alpha1.EnvVar{{Name: "A", Value: new("")}})
 	app := Mint(AnApplication.ThatHas(AppName, "empty-value-from-go").AndHas(Namespace, "default").
-		AndHas(Components, []v1alpha1.Component{web}))
+		AndHas(Components, AListOf(web)))
 
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 }

@@ -42,7 +42,8 @@ func TestComponentNotReadySaysWhyItsDeploymentIsNot(t *testing.T) {
 
 func TestComponentNotReadySaysWhyItsPodsDontRun(t *testing.T) {
 	g := NewWithT(t)
-	pod := Mint(APod.ThatHas(PodImage, "registry.invalid/api:0.0.0").AndHas(WaitingReason, "ErrImagePull"))
+	pod := Mint(APod.ThatHas(Containers, AListOf(
+		AContainer.ThatHas(ContainerImage, "registry.invalid/api:0.0.0").AndHas(WaitingReason, "ErrImagePull"))))
 
 	status := stateless.Status(Mint(AComponent), Mint(ADeployment.ThatHas(Available, 0)), worker, pod)
 

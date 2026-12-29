@@ -41,7 +41,8 @@ func TestDeploymentNotReadySaysTheImageOfItsPodsCantBePulled(t *testing.T) {
 	for _, reason := range []string{"ErrImagePull", "ImagePullBackOff", "InvalidImageName"} {
 		t.Run(reason, func(t *testing.T) {
 			g := NewWithT(t)
-			pod := Mint(APod.ThatHas(PodImage, "registry.invalid/api:0.0.0").AndHas(WaitingReason, reason))
+			pod := Mint(APod.ThatHas(Containers, AListOf(
+				AContainer.ThatHas(ContainerImage, "registry.invalid/api:0.0.0").AndHas(WaitingReason, reason))))
 
 			inspection := inspect.Deployment(Mint(ADeployment.ThatHas(Available, 0)), pod)
 
@@ -53,7 +54,7 @@ func TestDeploymentNotReadySaysTheImageOfItsPodsCantBePulled(t *testing.T) {
 func TestDeploymentNotReadyGivesNoCauseWhenItsPodsAreFine(t *testing.T) {
 	for name, pod := range map[string]Order[core.Pod]{
 		"running":       APod,
-		"being created": APod.ThatHas(WaitingReason, "ContainerCreating"),
+		"being created": APod.ThatHas(Containers, AListOf(AContainer.ThatHas(WaitingReason, "ContainerCreating"))),
 	} {
 		t.Run(name, func(t *testing.T) {
 			g := NewWithT(t)

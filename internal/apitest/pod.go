@@ -10,26 +10,66 @@ import (
 var (
 	// PodName is the name of the pod.
 	PodName = mint.NewAttribute[core.Pod, string]()
-	// PodImage is the image of its container.
-	PodImage = mint.NewAttribute[core.Pod, string]()
-	// WaitingReason is why its container waits to run, such as
-	// ErrImagePull. Its container runs when there is none.
-	WaitingReason = mint.NewAttribute[core.Pod, string]()
+	// Containers are the containers of the pod, such as
+	// mint.AListOf(AContainer).
+	Containers = mint.NewAttribute[core.Pod, mint.Order[[]Container]]()
 )
 
-// APod mints a pod named web-1 of one container that runs nginx, unless told
-// otherwise.
+// APod mints a pod named web-1 of one container as AContainer mints it,
+// unless told otherwise.
 var APod = mint.A(func(f *mint.Facts[core.Pod]) core.Pod {
-	image := f.Get(PodImage, "nginx:1.27")
+	containers := f.Mint(Containers, mint.AListOf(AContainer))
 	return core.Pod{
 		Name:      f.Get(PodName, "web-1"),
 		Namespace: "default",
-		Spec:      core.PodSpec{Containers: []core.Container{{Name: "api", Image: image}}},
-		Status: core.PodStatus{ContainerStatuses: []core.ContainerStatus{{
-			Name:  "api",
-			Image: image,
-			State: stateOf(f.Get(WaitingReason, "")),
-		}}},
+		Spec:      core.PodSpec{Containers: specsOf(containers)},
+		Status:    core.PodStatus{ContainerStatuses: statusesOf(containers)},
+	}
+})
+
+// specsOf returns what the containers ask for, in their order.
+func specsOf(containers []Container) []core.Container {
+	specs := make([]core.Container, 0, len(containers))
+	for _, c := range containers {
+		specs = append(specs, c.Spec)
+	}
+	return specs
+}
+
+// statusesOf returns what the kubelet reports of the containers, in their
+// order.
+func statusesOf(containers []Container) []core.ContainerStatus {
+	statuses := make([]core.ContainerStatus, 0, len(containers))
+	for _, c := range containers {
+		statuses = append(statuses, c.Status)
+	}
+	return statuses
+}
+
+// Container is a container of a pod as a test sees it: what the pod asks
+// for, and what the kubelet reports of it, which Kubernetes keeps apart in
+// the spec and the status of the pod, matched by name.
+type Container struct {
+	Spec   core.Container
+	Status core.ContainerStatus
+}
+
+// What a test can say about a container.
+var (
+	// ContainerImage is the image of the container.
+	ContainerImage = mint.NewAttribute[Container, string]()
+	// WaitingReason is why the container waits to run, such as
+	// ErrImagePull. It runs when there is none.
+	WaitingReason = mint.NewAttribute[Container, string]()
+)
+
+// AContainer mints a container named web that runs nginx, unless told
+// otherwise. Its spec and its status have the same name and image.
+var AContainer = mint.A(func(f *mint.Facts[Container]) Container {
+	image := f.Get(ContainerImage, "nginx:1.27")
+	return Container{
+		Spec:   core.Container{Name: "web", Image: image},
+		Status: core.ContainerStatus{Name: "web", Image: image, State: stateOf(f.Get(WaitingReason, ""))},
 	}
 })
 

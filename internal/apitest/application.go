@@ -13,8 +13,9 @@ var (
 	AppName = mint.NewAttribute[*v1alpha1.Application, string]()
 	// Namespace is the namespace of the application.
 	Namespace = mint.NewAttribute[*v1alpha1.Application, string]()
-	// Components are the components of the application.
-	Components = mint.NewAttribute[*v1alpha1.Application, []v1alpha1.Component]()
+	// Components are the components of the application, such as
+	// mint.AListOf(AComponent).
+	Components = mint.NewAttribute[*v1alpha1.Application, mint.Order[[]v1alpha1.Component]]()
 	// Generation is the generation of the application, which counts the
 	// changes to its spec.
 	Generation = mint.NewAttribute[*v1alpha1.Application, int64]()
@@ -29,7 +30,7 @@ var AnApplication = mint.A(func(f *mint.Facts[*v1alpha1.Application]) *v1alpha1.
 		Name:       f.Get(AppName, "shop"),
 		Namespace:  f.Get(Namespace, ""),
 		Generation: f.Get(Generation, 0),
-		Spec:       v1alpha1.ApplicationSpec{Components: f.Get(Components, nil)},
+		Spec:       v1alpha1.ApplicationSpec{Components: f.Mint(Components, mint.AListOf[v1alpha1.Component]())},
 		Status:     v1alpha1.ApplicationStatus{Conditions: f.Get(Conditions, nil)},
 	}
 })

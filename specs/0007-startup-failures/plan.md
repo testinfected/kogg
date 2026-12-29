@@ -162,11 +162,16 @@ none on Secrets or ConfigMaps, and no `pods/log`.
   controller need it.
 - **Nested recipes in `mint`,** a refactoring right after step 1: an
   attribute whose value is an `Order[V]`, which the recipe mints with
-  `f.Mint(a, otherwise)` when the outer order is minted, and a list of
-  orders with `f.MintAll`. A recipe is reused inside another, such as a
-  container inside a pod, and orders stay shareable, since each `Mint`
-  makes fresh values. The pods of `inspect` and the components of an
-  Application in the tests move to it.
+  `f.Mint(a, otherwise)` when the outer order is minted, and
+  `AListOf(orders...)`, an order for a list, minted by `f.Mint` too. A
+  recipe is reused inside another, such as a container inside a pod, and
+  orders stay shareable, since each `Mint` makes fresh values.
+  `TheSame(value)` is an order that always gives a value a test already
+  has, such as an object read from the API server: it ignores the facts it
+  is given, and every mint shares the value; a `TheSameListOf` for a list
+  of such values waits until a test needs one. The pods of `inspect` and
+  the components of an Application in the tests move to it, a container
+  as a pair of its spec and its status, minted by `AContainer`.
 - **Acceptance steps** to add, in the `application` package, both with
   step 1, where spec `0002`'s scenario checks only the readiness of its
   components and leaves the cause to this spec:
