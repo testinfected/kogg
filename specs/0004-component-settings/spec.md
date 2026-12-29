@@ -169,8 +169,9 @@ Each setting translates one to one:
   service account of the namespace, once for all its Applications.
 - Saying why pods don't start, such as `secret "database" not found`: until
   spec `0007-startup-failures`, the component shows `0 of 1 replicas ready`.
-- Mounting Secrets, ConfigMaps or storage as files: volumes arrive with
-  `stateful` components, in spec `0005`.
+- Mounting Secrets or ConfigMaps as files: a spec of its own, for every
+  type. The storage of `stateful` components comes with spec
+  [`0005`](../0005-stateful-components/spec.md).
 - Startup probes, HTTP headers and HTTPS in probes, and gRPC checks.
 - Resources other than CPU and memory, such as GPUs.
 - Defaults or limits that a platform developer imposes: definitions, in M3.

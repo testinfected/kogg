@@ -3,7 +3,7 @@ type: Fact
 title: Glossary
 description: "The ubiquitous language of Kogg: each domain term, its meaning, and its name in the code."
 tags: [domain, glossary, ubiquitous-language]
-generated: { by: agent/mcp, at: "2026-12-28T18:19:04Z" }
+generated: { by: agent/mcp, at: "2026-12-29T22:03:18Z" }
 status: draft
 ---
 
@@ -20,6 +20,8 @@ enters the code, and code uses the term exactly as written here.
 | *Component type* | What a component is an instance of: its parameters, and the resources it creates on the cluster. Named by the component in its `type` field. | `v1alpha1.ComponentType`, the `type` field of a component |
 | *Properties* | The values a component gives to the parameters of its component type, such as `image: nginx:1.27`. The component type declares the parameters; the component gives the properties. | `properties`; `v1alpha1.StatelessProperties` for `stateless` |
 | *stateless* | The built-in component type for a long-running container whose replicas are interchangeable. It creates a Deployment, and a Kubernetes Service when ports are given. A component with ports is a server; one without is a worker. | `v1alpha1.ComponentTypeStateless`, rendered by `internal/component/stateless`; `stateless.Exposed` tells a server |
+| *stateful* | The built-in component type for a long-running container whose replicas each keep a name, such as `db-0`, and volumes of their own, such as a database. It creates a StatefulSet, and a Kubernetes Service without an address of its own that gives the replicas their names. It takes the properties of `stateless`, and volumes. | `stateful`, in the `type` field of a component (spec `0005`) |
+| *Volume* | Storage that a `stateful` component declares by name, with the path where its container sees it, a size and a storage class. Each replica has its own for each volume, which outlives the pod, the component and the Application: Kogg never deletes it. | The `volumes` property of a `stateful` component (spec `0005`) |
 | *Foreign resource* | A resource with the name a component would use, that its Application doesn't control: created by someone else, or by another Application. Kogg leaves it unchanged and records a `ResourceConflict` event. It is reported as a conflict of the component. | `isForeign` and `conflict`, in `internal/application`; `v1alpha1.ResourceConflictReason` |
 | *Leftover* | A resource that an Application controls and none of its components needs any more, such as the Deployment of a removed component. Kogg removes it once every component is applied. | `isLeftover` and `removeLeftovers`, in `internal/application` |
 | *Ready* | Whether something runs what was last applied. A component is ready when every desired replica of its workload is updated and available, zero replicas included; an Application is ready when all its components are, and no leftover failed to be removed. Reported by the `Ready` condition of the Application. | `v1alpha1.ReadyCondition`; the `ready` field of `v1alpha1.ComponentStatus`, from the health `inspect.Deployment` gives |

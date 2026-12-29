@@ -53,17 +53,20 @@ order of their numbers.
 | --- | --- | --- | --- | --- |
 | [`0004-component-settings`](../0004-component-settings/spec.md) | The application developer configures a component and tells Kubernetes how to check it and what it needs. | `0001` | cog | done |
 | [`0007-startup-failures`](../0007-startup-failures/spec.md) | The application developer reads in the status why a component doesn't start, without looking at its pods. | `0002`, `0004` | cog | done |
-| `0005-stateful-components` | The application developer runs a component that stores data. | `0003`, `0004` | frigate | to write |
+| [`0005-stateful-components`](../0005-stateful-components/spec.md) | The application developer runs a component that stores data. | `0003`, `0004` | frigate | draft |
 | `0006-task-components` | The application developer runs a task once, and sees whether it succeeded. | `0003`, `0004` | cog | to write |
 
 ## Questions the specs must settle
 
 - **Data of a removed component:** spec `0003` removes what a component
   created. Is the storage of a `stateful` component removed with it, or kept
-  until someone deletes it?
+  until someone deletes it? Settled by spec
+  [`0005`](../0005-stateful-components/spec.md#rules): always kept.
 - **Changes Kubernetes refuses:** what happens when a change touches a field
   that can't change, such as the volumes of a StatefulSet or the pod
-  template of a Job?
+  template of a Job? For volumes, settled by spec
+  [`0005`](../0005-stateful-components/spec.md#rules): rejected when
+  applied. Spec `0006` settles it for Jobs.
 - **Ready for a task:** is a task ready once it has succeeded, and what does
   the Application report while it runs, or when it fails?
 - **Running a task again:** which changes to the Application run it again?
