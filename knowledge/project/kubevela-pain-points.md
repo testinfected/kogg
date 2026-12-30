@@ -3,7 +3,7 @@ type: Fact
 title: What annoys application developers in KubeVela
 description: "What is missing or annoying in KubeVela, from the experience of an application developer who uses it, and where Kogg stands on each point."
 tags: [project, kubevela, users]
-generated: { by: agent/mcp, at: "2026-12-30T21:35:59Z" }
+generated: { by: agent/mcp, at: "2026-12-30T21:38:28Z" }
 status: draft
 ---
 
@@ -161,3 +161,24 @@ incomplete.
 - **To keep in mind:** a definition renders whole or fails, saying where. A
   definition is checked when it is applied, not when it is first used. The
   controller and the command line render with the same code.
+
+## 10. Definitions that are poorly documented
+
+The documentation generated from the definitions of components and traits is
+poor, and doesn't support every construct of CUE.
+
+- **In the tracker:** `vela show` drops the parameters of a definition that
+  imports a package (#6847), or failed on one (#7012), and crashed when
+  writing Markdown (#6259). A number between two bounds, such as `>=1 &
+  <=3599`, gave no schema (#5767).
+- **In its source:** when parameters combine constraints in another way than
+  a choice (`|`), the generator writes "Unsupported Composition Type"
+  (`references/docgen/parser.go`). A list of values shows only their kind,
+  such as `[]string`, without what they must satisfy.
+- **Kogg today:** `kubectl explain` documents the built-in types, from the
+  comments of the API in the CRD.
+- **To keep in mind:** the documentation is part of definitions from M3,
+  not an extra. It covers every construct Kogg accepts in the parameters
+  of a definition: choices, bounds, patterns, defaults, conditions and
+  imports. One Kogg can't document is an error when the definition is
+  applied, never a gap in its documentation.

@@ -58,11 +58,16 @@ controller. What shows it works is that no test of behaviour changes.
   - **Controller:** `applyResources`, `reconciled` and `removeLeftovers` go
     through the type; it reads what the type needs; `needs` becomes
     `renders`; `deploymentOf` and `serviceOf` go.
+  - **Tests:** an envtest for a change that is undone at once, which made
+    KubeVela delete what an Application ran
+    (`knowledge/project/kubevela-pain-points.md`).
   - **Spec:** status `in-progress`, in the spec and in
     [M2](../milestones/m2-real-applications.md).
 - **Depends on:** —
 - **Done when:**
   - [ ] No fixture and no envtest changes what it expects.
+  - [ ] Envtest shows that an Application changed, then changed back before
+    Kogg reconciles it, keeps its resources: the same ones, by their UID.
   - [ ] The controller no longer imports `stateless`.
   - [ ] Unit tests cover the needs of `stateless`, its status from a
     `Related` made with recipes, and `renders` for each kind and name.

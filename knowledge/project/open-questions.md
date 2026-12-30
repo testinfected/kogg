@@ -3,7 +3,7 @@ type: Fact
 title: Open questions
 description: "Questions about Kogg's purpose, scope, API, implementation and delivery that are not settled yet."
 tags: [project, questions]
-generated: { by: agent/mcp, at: "2026-12-30T21:35:59Z" }
+generated: { by: agent/mcp, at: "2026-12-30T21:38:28Z" }
 status: draft
 ---
 
@@ -53,7 +53,10 @@ choice, and the question is removed
 3. **Converter:** is a converter from KubeVela definitions to the new shape
    worth building, and when?
 4. **CUE in Applications:** do application developers ever write CUE, or
-   only plain YAML values checked against a definition's CUE schema?
+   only plain YAML values checked against a definition's CUE schema? And
+   how do they read what a definition accepts: does its documentation come
+   from CUE itself, as an OpenAPI schema can't say all that CUE can
+   ([pain points](kubevela-pain-points.md#10-definitions-that-are-poorly-documented))?
 5. **Inspection of CUE components:** how does a definition get the
    inspections Kogg writes in Go, such as the causes of pods that don't
    start (spec `0007`), and pick the observations its components show?
