@@ -3,7 +3,7 @@ type: Fact
 title: Open questions
 description: "Questions about Kogg's purpose, scope, API, implementation and delivery that are not settled yet."
 tags: [project, questions]
-generated: { by: agent/mcp, at: "2026-12-30T20:44:43Z" }
+generated: { by: agent/mcp, at: "2026-12-30T21:26:37Z" }
 status: draft
 ---
 
@@ -18,8 +18,11 @@ choice, and the question is removed
    traits are most probably kept, and policies probably ([scope](overview.md)).
    What confirms them, and which traits and policies come first? KubeVela's
    built-ins are listed in
-   [KubeVela features](../reference/kubevela-features.md). Multi-cluster
-   delivery and workflow steps are left for later, if ever.
+   [KubeVela features](../reference/kubevela-features.md). Its policies
+   [feel like patches](kubevela-pain-points.md#5-policies-that-feel-like-patches)
+   to an application developer: is there a better place for what each one
+   does? Multi-cluster delivery and workflow steps are left for later, if
+   ever.
 2. **Modernizing:** what else does modernizing the feature set mean in
    practice: which features change, which are new, which are dropped?
    Versioning and composition are already being considered
@@ -87,6 +90,9 @@ choice, and the question is removed
    how are their status and outputs exposed?
 3. **Versions:** how do composition and versioning interact: does a
    composite pin the versions of its parts?
+4. **Traits:** can a trait be made of other traits, as a component of
+   others
+   ([pain points](kubevela-pain-points.md#4-components-and-traits-cant-be-composed))?
 
 ## API
 
@@ -130,7 +136,12 @@ is built with `ko` ([ADR-0009](../decisions/0009-images-with-ko-and-podman.md)).
    with the definitions of M3. An owner reference can't name an Application
    from a cluster-wide resource, or from another namespace, and Helm charts
    often have such resources. The likely answer is a record of what was
-   applied, and a finalizer. A change would be a new ADR.
+   applied, and a finalizer. A change would be a new ADR. It must avoid
+   what hurts in KubeVela
+   ([pain points](kubevela-pain-points.md#2-a-resource-tracker-that-cant-be-relied-on)):
+   namespaces stuck while they are deleted, and a record that is wrong. So
+   an Application whose resources are all in its own namespace would need
+   no finalizer, and Kogg could trust the cluster over the record.
 4. **Permissions:** Kogg applies with its own permissions, so whoever can
    write an Application gets what Kogg may do. Today that is little: the
    built-in types render into the namespace of the Application. It matters
@@ -142,9 +153,13 @@ is built with `ko` ([ADR-0009](../decisions/0009-images-with-ko-and-podman.md)).
    reading with Kogg's own identity, to report status
    ([ADR-0020](../decisions/0020-read-pods-through-a-filtered-cache.md)).
    The controller makes every write, and component types are pure, so it
-   would change in one place. To settle with the first spec that renders
-   outside the namespace of the Application, in an ADR, choosing one of
-   two ways:
+   would change in one place. What happens when that identity loses its
+   permissions, or is deleted, while the Application still runs? In
+   KubeVela, namespaces then stay stuck while they are deleted
+   ([pain points](kubevela-pain-points.md#2-a-resource-tracker-that-cant-be-relied-on)),
+   so removing what Kogg created may have to keep Kogg's own identity. To
+   settle with the first spec that renders outside the namespace of the
+   Application, in an ADR, choosing one of two ways:
    - **Impersonate the user,** as KubeVela does behind its alpha feature
      gate `AuthenticateApplication`: a mutating webhook writes the name
      and groups of the user who applies an Application into its
@@ -155,6 +170,12 @@ is built with `ko` ([ADR-0009](../decisions/0009-images-with-ko-and-podman.md)).
      the user would be the last one to change the Application.
    - **Act as a service account chosen for the Application,** as Flux
      does. Who chooses it, and who may?
+5. **Fields left to others:** how does an Application hand over a field it
+   sets, or that Kogg always sends, to another controller, such as an
+   autoscaler or a batch scheduler
+   ([pain points](kubevela-pain-points.md#3-letting-something-else-own-part-of-the-spec))?
+   Leaving out a property, such as `replicas`, already leaves its field to
+   others.
 
 ## Existing software
 

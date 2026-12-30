@@ -2,6 +2,8 @@
 
 ## 2026-12-30
 
+* **Update** [2026-12-30T21:26:37Z]: Updated concept `project/open-questions.md`. — Connect the pain points of KubeVela: policies, composing traits, a finalizer that must not block a namespace, an identity that loses its permissions, and fields left to other controllers.
+* **Creation** [2026-12-30T21:26:20Z]: Documented concept `project/kubevela-pain-points.md` (What annoys application developers in KubeVela). — Record five pain points of KubeVela from an application developer's experience, to check later specs against.
 * **Update** [2026-12-30T20:44:43Z]: Updated concept `project/open-questions.md`. — Permissions: say what acts as someone else before the two ways, so the list stays tight.
 * **Update** [2026-12-30T20:44:06Z]: Updated concept `project/open-questions.md`. — Permissions: add acting as the user who applied the Application, by impersonation, as KubeVela does behind a feature gate. CUE: note the plan of spec 0005, where a type names the related objects it judges from.
 
