@@ -71,3 +71,35 @@ Feature: Report the status of stateful components
       | name | ready | message                                                                 |
       | db   | false | 0 of 1 replicas ready: the container exits with code 3, and is restarted |
     And the Application "shop" is not stalled
+
+  Scenario: A replica that never started runs once its component is fixed
+    Given the application developer applied the Application:
+      """yaml
+      apiVersion: kogg.io/v1alpha1
+      kind: Application
+      metadata:
+        name: shop
+      spec:
+        components:
+          - name: db
+            type: stateful
+            properties:
+              image: registry.invalid/db:0.0.0
+      """
+    And the components of the Application "shop" are:
+      | name | ready | message                                                                                        |
+      | db   | false | 0 of 1 replicas ready: image "registry.invalid/db:0.0.0" can't be pulled: registry unreachable |
+    When the application developer applies the Application:
+      """yaml
+      apiVersion: kogg.io/v1alpha1
+      kind: Application
+      metadata:
+        name: shop
+      spec:
+        components:
+          - name: db
+            type: stateful
+            properties:
+              image: nginx:1.27
+      """
+    Then the component "db" of the Application "shop" is ready

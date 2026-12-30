@@ -208,8 +208,13 @@ as a cluster has a handful.
 
 | What Kubernetes reports | Where | Message |
 | --- | --- | --- |
-| A claim of the pod is `Pending`, and its storage class doesn't exist | the claim, by the `persistentVolumeClaim` of a volume of the pod; the storage classes | `volume "data" can't be bound: storage class "fast" not found` |
-| A claim of the pod is `Pending`, for another reason | the claim | `volume "data" can't be bound` |
+| The pod is unschedulable, one of its claims is `Pending`, and the storage class of the claim doesn't exist | the condition `PodScheduled` of the pod; the claim, by the `persistentVolumeClaim` of a volume of the pod; the storage classes | `volume "data" can't be bound: storage class "fast" not found` |
+| The pod is unschedulable, and one of its claims is `Pending` for another reason | the same condition; the claim | `volume "data" can't be bound` |
+
+A `Pending` claim isn't enough: on Kind, the claim of a healthy replica
+stays `Pending` for more than a second while its volume is made. The pod
+has no condition `PodScheduled` then, whereas it is `False`, with the
+reason `Unschedulable`, when the storage class doesn't exist.
 
 On Kind, the pod of a claim whose class doesn't exist is unschedulable,
 with `0/1 nodes are available: pod has unbound immediate
@@ -218,6 +223,33 @@ PersistentVolumeClaims. not found`. The claim's status says only
 "does-not-exist" not found`. Kogg reads no events, so it checks the class
 itself. The volume is named as the component names it, from the name of
 the pod's volume.
+
+### A replica that never started
+
+With `OrderedReady`, the StatefulSet controller waits for a pod that never
+started to be ready before it replaces it, even when the template has
+changed since. Tried on Kind, with Kubernetes 1.35 and 1.37:
+
+| The pod of the replica | After the template is fixed |
+| --- | --- |
+| Its container exits, again and again | The pod is replaced, and the replica is ready |
+| Its image can't be pulled | The pod stays, in `ErrImagePull`; `updateRevision` moves on, and no pod has it |
+
+The second is likely for every pod that stays `Pending`, such as for a
+missing Secret; step 7 checks them. Such a component would also lose its
+cause, as no pod is of its latest change. So the controller deletes the pod
+of a replica when all of these hold:
+
+- the pod is `Pending`, so none of its containers ever ran;
+- it isn't of the StatefulSet's `updateRevision`, and the StatefulSet
+  controller has seen the latest generation;
+- the StatefulSet controls it, and it isn't being deleted already.
+
+The StatefulSet controller then makes the pod again, from the fixed
+template, with the same name and claims. The type stays pure: it says which
+pods to delete, and the controller deletes them. Kogg only reads pods today
+(ADR-0020), so deleting one is a decision of its own, an ADR written with
+step 7.
 
 ### Watches and cache
 
@@ -237,6 +269,8 @@ the pod's volume.
 ### Permissions
 
 - `statefulsets` of `apps`: the verbs Deployments have.
+- `pods`: `delete`, besides reading them, for
+  [a replica that never started](#a-replica-that-never-started).
 - `persistentvolumeclaims`: `get`, `list` and `watch`, never `create`,
   `update` or `delete`. Kogg can't delete a volume: the RBAC says what the
   spec promises.

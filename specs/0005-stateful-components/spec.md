@@ -117,6 +117,12 @@ The Applications of M1 and of spec `0004` keep working.
 - **A volume that can't be bound doesn't stall the Application:** a
   storage class may be created, or the cluster may provide the storage
   later, and the replica then starts by itself.
+- **Fixing the Application is enough:** when a replica never started, such
+  as for a wrong image, a later change to its component reaches it.
+  Kubernetes would wait for the old pod to be ready first, so Kogg deletes
+  that pod, and the replica starts again under the same name, with the same
+  volumes ([plan](plan.md#a-replica-that-never-started)). Kogg deletes no
+  other pod.
 - **The Application owns the workload and the Service** of a `stateful`
   component, as for `stateless`, but not its volumes, which are labelled
   with the Application and the component so that people find them
@@ -160,6 +166,7 @@ reach them by. Kogg gives each replica its own volumes and its name.
 | A change to the path of a volume is applied. | `fixtures/reject-storage-changes.feature` |
 | An Application with an invalid volume, or a `stateless` component with volumes, is rejected when applied, and nothing is created. | `fixtures/reject-storage-changes.feature` |
 | A `stateful` component is ready once its replicas are, and one whose volume can't be bound says so, and is not stalled. | `fixtures/report-stateful-status.feature` |
+| A `stateful` component whose replica never started is ready once its Application is fixed. | `fixtures/report-stateful-status.feature` |
 
 ## Out of scope
 
