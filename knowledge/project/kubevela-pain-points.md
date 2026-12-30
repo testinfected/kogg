@@ -3,7 +3,7 @@ type: Fact
 title: What annoys application developers in KubeVela
 description: "What is missing or annoying in KubeVela, from the experience of an application developer who uses it, and where Kogg stands on each point."
 tags: [project, kubevela, users]
-generated: { by: agent/mcp, at: "2026-12-30T21:38:28Z" }
+generated: { by: agent/mcp, at: "2026-12-30T21:44:07Z" }
 status: draft
 ---
 
@@ -182,3 +182,50 @@ poor, and doesn't support every construct of CUE.
   of a definition: choices, bounds, patterns, defaults, conditions and
   imports. One Kogg can't document is an error when the definition is
   applied, never a gap in its documentation.
+
+## 11. No telling which trait works with which component
+
+`appliesToWorkloads`, which says what a trait applies to, never seemed to
+work. It is hard to find which traits go with a component, and a wrong pair
+fails late rather than when it is applied.
+
+- **In the tracker:** it did nothing for three years. The check went with
+  the `v1alpha2` API in June 2023, and wasn't written again for `v1beta1`
+  (#7474). `conflictsWith` had no effect either (#6592, #7294).
+- **In its source:** the webhook checks it again since December 2026, first
+  in `v1.12.0-alpha.4`; the 1.11 releases don't. It names kinds of
+  workloads, such as `deployments.apps`, so `webservice` and `worker` look
+  the same to a trait. A separate `appliesToComponents` now names component
+  types (#7806). The list of traits for a component also hid some that
+  apply (#7807).
+- **Kogg today:** it has no traits.
+- **To keep in mind:** a trait that can't go with a component is refused
+  when the Application is applied, and the error names those that can. One
+  rule decides, for the refusal, the documentation and the lists. A field
+  that nothing enforces is worse than no field.
+
+## 12. Errors from CUE that people can't read
+
+The errors CUE gives are almost impossible to understand, at least up to
+CUE 0.12.
+
+- **In the tracker:** #1313 and #7014.
+- **Tried on 2026-12-30,** with eight common mistakes in the values of a
+  definition: CUE 0.12.0 and 0.18.1, the latest, give the same messages,
+  word for word. Waiting for a newer CUE won't help. Those on a single
+  constraint can be read, such as `invalid value 99999 (out of bound
+  <65536)`. Those on a choice, which every default value is, can't, as the
+  table below shows.
+- **Kogg today:** it uses no CUE. The CRD schema refuses mistakes with the
+  field and the reason, such as `size: Required value`.
+- **To keep in mind:** Kogg writes its own errors from the structure CUE
+  gives, not from its text: the field as the Application writes it, the
+  value, and what is accepted, such as `pull: "always" isn't one of
+  IfNotPresent, Always, Never`. For a choice between structures, it reports
+  on the one that was meant.
+
+| The mistake | What CUE says |
+| --- | --- |
+| `pull: "always"`, for `"Always"` | `3 errors in empty disjunction`, then `conflicting values` for each choice |
+| `replicas: 50`, where at most 10 are allowed and 1 is the default | `2 errors in empty disjunction`, `conflicting values 1 and 50`, then the bound |
+| A port as text in a probe | `httpGet: field not allowed`, from the choices that weren't meant, then the type |

@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+* **Update** [2026-12-30T21:44:07Z]: Updated concept `project/kubevela-pain-points.md`. — Add which traits apply to which components, never enforced for three years, and the errors of CUE, the same in 0.12 and 0.18.
 * **Update** [2026-12-30T21:38:28Z]: Updated concept `project/open-questions.md`. — Ask where the documentation of a definition comes from.
 * **Update** [2026-12-30T21:38:28Z]: Updated concept `project/kubevela-pain-points.md`. — Add the poor documentation of definitions, and the CUE constructs it doesn't support.
 * **Update** [2026-12-30T21:35:59Z]: Updated concept `project/open-questions.md`. — Correct the identity KubeVela keeps in annotations, which users could forge; ask how an unchanged Application picks up a new version.
