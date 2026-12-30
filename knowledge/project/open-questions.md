@@ -3,7 +3,7 @@ type: Fact
 title: Open questions
 description: "Questions about Kogg's purpose, scope, API, implementation and delivery that are not settled yet."
 tags: [project, questions]
-generated: { by: agent/mcp, at: "2026-12-30T21:26:37Z" }
+generated: { by: agent/mcp, at: "2026-12-30T21:35:59Z" }
 status: draft
 ---
 
@@ -35,7 +35,9 @@ choice, and the question is removed
 2. **Pinning:** versions are semantic ([scope](overview.md)). Does an
    Application pin an exact version, a range such as `^1.2`, or default to
    the latest? What happens to running Applications when a platform
-   developer publishes a new version that matches their range?
+   developer publishes a new version that matches their range, and how does
+   an Application pick it up without being changed
+   ([pain points](kubevela-pain-points.md#7-an-unchanged-application-doesnt-pick-up-a-new-definition))?
 3. **Lifecycle:** can a version be deprecated or removed while Applications
    still use it, and how is an Application moved to a newer version?
 
@@ -163,8 +165,10 @@ is built with `ko` ([ADR-0009](../decisions/0009-images-with-ko-and-podman.md)).
    - **Impersonate the user,** as KubeVela does behind its alpha feature
      gate `AuthenticateApplication`: a mutating webhook writes the name
      and groups of the user who applies an Application into its
-     annotations, which users can't forge, and the controller sends
-     `Impersonate-User` and `Impersonate-Group` with its requests. Kogg
+     annotations, and the controller sends `Impersonate-User` and
+     `Impersonate-Group` with its requests. The annotations are only as
+     safe as the webhook: with the gate off, a user could write them, and
+     become administrator of the cluster (KubeVela's issue #7139). Kogg
      would need a webhook, which it doesn't have
      ([ADR-0008](../decisions/0008-validate-with-the-crd-schema.md)), and
      the user would be the last one to change the Application.
