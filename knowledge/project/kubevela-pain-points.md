@@ -3,7 +3,7 @@ type: Fact
 title: What annoys application developers in KubeVela
 description: "What is missing or annoying in KubeVela, from the experience of an application developer who uses it, and where Kogg stands on each point."
 tags: [project, kubevela, users]
-generated: { by: agent/mcp, at: "2026-12-30T21:44:07Z" }
+generated: { by: agent/mcp, at: "2026-12-30T21:56:27Z" }
 status: draft
 ---
 
@@ -222,7 +222,10 @@ CUE 0.12.
   gives, not from its text: the field as the Application writes it, the
   value, and what is accepted, such as `pull: "always" isn't one of
   IfNotPresent, Always, Never`. For a choice between structures, it reports
-  on the one that was meant.
+  on the one that was meant. It could also suggest the closest name for a
+  misspelled one, and show a message written by the author of the
+  definition, as KCL does
+  ([KCL](../reference/kro-and-configuration-languages.md#kcl)).
 
 | The mistake | What CUE says |
 | --- | --- |

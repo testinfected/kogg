@@ -3,7 +3,7 @@ type: Fact
 title: Open questions
 description: "Questions about Kogg's purpose, scope, API, implementation and delivery that are not settled yet."
 tags: [project, questions]
-generated: { by: agent/mcp, at: "2026-12-30T21:38:28Z" }
+generated: { by: agent/mcp, at: "2026-12-30T21:56:27Z" }
 status: draft
 ---
 
@@ -38,6 +38,9 @@ choice, and the question is removed
    developer publishes a new version that matches their range, and how does
    an Application pick it up without being changed
    ([pain points](kubevela-pain-points.md#7-an-unchanged-application-doesnt-pick-up-a-new-definition))?
+   In kro, an instance follows the latest revision or stays on its own, and
+   its status shows both
+   ([kro](../reference/kro-and-configuration-languages.md#worth-borrowing)).
 3. **Lifecycle:** can a version be deprecated or removed while Applications
    still use it, and how is an Application moved to a newer version?
 
@@ -45,7 +48,11 @@ choice, and the question is removed
 
 1. **Scope of CUE:** is CUE used for every kind of definition (components,
    traits, policies), and is it the only way to write one, or can a
-   definition also be plain Kubernetes templates or Go code?
+   definition also be plain Kubernetes templates or Go code? The lean is
+   to keep CUE as the only full language, and to describe a definition by
+   what goes in and out, so that another one, such as YAML with CEL, stays
+   possible
+   ([languages](../reference/kro-and-configuration-languages.md#languages-for-definitions)).
 2. **Template shape:** templates get a cleaner shape than KubeVela's
    (`parameter`, `output`, `outputs`, `context`, `patch`)
    ([scope](overview.md)). What does it look like, and what in KubeVela's
@@ -92,7 +99,9 @@ choice, and the question is removed
    Application, or both?
 2. **Boundaries:** do traits and policies apply to a composite component as
    a whole, to its parts, or both? How are values passed to the parts, and
-   how are their status and outputs exposed?
+   how are their status and outputs exposed? In kro, a part gives values
+   in its status, and its parent passes them to the others
+   ([kro](../reference/kro-and-configuration-languages.md#worth-borrowing)).
 3. **Versions:** how do composition and versioning interact: does a
    composite pin the versions of its parts?
 4. **Traits:** can a trait be made of other traits, as a component of
@@ -176,7 +185,8 @@ is built with `ko` ([ADR-0009](../decisions/0009-images-with-ko-and-podman.md)).
      ([ADR-0008](../decisions/0008-validate-with-the-crd-schema.md)), and
      the user would be the last one to change the Application.
    - **Act as a service account chosen for the Application,** as Flux
-     does. Who chooses it, and who may?
+     does, and as kro does for its `Graph` resources, with an account of
+     the same namespace. Who chooses it, and who may?
 5. **Fields left to others:** how does an Application hand over a field it
    sets, or that Kogg always sends, to another controller, such as an
    autoscaler or a batch scheduler
