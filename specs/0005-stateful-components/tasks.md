@@ -23,17 +23,17 @@ done in `knowledge/conventions/definition-of-done.md`, and is sized as
 
 | Decision | Proposal | Needed by |
 | --- | --- | --- |
-| The names of the interface | Those of the [plan](plan.md#the-boundary): `Type`, `Needs`, `Render`, `Rendered`, `Related` | step 1 |
+| The names of the interface | Decided in step 1.1: those of the [plan](plan.md#the-boundary), `Type`, `Needs`, `Render`, `Rendered`, `Report`, `Related` | step 1 |
 | How a scenario writes to the volume of a replica | `kubectl exec`, as the [plan](plan.md#tests) says | step 3 |
 | What Kogg does with a replica that never started, once its component is fixed | Decided in the [spec](spec.md#rules): Kogg deletes its pod, and the StatefulSet makes it again | step 7 |
-| How a type says which pods to delete | A method of `Rendered`, beside `Status`, from the same `Related`; `stateless` names none | step 7 |
+| How a type says which pods to delete | A field of `Report`, beside `Status`, from the same `Related`; `stateless` names none | step 7 |
 
 ## Steps
 
 | Step | Title | Size | Status |
 | --- | --- | --- | --- |
 | 0 | Task breakdown | XS | done |
-| 1 | Component types behind one interface | M | todo |
+| 1 | Component types behind one interface | L | in progress |
 | 2 | Walking skeleton: a stateful component without volumes | L | todo |
 | 3 | Volumes for each replica | L | todo |
 | 4 | Keep the data | S | todo |
@@ -45,7 +45,13 @@ done in `knowledge/conventions/definition-of-done.md`, and is sized as
 
 ## Step 1 — Component types behind one interface
 
-The one step that adds nothing to see: it moves `stateless` behind the
+Two sub-steps, each its own commit: 1.1 moves code and changes no
+behaviour but that of a type Kogg doesn't know, and 1.2 fixes a gap found
+while writing the tests of 1.1.
+
+### 1.1 — Move `stateless` behind the interface (M), done
+
+The one sub-step that adds nothing to see: it moves `stateless` behind the
 interface, so that step 2 adds a type and not a second path through the
 controller. What shows it works is that no test of behaviour changes.
 
@@ -53,24 +59,52 @@ controller. What shows it works is that no test of behaviour changes.
   passing.
 - **Changes:**
   - **Component types:** `component.Type`, `Rendered`, `Resource`, `Need`
-    with `ReplicaSets` and `Pods` only, `Related`, and `component.Of`;
-    `stateless` implements them.
-  - **Controller:** `applyResources`, `reconciled` and `removeLeftovers` go
-    through the type; it reads what the type needs; `needs` becomes
-    `renders`; `deploymentOf` and `serviceOf` go.
+    with `ReplicaSets` and `Pods` only, `Related`, `Report`, and
+    `builtin.TypeOf`; `stateless` implements them.
+  - **Controller:** `applyResources` and `removeLeftovers` go through the
+    type; it reads what the type needs; `needs` becomes `renders`;
+    `deploymentOf`, `serviceOf` and `reconciled` go. The struct `component`
+    becomes `outcome`, and holds the `Report`.
   - **Tests:** an envtest for a change that is undone at once, which made
     KubeVela delete what an Application ran
-    (`knowledge/project/kubevela-pain-points.md`).
+    (`knowledge/project/kubevela-pain-points.md`), and one for a component
+    whose type Kogg doesn't know, as after a rollback.
   - **Spec:** status `in-progress`, in the spec and in
     [M2](../milestones/m2-real-applications.md).
 - **Depends on:** —
 - **Done when:**
-  - [ ] No fixture and no envtest changes what it expects.
-  - [ ] Envtest shows that an Application changed, then changed back before
+  - [x] No fixture and no envtest changes what it expects.
+  - [x] Envtest shows that an Application changed, then changed back before
     Kogg reconciles it, keeps its resources: the same ones, by their UID.
-  - [ ] The controller no longer imports `stateless`.
-  - [ ] Unit tests cover the needs of `stateless`, its status from a
+  - [x] Envtest shows that a component of an unknown type fails, keeps its
+    resources, and doesn't stop the others.
+  - [x] The controller no longer imports `stateless`.
+  - [x] Unit tests cover the needs of `stateless`, its report from a
     `Related` made with recipes, and `renders` for each kind and name.
+  - [x] `just ci` passes.
+
+### 1.2 — Remove nothing for a change undone meanwhile (S)
+
+Kogg removes leftovers from the Application it read when it started to
+reconcile. When a component was missing then, and is back since, Kogg
+removes what the component runs, and the next reconcile creates it again:
+the component is down for a moment. KubeVela users lost running
+applications to changes undone at once
+(`knowledge/project/kubevela-pain-points.md`).
+
+- **Covers:** no scenario, as its timing can't be told in a fixture.
+- **Changes:**
+  - **Controller:** before it removes leftovers, it reads the Application
+    again from the API server, not from the cache, and removes nothing if
+    its spec changed or it was replaced. The newer Application is
+    reconciled in its turn. An Application without leftovers costs no
+    extra read.
+- **Depends on:** 1.1.
+- **Done when:**
+  - [ ] Envtest shows that a component put back while Kogg reconciles the
+    Application without it keeps its resources: the same ones, by their
+    UID.
+  - [ ] Envtest still shows that the resources of a removed component go.
   - [ ] `just ci` passes.
 
 ## Step 2 — Walking skeleton: a stateful component without volumes

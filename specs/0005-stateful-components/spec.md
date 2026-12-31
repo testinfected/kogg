@@ -1,5 +1,5 @@
 ---
-status: draft          # draft → in-progress → done
+status: in-progress    # draft → in-progress → done
 size: frigate          # dinghy, sloop, cog, frigate or galleon
 ---
 

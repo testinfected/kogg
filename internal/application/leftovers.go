@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 
 	apps "k8s.io/api/apps/v1"
@@ -17,7 +18,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/testinfected/kogg/api/v1alpha1"
-	"github.com/testinfected/kogg/internal/component/stateless"
+	"github.com/testinfected/kogg/internal/component/builtin"
 )
 
 // removeLeftovers removes the resources that app controls and none of its
@@ -57,17 +58,30 @@ func isLeftover(app *v1alpha1.Application, resource client.Object) bool {
 
 // neededBy tells whether a component of app needs resource.
 func neededBy(resource client.Object, app *v1alpha1.Application) bool {
-	return slices.ContainsFunc(app.Spec.Components, func(c v1alpha1.Component) bool { return needs(c, resource) })
+	return slices.ContainsFunc(app.Spec.Components, func(c v1alpha1.Component) bool { return renders(app, c, resource) })
 }
 
-// needs tells whether component c needs resource: its Deployment, and its
-// Service when it is exposed. These are the resources applyResources
-// applies: the two must agree, or Kogg would remove what it applies.
-func needs(c v1alpha1.Component, resource client.Object) bool {
-	if _, service := resource.(*core.Service); service && !stateless.Exposed(c) {
-		return false
+// renders tells whether the type of component c of app renders resource, one
+// of its kind and its name. A type Kogg doesn't know may render any resource:
+// when Kogg can't tell, it keeps the resource.
+func renders(app *v1alpha1.Application, c v1alpha1.Component, resource client.Object) bool {
+	componentType, err := builtin.TypeOf(c)
+	if err != nil {
+		return true
 	}
-	return c.Name == resource.GetName()
+	for _, rendered := range componentType.Render(app.Name, app.Namespace, c).Resources() {
+		if sameKindAndName(rendered.Object(), resource) {
+			return true
+		}
+	}
+	return false
+}
+
+// sameKindAndName tells whether a and b are of the same kind, and have the
+// same name. Their Go types tell their kinds, as the type meta of a typed
+// object read from the API server is empty.
+func sameKindAndName(a, b client.Object) bool {
+	return reflect.TypeOf(a) == reflect.TypeOf(b) && a.GetName() == b.GetName()
 }
 
 // remove deletes resource as it was read, so one that was replaced or

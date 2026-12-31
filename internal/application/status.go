@@ -37,10 +37,10 @@ func setOrRemove(conditions *[]meta.Condition, conditionType string, condition *
 }
 
 // statusesOf returns the statuses of components, in their order.
-func statusesOf(components []component) []v1alpha1.ComponentStatus {
+func statusesOf(components []outcome) []v1alpha1.ComponentStatus {
 	statuses := make([]v1alpha1.ComponentStatus, 0, len(components))
 	for _, c := range components {
-		statuses = append(statuses, c.status)
+		statuses = append(statuses, c.report.Status)
 	}
 	return statuses
 }
@@ -79,8 +79,8 @@ func reconciling(generation int64, found reconciliation) *meta.Condition {
 
 // failedToApply returns each component whose resources failed to apply with
 // the failure, such as "mailer: Deployment: <cause>", in their order.
-func failedToApply(components []component) []string {
-	return describe(components, component.Failed, func(c component) string { return c.Name() + ": " + c.Failure() })
+func failedToApply(components []outcome) []string {
+	return describe(components, outcome.Failed, func(c outcome) string { return c.Name() + ": " + c.Failure() })
 }
 
 // failedToRemove returns each resource that couldn't be removed with the
@@ -91,13 +91,13 @@ func failedToRemove(removals []removal) []string {
 
 // rollingOut returns each component that rolls out with its rollout, such
 // as "web (1 of 2 replicas updated)", in their order.
-func rollingOut(components []component) []string {
-	return describe(components, component.RollingOut, func(c component) string { return c.Name() + " (" + c.Rollout() + ")" })
+func rollingOut(components []outcome) []string {
+	return describe(components, outcome.RollingOut, func(c outcome) string { return c.Name() + " (" + c.Rollout() + ")" })
 }
 
 // stalled returns the Stalled condition of an Application at generation
 // while a component has a conflict, and nil otherwise.
-func stalled(generation int64, components []component) *meta.Condition {
+func stalled(generation int64, components []outcome) *meta.Condition {
 	conflicts := conflictsOf(components)
 	if len(conflicts) == 0 {
 		return nil
@@ -112,8 +112,8 @@ func stalled(generation int64, components []component) *meta.Condition {
 }
 
 // conflictsOf returns the conflicts of components, in their order.
-func conflictsOf(components []component) []string {
-	return describe(components, component.Conflicting, component.Conflict)
+func conflictsOf(components []outcome) []string {
+	return describe(components, outcome.Conflicting, outcome.Conflict)
 }
 
 // ready returns the Ready condition of an Application at generation, true
@@ -145,8 +145,8 @@ func ready(generation int64, found reconciliation) meta.Condition {
 
 // notReady returns the names of the components that are not ready, in
 // their order.
-func notReady(components []component) []string {
-	return describe(components, func(c component) bool { return !c.Ready() }, component.Name)
+func notReady(components []outcome) []string {
+	return describe(components, func(c outcome) bool { return !c.Ready() }, outcome.Name)
 }
 
 // describe returns what each of the items that match says, in their order.

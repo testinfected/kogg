@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+* **Update** [2026-12-30T23:45:06Z]: Updated concept `project/open-questions.md`. — Lean towards giving inspections to definitions as data, with a status by default, and towards plain CUE with no engine around it.
 * **Update** [2026-12-30T21:56:27Z]: Updated concept `project/kubevela-pain-points.md`. — Add two ideas from KCL for Kogg's own errors: suggest the closest name, and messages written by the author of a definition.
 * **Update** [2026-12-30T21:56:27Z]: Updated concept `project/open-questions.md`. — Lean towards CUE as the only full language, with room for another, and link what kro does for versions, composition and permissions.
 * **Creation** [2026-12-30T21:56:22Z]: Documented concept `reference/kro-and-configuration-languages.md` (kro, and languages other than CUE). — Record what kro does that Kogg can borrow or should avoid, and how Pkl, KCL and CEL compare with CUE.

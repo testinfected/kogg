@@ -5,18 +5,17 @@ import (
 	"slices"
 )
 
-// reconciliation is what reconciling an Application found: what each of its
-// components tells about itself, in their order, and the removal of each
-// leftover.
+// reconciliation is what reconciling an Application found: the outcome of
+// each of its components, in their order, and the removal of each leftover.
 type reconciliation struct {
-	components []component
+	components []outcome
 	removals   []removal
 }
 
 // Blocked tells whether a conflict or a failure kept a component from being
 // applied.
 func (r reconciliation) Blocked() bool {
-	return slices.ContainsFunc(r.components, component.Blocked)
+	return slices.ContainsFunc(r.components, outcome.Blocked)
 }
 
 // Err returns the failures of the components and of the removals, for the

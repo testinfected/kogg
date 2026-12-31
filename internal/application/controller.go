@@ -6,7 +6,6 @@ package application
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -15,7 +14,6 @@ import (
 	core "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/runtime"
 	meta "k8s.io/client-go/applyconfigurations/meta/v1"
 	"k8s.io/client-go/tools/events"
 	"k8s.io/klog/v2"
@@ -24,8 +22,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 
 	"github.com/testinfected/kogg/api/v1alpha1"
-	"github.com/testinfected/kogg/internal/component/stateless"
-	"github.com/testinfected/kogg/internal/inspect"
+	"github.com/testinfected/kogg/internal/component"
+	"github.com/testinfected/kogg/internal/component/builtin"
 )
 
 // Reconciler reconciles Applications.
@@ -90,11 +88,10 @@ func namespaceTerminating(err error) bool {
 }
 
 // reconcileComponents applies the resources of each component of app, and
-// returns what each tells about itself, in their order. A component whose
-// resources fail to apply doesn't stop the others: its failure is kept with
-// it.
+// returns the outcome of each, in their order. A component whose resources
+// fail to apply doesn't stop the others: its failure is its outcome.
 func (r *Reconciler) reconcileComponents(ctx context.Context, app *v1alpha1.Application) reconciliation {
-	components := make([]component, 0, len(app.Spec.Components))
+	components := make([]outcome, 0, len(app.Spec.Components))
 	for _, c := range app.Spec.Components {
 		components = append(components, r.reconcileComponent(ctx, app, c))
 	}
@@ -129,68 +126,34 @@ func (r *Reconciler) reportStatus(ctx context.Context, app *v1alpha1.Application
 	return nil
 }
 
-// reconcileComponent applies the resources of component c, and returns what
-// it tells about itself: its status and its rollout, or what kept it from
-// being deployed, a conflict or a failure.
-func (r *Reconciler) reconcileComponent(ctx context.Context, app *v1alpha1.Application, c v1alpha1.Component) component {
-	deployment := deploymentOf(app, c)
-	service := serviceOf(app, c)
-	conflicting, failed := r.applyResources(ctx, app, c, deployment, service)
+// reconcileComponent applies the resources of component c, as its type
+// renders them, and returns its outcome: what it reports, or what kept it
+// from being deployed, a conflict or a failure.
+func (r *Reconciler) reconcileComponent(ctx context.Context, app *v1alpha1.Application, c v1alpha1.Component) outcome {
+	componentType, err := builtin.TypeOf(c)
+	if err != nil {
+		return failed(c, err)
+	}
+	rendered := componentType.Render(app.Name, app.Namespace, c)
+	conflicting, err := r.applyResources(ctx, app, rendered.Resources())
 	if conflicting != nil && !reported(app, c, conflicting) {
 		r.recordConflict(ctx, app, conflicting)
 	}
-	if conflicting != nil || failed != nil {
-		return notDeployed(c, conflicting, failed)
+	if conflicting != nil {
+		return conflicted(c, conflicting, err)
 	}
-	replicaSets, err := r.replicaSetsOf(ctx, app, c)
 	if err != nil {
-		return unreadable(c, &apps.ReplicaSet{}, err)
+		return failed(c, err)
 	}
-	pods, err := r.podsOf(ctx, app, c)
+	related, err := r.relatedTo(ctx, app, c, componentType.Needs())
 	if err != nil {
-		return unreadable(c, &core.Pod{}, err)
+		return failed(c, err)
 	}
-	return reconciled(c, deployment, service, replicaSets, pods)
-}
-
-// replicaSetsOf returns the ReplicaSets of component c, read from the cache
-// by the labels of the component, which they get from its pod template.
-func (r *Reconciler) replicaSetsOf(ctx context.Context, app *v1alpha1.Application, c v1alpha1.Component) ([]apps.ReplicaSet, error) {
-	var replicaSets apps.ReplicaSetList
-	if err := r.List(ctx, &replicaSets, client.InNamespace(app.Namespace), componentLabels(app, c)); err != nil {
-		return nil, fmt.Errorf("failed to list them: %w", err)
+	report, err := rendered.Report(related)
+	if err != nil {
+		return failed(c, err)
 	}
-	return replicaSets.Items, nil
-}
-
-// podsOf returns the pods of component c, read from the cache by the labels
-// of the component.
-func (r *Reconciler) podsOf(ctx context.Context, app *v1alpha1.Application, c v1alpha1.Component) ([]core.Pod, error) {
-	var pods core.PodList
-	if err := r.List(ctx, &pods, client.InNamespace(app.Namespace), componentLabels(app, c)); err != nil {
-		return nil, fmt.Errorf("failed to list them: %w", err)
-	}
-	return pods.Items, nil
-}
-
-// componentLabels selects the resources of component c of app by their
-// labels.
-func componentLabels(app *v1alpha1.Application, c v1alpha1.Component) client.MatchingLabels {
-	return client.MatchingLabels{v1alpha1.ApplicationLabel: app.Name, v1alpha1.ComponentLabel: c.Name}
-}
-
-// deploymentOf returns the Deployment of component c, owned by app.
-func deploymentOf(app *v1alpha1.Application, c v1alpha1.Component) runtime.ApplyConfiguration {
-	return stateless.Deployment(app.Name, app.Namespace, c).WithOwnerReferences(ownerReference(app))
-}
-
-// serviceOf returns the Service of component c, owned by app, or nil when
-// the component isn't exposed.
-func serviceOf(app *v1alpha1.Application, c v1alpha1.Component) runtime.ApplyConfiguration {
-	if !stateless.Exposed(c) {
-		return nil
-	}
-	return stateless.Service(app.Name, app.Namespace, c).WithOwnerReferences(ownerReference(app))
+	return outcome{report: report}
 }
 
 // reported tells whether the stored status of app already says that
@@ -201,78 +164,27 @@ func reported(app *v1alpha1.Application, c v1alpha1.Component, conflicting *conf
 	})
 }
 
-// notDeployed returns what component c tells when a conflict or a failure
-// kept it from being deployed: it is not ready, because of the conflict if
-// there is one.
-func notDeployed(c v1alpha1.Component, conflicting *conflict, failed *failure) component {
-	status := v1alpha1.ComponentStatus{Name: c.Name}
-	if conflicting != nil {
-		status.Message = conflicting.String()
-	}
-	return component{status: status, conflict: conflicting, failure: failed}
-}
-
-// applyResources applies deployment and service, the resources of component
-// c; service is nil when the component isn't exposed. It returns the first
-// conflict, if a foreign resource has the name of either, and the failure to
-// apply either, if any.
-func (r *Reconciler) applyResources(ctx context.Context, app *v1alpha1.Application, c v1alpha1.Component, deployment, service runtime.ApplyConfiguration) (*conflict, *failure) {
-	conflicting, failed := r.apply(ctx, app, &apps.Deployment{Name: c.Name, Namespace: app.Namespace}, deployment)
-	if failed != nil || service == nil {
-		return conflicting, failed
-	}
-	conflictingService, failed := r.apply(ctx, app, &core.Service{Name: c.Name, Namespace: app.Namespace}, service)
-	return cmp.Or(conflicting, conflictingService), failed
-}
-
-// reconciled returns the status and the rollout of component c from its
-// Deployment and its Service, if any, as the apply returned them: the cache
-// may not have their latest generation yet. The pods of the latest change
-// of its Deployment, found through its ReplicaSets, tell why it isn't ready,
-// if it isn't.
-func reconciled(c v1alpha1.Component, deployment, service runtime.ApplyConfiguration, replicaSets []apps.ReplicaSet, pods []core.Pod) component {
-	appliedDeployment := &apps.Deployment{}
-	if err := decode(deployment, appliedDeployment); err != nil {
-		return unreadable(c, appliedDeployment, err)
-	}
-	var appliedService *core.Service
-	if service != nil {
-		appliedService = &core.Service{}
-		if err := decode(service, appliedService); err != nil {
-			return unreadable(c, appliedService, err)
+// applyResources applies resources, those of a component, in their order. It
+// returns the first conflict, if a foreign resource has the name of one, and
+// the failure to apply one, if any. A failure stops it; a conflict doesn't.
+func (r *Reconciler) applyResources(ctx context.Context, app *v1alpha1.Application, resources []component.Resource) (*conflict, error) {
+	var first *conflict
+	for _, resource := range resources {
+		conflicting, err := r.apply(ctx, app, resource)
+		if err != nil {
+			return first, err
 		}
+		first = cmp.Or(first, conflicting)
 	}
-	return component{
-		status:  stateless.Status(c, appliedDeployment, appliedService, inspect.PodsOfLatestChange(appliedDeployment, replicaSets, pods)...),
-		rollout: inspect.RolloutOf(appliedDeployment),
-	}
+	return first, nil
 }
 
-// unreadable returns what component c tells when the response of applying
-// one of its resources can't be read: it is not ready, and failed.
-func unreadable(c v1alpha1.Component, resource client.Object, err error) component {
-	return component{
-		status:  v1alpha1.ComponentStatus{Name: c.Name},
-		failure: &failure{kind: kindOf(resource), cause: fmt.Errorf("failed to read it as applied: %w", err)},
-	}
-}
-
-// decode reads the response of an apply, which the client stored in the
-// apply configuration, into a typed object: the resource as the API server
-// stored it, with its generation and status. The cache may not have it yet.
-func decode(applied runtime.ApplyConfiguration, into client.Object) error {
-	data, err := json.Marshal(applied)
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal(data, into)
-}
-
-// apply applies a resource of a component with server-side apply, as
-// Kogg, taking over the fields others changed. A resource of that name the
-// Application doesn't control is left alone, and returned as a conflict.
-// The client stores the applied resource in resource.
-func (r *Reconciler) apply(ctx context.Context, app *v1alpha1.Application, existing client.Object, resource runtime.ApplyConfiguration) (*conflict, *failure) {
+// apply applies a resource of a component with server-side apply, owned by
+// app, as Kogg, taking over the fields others changed. A resource of that
+// name the Application doesn't control is left alone, and returned as a
+// conflict.
+func (r *Reconciler) apply(ctx context.Context, app *v1alpha1.Application, resource component.Resource) (*conflict, error) {
+	existing := resource.Object()
 	kind := kindOf(existing)
 	foreign, err := r.isForeign(ctx, app, existing)
 	if err != nil {
@@ -281,7 +193,8 @@ func (r *Reconciler) apply(ctx context.Context, app *v1alpha1.Application, exist
 	if foreign {
 		return &conflict{resource: existing}, nil
 	}
-	if err := r.Apply(ctx, resource, client.FieldOwner(v1alpha1.Manager), client.ForceOwnership); err != nil {
+	resource.OwnedBy(ownerReference(app))
+	if err := r.Apply(ctx, resource.Configuration(), client.FieldOwner(v1alpha1.Manager), client.ForceOwnership); err != nil {
 		return nil, &failure{kind: kind, cause: err}
 	}
 	ctrl.LoggerFrom(ctx).V(1).Info("Applied "+kind, kind, klog.KObj(existing))

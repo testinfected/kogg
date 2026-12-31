@@ -3,7 +3,7 @@ type: Fact
 title: Open questions
 description: "Questions about Kogg's purpose, scope, API, implementation and delivery that are not settled yet."
 tags: [project, questions]
-generated: { by: agent/mcp, at: "2026-12-30T21:56:27Z" }
+generated: { by: agent/mcp, at: "2026-12-30T23:45:06Z" }
 status: draft
 ---
 
@@ -67,30 +67,39 @@ choice, and the question is removed
 5. **Inspection of CUE components:** how does a definition get the
    inspections Kogg writes in Go, such as the causes of pods that don't
    start (spec `0007`), and pick the observations its components show?
-   Kogg may inspect each resource a definition renders by its kind, or a
-   definition may name the resources to inspect. Either way, inspections
-   take plain Kubernetes objects and know nothing of the type of component
-   that made them
-   ([ADR-0021](../decisions/0021-inspect-each-kind-of-resource.md)).
+   Inspections take plain Kubernetes objects and know nothing of the type
+   of component that made them
+   ([ADR-0021](../decisions/0021-inspect-each-kind-of-resource.md)), so
+   they fit any definition, in any language. The lean is that a definition
+   calls nothing, to confirm in M3 on a real one:
+   - **By default,** Kogg inspects each resource a definition renders, by
+     its kind, and makes the status of the component from that. The
+     definition says nothing about its status, and gains from each kind
+     Kogg learns to inspect. A kind it doesn't know is judged with the
+     rules of `kstatus`.
+   - **To adjust its status,** a definition reads the results of the same
+     inspections, as data in its `context`, and writes its own `ready`,
+     `message` and observations.
+   - **Kogg reads what an inspection takes,** such as the pods of a
+     Deployment. A definition names related objects itself, from a closed
+     set such as `pods` or `claims`, only to look at the raw objects, as
+     the types of spec `0005` do.
 6. **Go functions for definitions:** does Kogg offer CUE packages whose
    functions it writes in Go, as KubeVela's providers do
    ([KubeVela features](../reference/kubevela-features.md#definitions-and-cue))?
-   A definition could call the inspections through them (question 5), and
-   helpers CUE lacks, such as reading quantities or durations. The lean
-   depends on what the definition computes:
-   - **Rendering** calls only functions that compute, so it stays pure:
-     the same Application gives the same resources, and an unchanged one
-     writes nothing.
-   - **Health and status** may call functions that read the cluster, as
-     KubeVela's do, such as the pods of a Deployment, as the controller
-     already reads them for spec `0007`. They only read, and through the
-     manager's cache
-     ([ADR-0020](../decisions/0020-read-pods-through-a-filtered-cache.md)).
-     The plan of spec `0005` leans the other way for the built-in types:
-     a type names the related objects it judges from, from a closed set
-     such as pods or claims, and the controller reads them for it, so its
-     status stays pure. A definition could name them the same way, as
-     data.
+   The lean is no: Kogg evaluates plain CUE, through CUE's public Go API,
+   with nothing wrapped around it, so that upgrading CUE stays easy.
+   - KubeVela needs an engine for its providers, which finds the calls in
+     the CUE, runs them, and evaluates again with their results. It is
+     about 4,900 lines, without its tests. As of CUE 0.18, the public API
+     has no way to add functions written in Go.
+   - Rendering and status stay pure: the same data gives the same
+     resources and the same status, which can be tested without a cluster.
+     Inspections reach the definition as data (question 5).
+   - What data can't do is run a function on a value the definition has
+     just computed. If definitions need helpers CUE lacks, such as reading
+     quantities or durations, they would only compute, never read the
+     cluster.
 
 ## Composition
 

@@ -38,11 +38,12 @@ Both are written in Go, as `stateless` is, behind the same boundary with the
 controller. When definitions arrive, they are rewritten in CUE, and the
 fixtures of M1 and M2 must pass unchanged.
 
-That boundary isn't complete yet: the controller still decides which
-resources a `stateless` component needs, in `applyResources` and `needs` of
-`internal/application`. Spec `0005` moves that to the component types, as
-`stateful` needs other resources
+Until spec `0005`, the controller decided which resources a `stateless`
+component needs
 ([plan of spec 0003](../0003-application-lifecycle/plan.md#removing-leftovers)).
+Its first step moved that to the component types
+([plan of spec 0005](../0005-stateful-components/plan.md#the-boundary)), as
+`stateful` needs other resources.
 
 ## Specs
 
@@ -53,7 +54,7 @@ order of their numbers.
 | --- | --- | --- | --- | --- |
 | [`0004-component-settings`](../0004-component-settings/spec.md) | The application developer configures a component and tells Kubernetes how to check it and what it needs. | `0001` | cog | done |
 | [`0007-startup-failures`](../0007-startup-failures/spec.md) | The application developer reads in the status why a component doesn't start, without looking at its pods. | `0002`, `0004` | cog | done |
-| [`0005-stateful-components`](../0005-stateful-components/spec.md) | The application developer runs a component that stores data. | `0003`, `0004` | frigate | draft |
+| [`0005-stateful-components`](../0005-stateful-components/spec.md) | The application developer runs a component that stores data. | `0003`, `0004` | frigate | in-progress |
 | `0006-task-components` | The application developer runs a task once, and sees whether it succeeded. | `0003`, `0004` | cog | to write |
 
 ## Questions the specs must settle

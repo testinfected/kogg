@@ -18,11 +18,13 @@ import (
 	events "k8s.io/api/events/v1"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/fields"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/client-go/rest"
 	record "k8s.io/client-go/tools/events"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
@@ -71,12 +73,20 @@ func runWithEnvtest(m *testing.M) int {
 	return m.Run()
 }
 
+// unwatched is the name of the Applications the running controller doesn't
+// see, for a test to reconcile them itself, exactly when it means to.
+const unwatched = "unwatched"
+
 // startManager runs a manager with the Application controller until ctx is
-// done.
+// done. It sees every Application but those named unwatched.
 func startManager(ctx context.Context, cfg *rest.Config, scheme *runtime.Scheme) error {
+	watched := application.CacheOptions()
+	watched.ByObject[&v1alpha1.Application{}] = cache.ByObject{
+		Field: fields.OneTermNotEqualSelector("metadata.name", unwatched),
+	}
 	mgr, err := ctrl.NewManager(cfg, ctrl.Options{
 		Scheme:  scheme,
-		Cache:   application.CacheOptions(),
+		Cache:   watched,
 		Metrics: metricsserver.Options{BindAddress: "0"},
 	})
 	if err != nil {
@@ -770,6 +780,35 @@ func TestServiceComesBackWithThePortsOfItsComponent(t *testing.T) {
 	expectSame(t, &service)
 }
 
+func TestChangeUndoneBeforeItIsReconciledKeepsTheSameResources(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	web, api := AComponent, AComponent.ThatHas(Name, "api").AndIs(Exposed)
+	app := Mint(AnApplication.ThatHas(AppName, unwatched).AndHas(Namespace, ns).AndHas(Components, AListOf(web, api)))
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	reconcile(t, app)
+	var deployment apps.Deployment
+	g.Expect(k8s.Get(t.Context(), client.ObjectKey{Namespace: ns, Name: "api"}, &deployment)).To(Succeed())
+	var service core.Service
+	g.Expect(k8s.Get(t.Context(), client.ObjectKey{Namespace: ns, Name: "api"}, &service)).To(Succeed())
+
+	change(t, app, web)
+	change(t, app, web, api)
+	reconcile(t, app)
+
+	expectSame(t, &deployment)
+	expectSame(t, &service)
+}
+
+// reconcile reconciles app once, as the running controller would. The app is
+// unwatched, so that nothing else reconciles it.
+func reconcile(t *testing.T, app *v1alpha1.Application) {
+	t.Helper()
+	reconciler := &application.Reconciler{Client: k8s}
+	_, err := reconciler.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(app)})
+	NewWithT(t).Expect(err).NotTo(HaveOccurred())
+}
+
 func TestResourceWithKoggLabelsButNoOwnerIsNotRemoved(t *testing.T) {
 	g := NewWithT(t)
 	ns := newNamespace(t)
@@ -934,6 +973,49 @@ func TestLeftoverStaysWhileAComponentFailsToApply(t *testing.T) {
 	}).WithTimeout(10 * time.Second).Should(Succeed())
 
 	expectSame(t, &leftover)
+}
+
+func TestComponentOfAnUnknownTypeFailsAloneAndKeepsItsResources(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	db := AComponent.ThatHas(Name, "db").AndIs(Exposed)
+	app := Mint(AnApplication.ThatHas(AppName, unwatched).AndHas(Namespace, ns).AndHas(Components, AListOf(db)))
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	reconcile(t, app)
+	var service core.Service
+	g.Expect(k8s.Get(t.Context(), client.ObjectKey{Namespace: ns, Name: "db"}, &service)).To(Succeed())
+	change(t, app, db, AComponent)
+
+	reconciler := &application.Reconciler{Client: &newerType{Client: k8s, component: "db"}}
+	_, err := reconciler.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(app)})
+
+	g.Expect(err).To(MatchError(ContainSubstring(`unknown type "imaginary"`)))
+	g.Expect(k8s.Get(t.Context(), client.ObjectKeyFromObject(app), app)).To(Succeed())
+	g.Expect(apimeta.FindStatusCondition(app.Status.Conditions, v1alpha1.ReconcilingCondition)).To(HaveValue(
+		HaveField("Message", `Failed to apply db: unknown type "imaginary"`),
+	), "Reconciling condition of the Application")
+	g.Expect(k8s.Get(t.Context(), client.ObjectKey{Namespace: ns, Name: "web"}, &apps.Deployment{})).To(Succeed())
+	expectSame(t, &service)
+}
+
+// newerType is a client that reads Applications with a component of a type
+// Kogg doesn't know, as one deployed by a newer Kogg before a rollback. The
+// API server would refuse to store it.
+type newerType struct {
+	client.Client
+	component string
+}
+
+func (n *newerType) Get(ctx context.Context, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+	err := n.Client.Get(ctx, key, obj, opts...)
+	if app, ok := obj.(*v1alpha1.Application); ok {
+		for i := range app.Spec.Components {
+			if app.Spec.Components[i].Name == n.component {
+				app.Spec.Components[i].Type = "imaginary"
+			}
+		}
+	}
+	return err
 }
 
 // eventuallyOnly waits until the resources of the kind of list in namespace

@@ -79,32 +79,42 @@ type Type interface {
     Render(application, namespace string, c v1alpha1.Component) Rendered
 }
 
-// Rendered is a component as its type renders it. It keeps its resources
-// typed, and judges them once applied.
+// Rendered is a component as its type renders it. It keeps its resources,
+// and judges them once applied.
 type Rendered interface {
     // Resources returns the resources of the component, in the order they
     // are applied.
     Resources() []Resource
-    // Status reports the status and the rollout of the component, from its
-    // resources as applied and the related objects its type needs.
-    Status(related Related) (v1alpha1.ComponentStatus, inspect.Rollout)
+    // Report returns what the component tells about itself, from its
+    // resources as applied and the related objects its type needs. It fails
+    // when a resource can't be read as applied.
+    Report(related Related) (Report, error)
 }
 
-// Resource is a resource of a component: what it is, to read it, and what
-// Kogg applies, which keeps the resource as applied once it is.
-type Resource struct {
-    Object  client.Object              // empty, of its kind, with its name
-    Applied runtime.ApplyConfiguration // what Kogg applies
+// Report is what a component tells about itself once it is applied.
+type Report struct {
+    Status  v1alpha1.ComponentStatus // for people
+    Rollout inspect.Rollout          // how far it has gone
 }
 
-// Need is a kind of related object a type judges from.
-type Need int
+// NewResource returns the resource that object names, for Kogg to apply
+// configuration, which can be given an owner.
+func NewResource[C Ownable[C]](object client.Object, configuration C) Resource
+
+func (r Resource) OwnedBy(owner *meta.OwnerReferenceApplyConfiguration)
+func (r Resource) Object() client.Object                     // to read it
+func (r Resource) Configuration() runtime.ApplyConfiguration // what Kogg applies
+func (r Resource) ReadAs(object client.Object) error         // as applied
+
+// Need is a kind of related object a type judges from. Its value is the
+// name a definition will give it.
+type Need string
 
 const (
-    ReplicaSets Need = iota
-    Pods
-    Claims
-    StorageClasses
+    ReplicaSets    Need = "replicaSets"
+    Pods           Need = "pods"
+    Claims         Need = "claims"
+    StorageClasses Need = "storageClasses"
 )
 
 // Related holds the related objects of a component, those its type needs.
@@ -125,29 +135,38 @@ type Related struct {
 - **The type says what, the controller says how:** it reads a namespaced
   kind by the labels of the component, in the namespace of the
   Application, and a kind without a namespace whole. A type can't choose a
-  selector, so it can't read the objects of another component.
+  selector, so it can't read the objects of another component. A need the
+  controller can't read is a failure of the component.
 - **`stateless`** needs `ReplicaSets` and `Pods`; **`stateful`** needs
   `Pods`, `Claims` and `StorageClasses`.
-- **Types stay pure:** `Status` takes plain objects, which tests make with
+- **Types stay pure:** `Report` takes plain objects, which tests make with
   recipes, without a client, as
   [ADR-0021](../../knowledge/decisions/0021-inspect-each-kind-of-resource.md)
   wants.
-- **`Rendered` keeps its resources typed,** such as the Deployment and the
+- **`Rendered` keeps its resources,** such as the Deployment and the
   Service of a `stateless` component, and judges them as the API server
-  stored them: the apply writes its response into each `Applied`.
-- **`component.Of(c)`** returns the type of `c`, from its `type`.
-- **`applyResources`** applies each resource in turn, with the conflict and
-  failure handling it has today, and stops at the first failure.
-- **`needs(c, resource)` becomes `renders(c, resource)`,** which tells
+  stored them: the apply writes its response into each configuration, which
+  `ReadAs` reads into a typed object.
+- **`builtin.TypeOf(c)`** returns the type of `c`, from its `type`. It is in
+  a package of its own, `internal/component/builtin`, as the types import
+  `internal/component`. A type Kogg doesn't know is an error, though the
+  schema refuses it: after a rollback, an Application may hold one that a
+  newer Kogg stored. That component fails, and the others are deployed.
+- **`applyResources`** gives each resource its owner and applies it, in
+  turn, with the conflict and failure handling it has today, and stops at
+  the first failure.
+- **`needs(c, resource)` becomes `renders(app, c, resource)`,** which tells
   whether the type of `c` renders a resource of the kind and the name of
   `resource`, so that `needs` names only what a type judges from. It agrees
-  with what is applied by construction.
+  with what is applied by construction. A type Kogg doesn't know may render
+  any resource, so Kogg keeps what it can't identify.
 - **`removeLeftovers`** also looks among StatefulSets.
 - **In M3,** a definition written in CUE can declare its needs as data,
-  such as `needs: ["pods", "claims"]`, and its status read them as
-  `context.related`, beside `context.output` and `context.outputs`.
-- The first step moves only `stateless` behind the interface, and no
-  behaviour changes; the names settle there.
+  such as `needs: ["pods", "claims"]`, with the values of `Need`, and get
+  what Kogg found by inspecting them in `context`, as the
+  [open questions](../../knowledge/project/open-questions.md) say.
+- The first step moves only `stateless` behind the interface, and changes
+  no behaviour but that of an unknown type; the names settled there.
 
 ### Shared rendering
 

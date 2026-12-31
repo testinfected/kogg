@@ -14,6 +14,7 @@ import (
 
 	"github.com/testinfected/kogg/api/v1alpha1"
 	. "github.com/testinfected/kogg/internal/apitest"
+	"github.com/testinfected/kogg/internal/component"
 	"github.com/testinfected/kogg/internal/inspect"
 	. "github.com/testinfected/kogg/internal/mint"
 )
@@ -24,32 +25,34 @@ func shop(conditions ...meta.Condition) *v1alpha1.Application {
 }
 
 // found returns a reconciliation that found components.
-func found(components ...component) reconciliation {
+func found(components ...outcome) reconciliation {
 	return reconciliation{components: components}
 }
 
-func readyComponent(name string) component {
-	return component{status: v1alpha1.ComponentStatus{Name: name, Ready: true}}
+func readyComponent(name string) outcome {
+	return outcome{report: component.Report{Status: v1alpha1.ComponentStatus{Name: name, Ready: true}}}
 }
 
-func notReadyComponent(name string) component {
-	return component{status: v1alpha1.ComponentStatus{Name: name}}
+func notReadyComponent(name string) outcome {
+	return outcome{report: component.Report{Status: v1alpha1.ComponentStatus{Name: name}}}
 }
 
-// failedComponent returns a component whose Deployment failed to apply.
-func failedComponent(name string, cause error) component {
-	return component{status: v1alpha1.ComponentStatus{Name: name}, failure: &failure{kind: "Deployment", cause: cause}}
+// failedComponent returns the outcome of a component whose Deployment failed
+// to apply.
+func failedComponent(name string, cause error) outcome {
+	return failed(Mint(AComponent.ThatHas(Name, name)), &failure{kind: "Deployment", cause: cause})
 }
 
-// rollingOutComponent returns a component whose rollout is under way.
-func rollingOutComponent(name string, rollout inspect.Rollout) component {
-	return component{status: v1alpha1.ComponentStatus{Name: name}, rollout: rollout}
+// rollingOutComponent returns the outcome of a component whose rollout is
+// under way.
+func rollingOutComponent(name string, rollout inspect.Rollout) outcome {
+	return outcome{report: component.Report{Status: v1alpha1.ComponentStatus{Name: name}, Rollout: rollout}}
 }
 
-// conflictingComponent returns a component that a foreign resource keeps
-// from being deployed.
-func conflictingComponent(name string, with conflict) component {
-	return component{status: v1alpha1.ComponentStatus{Name: name}, conflict: &with}
+// conflictingComponent returns the outcome of a component that a foreign
+// resource keeps from being deployed.
+func conflictingComponent(name string, with conflict) outcome {
+	return conflicted(Mint(AComponent.ThatHas(Name, name)), &with, nil)
 }
 
 // denied returns the failed removal of resource, which an admission webhook
@@ -102,7 +105,7 @@ func TestApplicationIsNotReadyWhileALeftoverCannotBeRemoved(t *testing.T) {
 	g := NewWithT(t)
 
 	s := status(shop(), reconciliation{
-		components: []component{readyComponent("web")},
+		components: []outcome{readyComponent("web")},
 		removals:   []removal{denied(&core.Service{Name: "api"})},
 	})
 
@@ -169,7 +172,7 @@ func TestApplicationIsReconcilingWhileALeftoverCannotBeRemoved(t *testing.T) {
 	g := NewWithT(t)
 
 	s := status(shop(), reconciliation{
-		components: []component{readyComponent("web")},
+		components: []outcome{readyComponent("web")},
 		removals:   []removal{denied(&core.Service{Name: "api"})},
 	})
 
@@ -184,7 +187,7 @@ func TestComponentsNotReadyTakePrecedenceOverAFailedRemoval(t *testing.T) {
 	g := NewWithT(t)
 
 	s := status(shop(), reconciliation{
-		components: []component{notReadyComponent("web")},
+		components: []outcome{notReadyComponent("web")},
 		removals:   []removal{denied(&core.Service{Name: "api"})},
 	})
 
@@ -202,7 +205,7 @@ func TestFailedRemovalTakesPrecedenceOverRollouts(t *testing.T) {
 	service := denied(&core.Service{Name: "api"})
 
 	s := status(shop(), reconciliation{
-		components: []component{rollingOutComponent("web", inspect.Rollout{Updated: 1, Desired: 2})},
+		components: []outcome{rollingOutComponent("web", inspect.Rollout{Updated: 1, Desired: 2})},
 		removals:   []removal{service},
 	})
 
@@ -218,7 +221,7 @@ func TestConditionsNameEachResourceThatCannotBeRemoved(t *testing.T) {
 	service := denied(&core.Service{Name: "api"})
 
 	s := status(shop(), reconciliation{
-		components: []component{readyComponent("web")},
+		components: []outcome{readyComponent("web")},
 		removals:   []removal{deployment, service},
 	})
 

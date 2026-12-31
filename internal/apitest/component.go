@@ -14,6 +14,8 @@ import (
 var (
 	// Name is the name of the component.
 	Name = mint.NewAttribute[v1alpha1.Component, string]()
+	// Type is the type of the component.
+	Type = mint.NewAttribute[v1alpha1.Component, v1alpha1.ComponentType]()
 	// Ports are the ports the component listens on.
 	Ports = mint.NewAttribute[v1alpha1.Component, []v1alpha1.Port]()
 	// Image is the container image the component runs.
@@ -68,7 +70,7 @@ var FullySet mint.State[v1alpha1.Component] = func(o mint.Order[v1alpha1.Compone
 var AComponent = mint.A(func(f *mint.Facts[v1alpha1.Component]) v1alpha1.Component {
 	c := v1alpha1.Component{
 		Name: f.Get(Name, "web"),
-		Type: v1alpha1.ComponentTypeStateless,
+		Type: f.Get(Type, v1alpha1.ComponentTypeStateless),
 		Properties: v1alpha1.StatelessProperties{
 			Image:     f.Get(Image, "nginx:1.27"),
 			Ports:     f.Get(Ports, nil),
