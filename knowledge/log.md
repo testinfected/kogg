@@ -2,6 +2,8 @@
 
 ## 2026-12-31
 
+* **Update** [2026-12-31T05:58:48Z]: Updated concept `project/open-questions.md`. — Lean towards recording the kinds and namespaces an Application has used, not each resource, to find what to remove.
+
 * **Update** [2026-12-31T05:21:17Z]: Updated concept `project/open-questions.md`. — Lean towards a custom resource, with expressions probably in CEL, for a platform to teach Kogg how to inspect a new kind, after M3.
 
 ## 2026-12-30

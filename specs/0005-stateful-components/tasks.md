@@ -33,7 +33,7 @@ done in `knowledge/conventions/definition-of-done.md`, and is sized as
 | Step | Title | Size | Status |
 | --- | --- | --- | --- |
 | 0 | Task breakdown | XS | done |
-| 1 | Component types behind one interface | L | in progress |
+| 1 | Component types behind one interface | L | done |
 | 2 | Walking skeleton: a stateful component without volumes | L | todo |
 | 3 | Volumes for each replica | L | todo |
 | 4 | Keep the data | S | todo |
@@ -83,7 +83,7 @@ controller. What shows it works is that no test of behaviour changes.
     `Related` made with recipes, and `renders` for each kind and name.
   - [x] `just ci` passes.
 
-### 1.2 — Remove nothing for a change undone meanwhile (S)
+### 1.2 — Remove nothing for a change undone meanwhile (S), done
 
 Kogg removes leftovers from the Application it read when it started to
 reconcile. When a component was missing then, and is back since, Kogg
@@ -98,14 +98,17 @@ applications to changes undone at once
     again from the API server, not from the cache, and removes nothing if
     its spec changed or it was replaced. The newer Application is
     reconciled in its turn. An Application without leftovers costs no
-    extra read.
+    extra read. `neededBy` becomes `renderedBy`, so that "needs" only
+    means related objects.
 - **Depends on:** 1.1.
 - **Done when:**
-  - [ ] Envtest shows that a component put back while Kogg reconciles the
+  - [x] Envtest shows that a component put back while Kogg reconciles the
     Application without it keeps its resources: the same ones, by their
     UID.
-  - [ ] Envtest still shows that the resources of a removed component go.
-  - [ ] `just ci` passes.
+  - [x] Envtest shows that nothing is removed when the Application is
+    replaced or deleted meanwhile, or can't be read again.
+  - [x] Envtest still shows that the resources of a removed component go.
+  - [x] `just ci` passes.
 
 ## Step 2 — Walking skeleton: a stateful component without volumes
 
@@ -122,11 +125,13 @@ no storage yet, and its message gives no cause.
     `Properties`.
   - **Component types:** the container, labels and selector move to
     `internal/component/container`; `internal/component/stateful` renders
-    the Service, then the StatefulSet, and needs nothing yet.
+    the Service, then the StatefulSet, and needs nothing yet. Each type
+    declares its `Kinds`, starting with `stateless`.
   - **Inspection:** `inspect.StatefulSet`, with its health and the replicas
     in its observations, and `inspect.RolloutOfStatefulSet`.
-  - **Controller:** owns and watches StatefulSets, and finds them among the
-    leftovers; the permissions on `statefulsets`.
+  - **Controller:** owns, watches and looks for leftovers among the `Kinds`
+    of every type, StatefulSets included, and refuses to apply a resource
+    of a kind its type doesn't declare; the permissions on `statefulsets`.
   - **Tests:** the recipe `AStatefulSet`; the steps `the StatefulSets are:`
     and `there are no StatefulSets`; the column `address` of `the Services
     are:`.
@@ -138,7 +143,9 @@ no storage yet, and its message gives no cause.
     generation, replicas not updated, not ready, and all ready.
   - [ ] Envtest shows a StatefulSet whose status changes changes the
     component, a foreign StatefulSet reported as a conflict, and the
-    StatefulSet of a removed component deleted.
+    StatefulSet of a removed component deleted, the only one of its type.
+  - [ ] A unit test shows that a resource of an undeclared kind isn't
+    applied, and is a failure of its component.
   - [ ] An unchanged Application writes nothing when reconciled again.
   - [ ] `just ci` passes.
 

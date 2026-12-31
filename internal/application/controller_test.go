@@ -2,11 +2,13 @@ package application_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
 	"slices"
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 
@@ -530,7 +532,7 @@ func TestFailedApplyIsRetried(t *testing.T) {
 	app := shop(ns, AComponent.ThatHas(Name, "mailer").AndHas(Image, "registry.example.com/mailer:1.4"))
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 
-	reconciler := &application.Reconciler{Client: k8s}
+	reconciler := reconcilerOn(k8s)
 	_, err := reconciler.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(app)})
 
 	g.Expect(err).To(MatchError(ContainSubstring(`failed to apply component "mailer"`)),
@@ -800,11 +802,136 @@ func TestChangeUndoneBeforeItIsReconciledKeepsTheSameResources(t *testing.T) {
 	expectSame(t, &service)
 }
 
+func TestComponentPutBackWhileKoggReconcilesKeepsTheSameResources(t *testing.T) {
+	g := NewWithT(t)
+	ns := newNamespace(t)
+	web, api := AComponent, AComponent.ThatHas(Name, "api").AndIs(Exposed)
+	app := Mint(AnApplication.ThatHas(AppName, unwatched).AndHas(Namespace, ns).AndHas(Components, AListOf(web, api)))
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	reconcile(t, app)
+	var deployment apps.Deployment
+	g.Expect(k8s.Get(t.Context(), client.ObjectKey{Namespace: ns, Name: "api"}, &deployment)).To(Succeed())
+	var service core.Service
+	g.Expect(k8s.Get(t.Context(), client.ObjectKey{Namespace: ns, Name: "api"}, &service)).To(Succeed())
+	change(t, app, web)
+
+	putBack := func() { change(t, app, web, api) }
+	reconciler := reconcilerOn(&meanwhile{Client: k8s, happens: putBack})
+	_, err := reconciler.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(app)})
+
+	g.Expect(err).NotTo(HaveOccurred())
+	expectSame(t, &deployment)
+	expectSame(t, &service)
+}
+
+func TestNothingIsRemovedForAnApplicationReplacedMeanwhile(t *testing.T) {
+	g := NewWithT(t)
+	app, leftover := withLeftover(t)
+
+	// Changed once as app was, so that both are at the same generation
+	replacement := Mint(AnApplication.ThatHas(AppName, app.Name).AndHas(Namespace, app.Namespace).
+		AndHas(Components, AListOf(AComponent)))
+	replace := func() {
+		g.Expect(k8s.Delete(t.Context(), app)).To(Succeed())
+		g.Expect(k8s.Create(t.Context(), replacement)).To(Succeed())
+		change(t, replacement, AComponent, AComponent.ThatHas(Name, leftover.Name))
+	}
+	reconciler := reconcilerOn(&meanwhile{Client: k8s, happens: replace})
+	_, err := reconciler.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(app)})
+
+	g.Expect(err).NotTo(HaveOccurred())
+	g.Expect(replacement.Generation).To(Equal(app.Generation), "generation of the replacement")
+	expectSame(t, leftover)
+}
+
+func TestNothingIsRemovedForAnApplicationDeletedMeanwhile(t *testing.T) {
+	g := NewWithT(t)
+	app, leftover := withLeftover(t)
+
+	remove := func() { g.Expect(k8s.Delete(t.Context(), app)).To(Succeed()) }
+	reconciler := reconcilerOn(&meanwhile{Client: k8s, happens: remove})
+	_, err := reconciler.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(app)})
+
+	g.Expect(err).NotTo(HaveOccurred())
+	expectSame(t, leftover)
+}
+
+func TestNothingIsRemovedWhenTheApplicationCannotBeReadAgain(t *testing.T) {
+	g := NewWithT(t)
+	app, leftover := withLeftover(t)
+
+	reconciler := &application.Reconciler{Client: k8s, APIReader: unreachable{}}
+	_, err := reconciler.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(app)})
+
+	g.Expect(err).To(MatchError(ContainSubstring("failed to read the Application again")))
+	expectSame(t, leftover)
+}
+
+func TestApplicationWithoutLeftoversIsNotReadAgain(t *testing.T) {
+	g := NewWithT(t)
+	app := Mint(AnApplication.ThatHas(AppName, unwatched).AndHas(Namespace, newNamespace(t)).
+		AndHas(Components, AListOf(AComponent)))
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+
+	reconciler := &application.Reconciler{Client: k8s, APIReader: unreachable{}}
+	_, err := reconciler.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(app)})
+
+	g.Expect(err).NotTo(HaveOccurred())
+}
+
+// withLeftover returns an unwatched Application that lost its component api,
+// at its second generation, and the Deployment of api, which is then a
+// leftover still to be removed.
+func withLeftover(t *testing.T) (*v1alpha1.Application, *apps.Deployment) {
+	t.Helper()
+	g := NewWithT(t)
+	web, api := AComponent, AComponent.ThatHas(Name, "api")
+	app := Mint(AnApplication.ThatHas(AppName, unwatched).AndHas(Namespace, newNamespace(t)).
+		AndHas(Components, AListOf(web, api)))
+	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
+	reconcile(t, app)
+	var leftover apps.Deployment
+	g.Expect(k8s.Get(t.Context(), client.ObjectKey{Namespace: app.Namespace, Name: "api"}, &leftover)).To(Succeed())
+	change(t, app, web)
+	return app, &leftover
+}
+
+// unreachable is an API server that can't be reached.
+type unreachable struct {
+	client.Reader
+}
+
+func (unreachable) Get(context.Context, client.ObjectKey, client.Object, ...client.GetOption) error {
+	return errors.New("connection refused")
+}
+
+// meanwhile is a client for which something happens once, just after an
+// Application is read for the first time: what was read is then out of date.
+type meanwhile struct {
+	client.Client
+	happens func()
+	once    sync.Once
+}
+
+func (m *meanwhile) Get(ctx context.Context, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+	err := m.Client.Get(ctx, key, obj, opts...)
+	if _, ok := obj.(*v1alpha1.Application); ok {
+		m.once.Do(m.happens)
+	}
+	return err
+}
+
+// reconcilerOn returns a reconciler for a test to run itself, which reads and
+// writes through c in place of the cache.
+func reconcilerOn(c client.Client) *application.Reconciler {
+	return &application.Reconciler{Client: c, APIReader: k8s}
+}
+
 // reconcile reconciles app once, as the running controller would. The app is
 // unwatched, so that nothing else reconciles it.
 func reconcile(t *testing.T, app *v1alpha1.Application) {
 	t.Helper()
-	reconciler := &application.Reconciler{Client: k8s}
+	reconciler := reconcilerOn(k8s)
 	_, err := reconciler.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(app)})
 	NewWithT(t).Expect(err).NotTo(HaveOccurred())
 }
@@ -840,7 +967,7 @@ func TestLeftoverBeingDeletedIsNotDeletedAgain(t *testing.T) {
 	}).WithTimeout(10 * time.Second).Should(Succeed())
 
 	recorded := &deletions{Client: k8s}
-	reconciler := &application.Reconciler{Client: recorded}
+	reconciler := reconcilerOn(recorded)
 	_, err := reconciler.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(app)})
 
 	g.Expect(err).NotTo(HaveOccurred())
@@ -877,7 +1004,7 @@ func TestLeftoverHandedOverSinceItWasReadIsLeftAlone(t *testing.T) {
 	eventuallyReady(t, app, meta.ConditionFalse)
 	settle(t, app)
 
-	reconciler := &application.Reconciler{Client: &handover{Client: k8s, component: "api"}}
+	reconciler := reconcilerOn(&handover{Client: k8s, component: "api"})
 	_, err := reconciler.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(app)})
 
 	g.Expect(err).NotTo(HaveOccurred())
@@ -986,7 +1113,7 @@ func TestComponentOfAnUnknownTypeFailsAloneAndKeepsItsResources(t *testing.T) {
 	g.Expect(k8s.Get(t.Context(), client.ObjectKey{Namespace: ns, Name: "db"}, &service)).To(Succeed())
 	change(t, app, db, AComponent)
 
-	reconciler := &application.Reconciler{Client: &newerType{Client: k8s, component: "db"}}
+	reconciler := reconcilerOn(&newerType{Client: k8s, component: "db"})
 	_, err := reconciler.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(app)})
 
 	g.Expect(err).To(MatchError(ContainSubstring(`unknown type "imaginary"`)))
@@ -1170,7 +1297,7 @@ func TestApplicationDeletedBeforeItsStatusIsWrittenIsNoFailure(t *testing.T) {
 	app := shop(ns, AComponent)
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 
-	reconciler := &application.Reconciler{Client: &deletedOnceRead{Client: k8s}}
+	reconciler := reconcilerOn(&deletedOnceRead{Client: k8s})
 	_, err := reconciler.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(app)})
 
 	g.Expect(err).NotTo(HaveOccurred())
@@ -1209,7 +1336,7 @@ func TestApplicationIsLeftAloneOnceItsNamespaceIsBeingDeleted(t *testing.T) {
 	g.Expect(k8s.Delete(t.Context(), &core.Namespace{Name: ns})).To(Succeed())
 	g.Expect(k8s.Delete(t.Context(), &deployment)).To(Succeed())
 
-	reconciler := &application.Reconciler{Client: k8s}
+	reconciler := reconcilerOn(k8s)
 	_, err := reconciler.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(app)})
 
 	g.Expect(err).NotTo(HaveOccurred())
@@ -1231,7 +1358,7 @@ func TestApplicationBeingDeletedCreatesNothing(t *testing.T) {
 
 	// Envtest has no garbage collector to delete it
 	g.Expect(k8s.Delete(t.Context(), &deployment)).To(Succeed())
-	reconciler := &application.Reconciler{Client: k8s}
+	reconciler := reconcilerOn(k8s)
 	_, err := reconciler.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(app)})
 
 	g.Expect(err).NotTo(HaveOccurred())

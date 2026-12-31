@@ -29,6 +29,8 @@ import (
 // Reconciler reconciles Applications.
 type Reconciler struct {
 	client.Client
+	// APIReader reads from the API server, and not from the cache.
+	APIReader client.Reader
 	// Recorder records the events of Applications.
 	Recorder events.EventRecorder
 }
@@ -37,8 +39,9 @@ type Reconciler struct {
 // records events as the application controller.
 func NewReconciler(mgr ctrl.Manager) *Reconciler {
 	return &Reconciler{
-		Client:   mgr.GetClient(),
-		Recorder: mgr.GetEventRecorder(v1alpha1.Group + "/application"),
+		Client:    mgr.GetClient(),
+		APIReader: mgr.GetAPIReader(),
+		Recorder:  mgr.GetEventRecorder(v1alpha1.Group + "/application"),
 	}
 }
 
@@ -51,7 +54,7 @@ func NewReconciler(mgr ctrl.Manager) *Reconciler {
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
 
 // Reconcile applies the resources of each component of the Application,
-// removes those no component needs any more, and reports whether the
+// removes those no component renders any more, and reports whether the
 // components are ready in its status.
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	var app v1alpha1.Application
@@ -275,8 +278,8 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		For(&v1alpha1.Application{}).
 		Owns(&apps.Deployment{}).
 		Owns(&core.Service{}).
-		Watches(&apps.Deployment{}, handler.EnqueueRequestsFromMapFunc(r.applicationsNeeding)).
-		Watches(&core.Service{}, handler.EnqueueRequestsFromMapFunc(r.applicationsNeeding)).
+		Watches(&apps.Deployment{}, handler.EnqueueRequestsFromMapFunc(r.applicationsNaming)).
+		Watches(&core.Service{}, handler.EnqueueRequestsFromMapFunc(r.applicationsNaming)).
 		Watches(&core.Pod{}, handler.EnqueueRequestsFromMapFunc(applicationOf)).
 		Complete(r)
 }

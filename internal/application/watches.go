@@ -11,16 +11,16 @@ import (
 	"github.com/testinfected/kogg/api/v1alpha1"
 )
 
-// applicationsNeeding returns the Applications that have a component of the
+// applicationsNaming returns the Applications that have a component of the
 // name of resource, in its namespace. Whoever controls the resource, it is
 // in the way of the others, which can deploy their component once it is
 // gone.
-func (r *Reconciler) applicationsNeeding(ctx context.Context, resource client.Object) []reconcile.Request {
+func (r *Reconciler) applicationsNaming(ctx context.Context, resource client.Object) []reconcile.Request {
 	// Read from the cache. A field index would save going through them, but
 	// needs the API server before the manager starts
 	var apps v1alpha1.ApplicationList
 	if err := r.List(ctx, &apps, client.InNamespace(resource.GetNamespace())); err != nil {
-		ctrl.LoggerFrom(ctx).Error(err, "Failed to find the Applications that need a resource", "name", resource.GetName())
+		ctrl.LoggerFrom(ctx).Error(err, "Failed to find the Applications that name a resource", "name", resource.GetName())
 		return nil
 	}
 	var requests []reconcile.Request

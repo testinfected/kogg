@@ -7,7 +7,7 @@ import (
 )
 
 // conflict is a foreign resource that has the name of one a component
-// needs, which keeps the component from being deployed.
+// renders, which keeps the component from being deployed.
 type conflict struct {
 	resource client.Object
 }

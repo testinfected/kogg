@@ -22,42 +22,81 @@ import (
 )
 
 // removeLeftovers removes the resources that app controls and none of its
-// components needs any more, of each kind Kogg creates (ADR-0017), and
-// returns each removal. One that fails doesn't stop the others. The error is
-// a failure to look for leftovers.
+// components renders any more, of each kind Kogg creates (ADR-0017), and
+// returns each removal. One that fails doesn't stop the others. It removes
+// nothing when app is outdated: a component may be back since, and the newer
+// Application is reconciled in its turn. The error is a failure to look for
+// leftovers, or to tell whether app is outdated.
 func (r *Reconciler) removeLeftovers(ctx context.Context, app *v1alpha1.Application) ([]removal, error) {
-	deployments, deploymentsErr := r.removeLeftoversAmong(ctx, app, &apps.DeploymentList{})
-	services, servicesErr := r.removeLeftoversAmong(ctx, app, &core.ServiceList{})
-	return append(deployments, services...), errors.Join(deploymentsErr, servicesErr)
-}
-
-// removeLeftoversAmong removes the leftovers of app of the kind that list
-// holds, and returns each removal.
-func (r *Reconciler) removeLeftoversAmong(ctx context.Context, app *v1alpha1.Application, list client.ObjectList) ([]removal, error) {
-	if err := r.List(ctx, list, client.InNamespace(app.Namespace)); err != nil {
-		return nil, fmt.Errorf("failed to look for leftovers in a %T: %w", list, err)
+	leftovers, err := r.leftoversOf(ctx, app)
+	if len(leftovers) == 0 {
+		return nil, err
+	}
+	outdated, outdatedErr := r.isOutdated(ctx, app)
+	if outdatedErr != nil {
+		return nil, errors.Join(err, outdatedErr)
+	}
+	if outdated {
+		ctrl.LoggerFrom(ctx).V(1).Info("Left the leftovers of an outdated Application to the next reconcile")
+		return nil, err
 	}
 	var removals []removal
-	err := apimeta.EachListItem(list, func(item runtime.Object) error {
-		if resource, ok := item.(client.Object); ok && isLeftover(app, resource) {
-			removals = append(removals, r.remove(ctx, resource))
-		}
-		return nil
-	})
+	for _, leftover := range leftovers {
+		removals = append(removals, r.remove(ctx, leftover))
+	}
 	return removals, err
 }
 
+// isOutdated tells whether app changed since it was read, was replaced by
+// another of its name, or is gone. It asks the API server, as app comes from
+// the cache, which may be late. Only a change to the spec counts: that is
+// what the generation follows.
+func (r *Reconciler) isOutdated(ctx context.Context, app *v1alpha1.Application) (bool, error) {
+	var current v1alpha1.Application
+	err := r.APIReader.Get(ctx, client.ObjectKeyFromObject(app), &current)
+	if apierrors.IsNotFound(err) {
+		return true, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("failed to read the Application again before removing leftovers: %w", err)
+	}
+	return current.UID != app.UID || current.Generation != app.Generation, nil
+}
+
+// leftoversOf returns the leftovers of app, of each kind Kogg creates. The
+// failure to look among one kind doesn't hide those of the others.
+func (r *Reconciler) leftoversOf(ctx context.Context, app *v1alpha1.Application) ([]client.Object, error) {
+	deployments, deploymentsErr := r.leftoversAmong(ctx, app, &apps.DeploymentList{})
+	services, servicesErr := r.leftoversAmong(ctx, app, &core.ServiceList{})
+	return append(deployments, services...), errors.Join(deploymentsErr, servicesErr)
+}
+
+// leftoversAmong returns the leftovers of app of the kind that list holds.
+func (r *Reconciler) leftoversAmong(ctx context.Context, app *v1alpha1.Application, list client.ObjectList) ([]client.Object, error) {
+	if err := r.List(ctx, list, client.InNamespace(app.Namespace)); err != nil {
+		return nil, fmt.Errorf("failed to look for leftovers in a %T: %w", list, err)
+	}
+	var leftovers []client.Object
+	err := apimeta.EachListItem(list, func(item runtime.Object) error {
+		if resource, ok := item.(client.Object); ok && isLeftover(app, resource) {
+			leftovers = append(leftovers, resource)
+		}
+		return nil
+	})
+	return leftovers, err
+}
+
 // isLeftover tells whether app controls resource, none of its components
-// needs it, and it is not being deleted already. Only the owner reference
+// renders it, and it is not being deleted already. Only the owner reference
 // tells what app controls: anyone can edit a label (ADR-0015).
 func isLeftover(app *v1alpha1.Application, resource client.Object) bool {
 	return controlledBy(resource, app) &&
-		!neededBy(resource, app) &&
+		!renderedBy(resource, app) &&
 		!beingDeleted(resource)
 }
 
-// neededBy tells whether a component of app needs resource.
-func neededBy(resource client.Object, app *v1alpha1.Application) bool {
+// renderedBy tells whether a component of app renders resource.
+func renderedBy(resource client.Object, app *v1alpha1.Application) bool {
 	return slices.ContainsFunc(app.Spec.Components, func(c v1alpha1.Component) bool { return renders(app, c, resource) })
 }
 

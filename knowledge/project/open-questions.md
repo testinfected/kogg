@@ -3,7 +3,7 @@ type: Fact
 title: Open questions
 description: "Questions about Kogg's purpose, scope, API, implementation and delivery that are not settled yet."
 tags: [project, questions]
-generated: { by: agent/mcp, at: "2026-12-31T05:21:17Z" }
+generated: { by: agent/mcp, at: "2026-12-31T05:58:48Z" }
 status: draft
 ---
 
@@ -197,7 +197,19 @@ is built with `ko` ([ADR-0009](../decisions/0009-images-with-ko-and-podman.md)).
    ([pain points](kubevela-pain-points.md#2-a-resource-tracker-that-cant-be-relied-on)):
    namespaces stuck while they are deleted, and a record that is wrong. So
    an Application whose resources are all in its own namespace would need
-   no finalizer, and Kogg could trust the cluster over the record.
+   no finalizer, and Kogg could trust the cluster over the record. The lean
+   is to record **where to look, not what was applied:** the kinds an
+   Application has used, and later its namespaces, written before the
+   resources are applied, as the ApplySets of `kubectl` do. Kogg then lists
+   those, and the resources themselves say whose they are.
+   - **In its own namespace,** the kinds are enough, and the owner
+     reference still says whose a resource is.
+   - **In other namespaces,** a mark on the resource takes the place of the
+     owner reference, and a finalizer that of the garbage collector. The
+     mark has to name the resource it is on, not only the Application: a
+     resource copied with its labels must not pass for one of Kogg's.
+   - **In other clusters,** what happens to an Application that is deleted
+     while one of them can't be reached?
 4. **Permissions:** Kogg applies with its own permissions, so whoever can
    write an Application gets what Kogg may do. Today that is little: the
    built-in types render into the namespace of the Application. It matters

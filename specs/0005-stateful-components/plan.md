@@ -75,6 +75,9 @@ type Type interface {
     // Needs names the related objects the status of a component is judged
     // from; the controller reads those, and only those.
     Needs() []Need
+    // Kinds returns an empty object of each kind the type may render,
+    // whatever the component.
+    Kinds() []client.Object
     // Render renders component c of the Application.
     Render(application, namespace string, c v1alpha1.Component) Rendered
 }
@@ -160,7 +163,16 @@ type Related struct {
   `resource`, so that `needs` names only what a type judges from. It agrees
   with what is applied by construction. A type Kogg doesn't know may render
   any resource, so Kogg keeps what it can't identify.
-- **`removeLeftovers`** also looks among StatefulSets.
+- **`Kinds()`,** from step 2, names the kinds a type may render. The
+  controller watches the kinds of every type, and looks for leftovers among
+  them. What the components of an Application render isn't enough to know
+  where to look: a `stateless` component that loses its ports renders no
+  Service any more, and leaves one behind. A resource of a kind its type
+  doesn't declare is a failure of the component, so that a forgotten kind
+  shows at once. The permissions stay written by hand.
+- **`removeLeftovers`** reads the Application again from the API server
+  before it removes anything, and removes nothing if it changed, was
+  replaced or is gone since.
 - **In M3,** a definition written in CUE can declare its needs as data,
   such as `needs: ["pods", "claims"]`, with the values of `Need`, and get
   what Kogg found by inspecting them in `context`, as the
@@ -279,7 +291,8 @@ step 7.
 - **Storage classes** are cached whole, and not watched: a class created
   later lets its claim bind, which the claim's watch sees.
 - **StatefulSets** are owned, as Deployments are, and watched for a
-  foreign one in the way of a component.
+  foreign one in the way of a component. Both come from the `Kinds` of the
+  types.
 - These extend
   [ADR-0020](../../knowledge/decisions/0020-read-pods-through-a-filtered-cache.md)
   to two new kinds, in a new ADR,
