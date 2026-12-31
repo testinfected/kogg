@@ -183,9 +183,10 @@ type Related struct {
 ### Shared rendering
 
 The container of a component, with its image, command, arguments, ports,
-environment, probes and resources, and the labels and selector, move from
-`stateless` to `internal/component/container`, as the plan of spec 0004
-foresaw. `stateless` and `stateful` build their pod templates from it.
+environment, probes and resources, moves from `stateless` to
+`internal/component/container`, as the plan of spec 0004 foresaw. The labels
+and selector move to `internal/component`, as Services and Deployments carry
+them too. `stateless` and `stateful` build their pod templates from both.
 
 ### `stateful`
 
@@ -284,6 +285,13 @@ step 7.
 
 ### Watches and cache
 
+- **One table for the needs,** in the controller, from step 8: the kind
+  each `Need` names, whether only the objects of components are read, by
+  their label, and whether it is watched. The filters of the cache, the
+  watches and what is listed for a component come from it. A kind forgotten
+  in the cache or the watches would otherwise go unnoticed: Kogg would hold
+  every object of that kind in the cluster, or report an old status. The
+  fields of `Related` and the permissions stay written by hand.
 - **Claims** join the cache restricted to the label `kogg.io/component`,
   which the StatefulSet controller copies to them from the selector, and a
   watch maps each to the Application of its label `kogg.io/application`,

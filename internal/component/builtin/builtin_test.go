@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	. "github.com/onsi/gomega"
+	apps "k8s.io/api/apps/v1"
+	core "k8s.io/api/core/v1"
 
 	. "github.com/testinfected/kogg/internal/apitest"
 	"github.com/testinfected/kogg/internal/component/builtin"
@@ -18,6 +20,12 @@ func TestTypeOfAStatelessComponentIsStateless(t *testing.T) {
 
 	g.Expect(err).NotTo(HaveOccurred())
 	g.Expect(found).To(Equal(stateless.Type{}))
+}
+
+func TestKindsAreThoseOfEveryType(t *testing.T) {
+	g := NewWithT(t)
+
+	g.Expect(builtin.Kinds()).To(ConsistOf(&apps.Deployment{}, &core.Service{}))
 }
 
 func TestTypeOfAComponentOfAnUnknownTypeIsAnError(t *testing.T) {

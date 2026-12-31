@@ -10,28 +10,20 @@ import (
 	meta "k8s.io/client-go/applyconfigurations/meta/v1"
 
 	"github.com/testinfected/kogg/api/v1alpha1"
+	"github.com/testinfected/kogg/internal/component"
+	"github.com/testinfected/kogg/internal/component/container"
 )
 
 // Deployment renders the Deployment of component c of the Application named
 // application in namespace, as the apply configuration of the fields
 // Kogg manages.
 func Deployment(application, namespace string, c v1alpha1.Component) *apps.DeploymentApplyConfiguration {
-	labels := labels(application, c.Name)
+	labels := component.Labels(application, c.Name)
 	spec := apps.DeploymentSpec().
-		WithSelector(meta.LabelSelector().WithMatchLabels(selector(application, c.Name))).
+		WithSelector(meta.LabelSelector().WithMatchLabels(component.Selector(application, c.Name))).
 		WithTemplate(core.PodTemplateSpec().
 			WithLabels(labels).
-			WithSpec(core.PodSpec().
-				WithContainers(core.Container().
-					WithName(c.Name).
-					WithImage(c.Properties.Image).
-					WithCommand(c.Properties.Command...).
-					WithArgs(c.Properties.Args...).
-					WithReadinessProbe(readinessProbe(c.Properties.Probes)).
-					WithLivenessProbe(livenessProbe(c.Properties.Probes)).
-					WithResources(resourceRequirements(c.Properties.Resources)).
-					WithPorts(containerPorts(c.Properties.Ports)...).
-					WithEnv(env(c.Properties.Env)...))))
+			WithSpec(core.PodSpec().WithContainers(container.Of(c))))
 	if c.Properties.Replicas != nil {
 		spec.WithReplicas(*c.Properties.Replicas)
 	}
@@ -51,24 +43,11 @@ func Exposed(c v1alpha1.Component) bool {
 // Only an Exposed component has one.
 func Service(application, namespace string, c v1alpha1.Component) *core.ServiceApplyConfiguration {
 	return core.Service(c.Name, namespace).
-		WithLabels(labels(application, c.Name)).
+		WithLabels(component.Labels(application, c.Name)).
 		WithSpec(core.ServiceSpec().
 			WithType("ClusterIP").
-			WithSelector(selector(application, c.Name)).
+			WithSelector(component.Selector(application, c.Name)).
 			WithPorts(servicePorts(c.Properties.Ports)...))
-}
-
-// containerPorts returns the ports of the container, in their order.
-func containerPorts(ports []v1alpha1.Port) []*core.ContainerPortApplyConfiguration {
-	result := make([]*core.ContainerPortApplyConfiguration, 0, len(ports))
-	for _, p := range ports {
-		port := core.ContainerPort().WithContainerPort(p.Port).WithProtocol("TCP")
-		if p.Name != "" {
-			port.WithName(p.Name)
-		}
-		result = append(result, port)
-	}
-	return result
 }
 
 // servicePorts returns the ports of the Service, each to the same port of
@@ -86,18 +65,4 @@ func servicePorts(ports []v1alpha1.Port) []*core.ServicePortApplyConfiguration {
 		result = append(result, port)
 	}
 	return result
-}
-
-func selector(application, component string) map[string]string {
-	return map[string]string{
-		v1alpha1.ApplicationLabel: application,
-		v1alpha1.ComponentLabel:   component,
-	}
-}
-
-func labels(application, component string) map[string]string {
-	labels := selector(application, component)
-	labels[v1alpha1.ManagedByLabel] = v1alpha1.Manager
-	labels[v1alpha1.PartOfLabel] = application
-	return labels
 }

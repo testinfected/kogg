@@ -34,7 +34,7 @@ done in `knowledge/conventions/definition-of-done.md`, and is sized as
 | --- | --- | --- | --- |
 | 0 | Task breakdown | XS | done |
 | 1 | Component types behind one interface | L | done |
-| 2 | Walking skeleton: a stateful component without volumes | L | todo |
+| 2 | Walking skeleton: a stateful component without volumes | L | in progress |
 | 3 | Volumes for each replica | L | todo |
 | 4 | Keep the data | S | todo |
 | 5 | Reject changes to the storage and the type | M | todo |
@@ -114,28 +114,48 @@ applications to changes undone at once
 
 A second type through every layer: the API, the StatefulSet and the
 Service, the permissions, the watch, the status and the leftovers. It has
-no storage yet, and its message gives no cause.
+no storage yet, and its message gives no cause. Two sub-steps, each its
+own commit.
+
+### 2.1 — Make room for a second type (M)
+
+- **Covers:** no scenario; every fixture of the specs done so far keeps
+  passing.
+- **Changes:**
+  - **API:** `StatelessProperties` becomes `Properties`.
+  - **Component types:** each type declares its `Kinds`, starting with
+    `stateless`; the container moves to `internal/component/container`, the
+    labels and selector to `internal/component`.
+  - **Controller:** owns, watches and looks for leftovers among the `Kinds`
+    of every type, and refuses to apply a resource of a kind its type
+    doesn't declare.
+- **Depends on:** step 1.
+- **Done when:**
+  - [x] No fixture and no envtest changes what it expects.
+  - [x] The controller names no kind that a type renders, but for its
+    permissions.
+  - [x] A unit test shows that a resource of an undeclared kind is an error.
+    The controller checks it before it applies anything, which no test
+    covers: no built-in type gets it wrong.
+  - [x] `just ci` passes.
+
+### 2.2 — The `stateful` type (M)
 
 - **Covers:** the rules on the shared properties, the Service without an
   address, the order of the replicas, what is ready, and ownership; the
   scenario *A stateful component without ports still has its Service* of
   [`run-stateful-components.feature`](fixtures/run-stateful-components.feature).
 - **Changes:**
-  - **API:** `ComponentTypeStateful`; `StatelessProperties` becomes
-    `Properties`.
-  - **Component types:** the container, labels and selector move to
-    `internal/component/container`; `internal/component/stateful` renders
-    the Service, then the StatefulSet, and needs nothing yet. Each type
-    declares its `Kinds`, starting with `stateless`.
+  - **API:** `ComponentTypeStateful`.
+  - **Component types:** `internal/component/stateful` renders the Service,
+    then the StatefulSet, declares both kinds, and needs nothing yet.
   - **Inspection:** `inspect.StatefulSet`, with its health and the replicas
     in its observations, and `inspect.RolloutOfStatefulSet`.
-  - **Controller:** owns, watches and looks for leftovers among the `Kinds`
-    of every type, StatefulSets included, and refuses to apply a resource
-    of a kind its type doesn't declare; the permissions on `statefulsets`.
+  - **Controller:** the permissions on `statefulsets`.
   - **Tests:** the recipe `AStatefulSet`; the steps `the StatefulSets are:`
     and `there are no StatefulSets`; the column `address` of `the Services
     are:`.
-- **Depends on:** step 1.
+- **Depends on:** 2.1.
 - **Done when:**
   - [ ] The scenario passes and is no longer tagged `@wip`.
   - [ ] Unit tests cover the StatefulSet and the Service, with and without
@@ -144,8 +164,6 @@ no storage yet, and its message gives no cause.
   - [ ] Envtest shows a StatefulSet whose status changes changes the
     component, a foreign StatefulSet reported as a conflict, and the
     StatefulSet of a removed component deleted, the only one of its type.
-  - [ ] A unit test shows that a resource of an undeclared kind isn't
-    applied, and is a failure of its component.
   - [ ] An unchanged Application writes nothing when reconciled again.
   - [ ] `just ci` passes.
 
@@ -276,9 +294,11 @@ Found while writing these tasks, by trying it on Kind
     that is unschedulable only ([plan](plan.md#finding-the-cause)).
   - **Component types:** the needs `Claims` and `StorageClasses`, which
     `stateful` has.
-  - **Controller:** claims in the cache by their label, and watched;
-    storage classes in the cache, whole; permissions to `get`, `list` and
-    `watch` both.
+  - **Controller:** first, one table says how Kogg reads what each need
+    names, and the cache, the watches and the lists come from it
+    ([plan](plan.md#watches-and-cache)). Then claims in the cache by their
+    label, and watched; storage classes in the cache, whole; permissions to
+    `get`, `list` and `watch` both.
   - **Tests:** the recipe `AClaim`.
 - **Depends on:** step 6.
 - **Done when:**

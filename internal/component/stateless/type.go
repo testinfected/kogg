@@ -3,6 +3,7 @@ package stateless
 import (
 	apps "k8s.io/api/apps/v1"
 	core "k8s.io/api/core/v1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/testinfected/kogg/api/v1alpha1"
 	"github.com/testinfected/kogg/internal/component"
@@ -17,6 +18,12 @@ type Type struct{}
 // change, and those pods tell why it isn't ready.
 func (Type) Needs() []component.Need {
 	return []component.Need{component.ReplicaSets, component.Pods}
+}
+
+// Kinds returns an empty object of each kind a stateless component may be
+// made of: its Deployment, and its Service when it is exposed.
+func (Type) Kinds() []client.Object {
+	return []client.Object{&apps.Deployment{}, &core.Service{}}
 }
 
 // Render renders component c of the Application named application in

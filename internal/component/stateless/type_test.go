@@ -24,6 +24,14 @@ func TestStatelessComponentIsJudgedFromItsReplicaSetsAndPods(t *testing.T) {
 	g.Expect(needs).To(ConsistOf(component.ReplicaSets, component.Pods))
 }
 
+func TestStatelessComponentsAreMadeOfDeploymentsAndServices(t *testing.T) {
+	g := NewWithT(t)
+
+	kinds := stateless.Type{}.Kinds()
+
+	g.Expect(kinds).To(ConsistOf(&apps.Deployment{}, &core.Service{}))
+}
+
 func TestExposedComponentIsRenderedAsItsDeploymentThenItsService(t *testing.T) {
 	g := NewWithT(t)
 	api := Mint(AComponent.ThatHas(Name, "api").AndIs(Exposed))

@@ -108,7 +108,7 @@ type Component struct {
 
 	// Properties are the values the component gives to the parameters of its
 	// type.
-	Properties StatelessProperties `json:"properties"`
+	Properties Properties `json:"properties"`
 }
 
 // ComponentType names a component type.
@@ -120,8 +120,8 @@ type ComponentType string
 // container whose replicas are interchangeable.
 const ComponentTypeStateless ComponentType = "stateless"
 
-// StatelessProperties are the properties of a stateless component.
-type StatelessProperties struct {
+// Properties are the properties of a component, shared by the built-in types.
+type Properties struct {
 	// Image is the container image to run.
 	//
 	// +kubebuilder:validation:MinLength=1

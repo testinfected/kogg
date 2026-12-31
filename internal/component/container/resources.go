@@ -1,4 +1,4 @@
-package stateless
+package container
 
 import (
 	kube "k8s.io/api/core/v1" //nolint:importas // the apply configurations of core are core here

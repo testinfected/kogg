@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"slices"
 
-	apps "k8s.io/api/apps/v1"
 	core "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -138,6 +137,9 @@ func (r *Reconciler) reconcileComponent(ctx context.Context, app *v1alpha1.Appli
 		return failed(c, err)
 	}
 	rendered := componentType.Render(app.Name, app.Namespace, c)
+	if err := checkKinds(componentType, rendered.Resources()); err != nil {
+		return failed(c, err)
+	}
 	conflicting, err := r.applyResources(ctx, app, rendered.Resources())
 	if conflicting != nil && !reported(app, c, conflicting) {
 		r.recordConflict(ctx, app, conflicting)
@@ -244,19 +246,6 @@ func beingDeleted(resource client.Object) bool {
 	return !resource.GetDeletionTimestamp().IsZero()
 }
 
-// kindOf returns the kind of Deployment or Service, whose type meta a
-// typed object read from the API server lacks.
-func kindOf(resource client.Object) string {
-	switch resource.(type) {
-	case *apps.Deployment:
-		return "Deployment"
-	case *core.Service:
-		return "Service"
-	default:
-		return fmt.Sprintf("%T", resource)
-	}
-}
-
 // ownerReference makes app the controller of a resource, so the resource is
 // deleted with it and reconciles it when it changes.
 func ownerReference(app *v1alpha1.Application) *meta.OwnerReferenceApplyConfiguration {
@@ -270,16 +259,15 @@ func ownerReference(app *v1alpha1.Application) *meta.OwnerReferenceApplyConfigur
 }
 
 // SetupWithManager registers the reconciler with mgr, watching Applications,
-// the Deployments and Services they own, those in the way of their
-// components, and the pods of their components.
+// the resources they own and those in the way of their components, of each
+// kind a component may be made of, and the pods of their components.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
-	return ctrl.NewControllerManagedBy(mgr).
+	controller := ctrl.NewControllerManagedBy(mgr).
 		Named("application").
 		For(&v1alpha1.Application{}).
-		Owns(&apps.Deployment{}).
-		Owns(&core.Service{}).
-		Watches(&apps.Deployment{}, handler.EnqueueRequestsFromMapFunc(r.applicationsNaming)).
-		Watches(&core.Service{}, handler.EnqueueRequestsFromMapFunc(r.applicationsNaming)).
-		Watches(&core.Pod{}, handler.EnqueueRequestsFromMapFunc(applicationOf)).
-		Complete(r)
+		Watches(&core.Pod{}, handler.EnqueueRequestsFromMapFunc(applicationOf))
+	for _, kind := range builtin.Kinds() {
+		controller.Owns(kind).Watches(kind, handler.EnqueueRequestsFromMapFunc(r.applicationsNaming))
+	}
+	return controller.Complete(r)
 }

@@ -71,7 +71,7 @@ var AComponent = mint.A(func(f *mint.Facts[v1alpha1.Component]) v1alpha1.Compone
 	c := v1alpha1.Component{
 		Name: f.Get(Name, "web"),
 		Type: f.Get(Type, v1alpha1.ComponentTypeStateless),
-		Properties: v1alpha1.StatelessProperties{
+		Properties: v1alpha1.Properties{
 			Image:     f.Get(Image, "nginx:1.27"),
 			Ports:     f.Get(Ports, nil),
 			Env:       f.Get(Env, nil),

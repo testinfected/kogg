@@ -4,11 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"reflect"
 	"slices"
 
-	apps "k8s.io/api/apps/v1"
-	core "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -63,27 +60,51 @@ func (r *Reconciler) isOutdated(ctx context.Context, app *v1alpha1.Application) 
 	return current.UID != app.UID || current.Generation != app.Generation, nil
 }
 
-// leftoversOf returns the leftovers of app, of each kind Kogg creates. The
-// failure to look among one kind doesn't hide those of the others.
+// leftoversOf returns the leftovers of app, of each kind a component may be
+// made of: those of its own components don't tell what one it lost was made
+// of. The failure to look among one kind doesn't hide those of the others.
 func (r *Reconciler) leftoversOf(ctx context.Context, app *v1alpha1.Application) ([]client.Object, error) {
-	deployments, deploymentsErr := r.leftoversAmong(ctx, app, &apps.DeploymentList{})
-	services, servicesErr := r.leftoversAmong(ctx, app, &core.ServiceList{})
-	return append(deployments, services...), errors.Join(deploymentsErr, servicesErr)
+	var leftovers []client.Object
+	var errs []error
+	for _, kind := range builtin.Kinds() {
+		found, err := r.leftoversAmong(ctx, app, kind)
+		leftovers = append(leftovers, found...)
+		errs = append(errs, err)
+	}
+	return leftovers, errors.Join(errs...)
 }
 
-// leftoversAmong returns the leftovers of app of the kind that list holds.
-func (r *Reconciler) leftoversAmong(ctx context.Context, app *v1alpha1.Application, list client.ObjectList) ([]client.Object, error) {
+// leftoversAmong returns the leftovers of app of the same kind as kind.
+func (r *Reconciler) leftoversAmong(ctx context.Context, app *v1alpha1.Application, kind client.Object) ([]client.Object, error) {
+	list, err := r.listOf(kind)
+	if err != nil {
+		return nil, err
+	}
 	if err := r.List(ctx, list, client.InNamespace(app.Namespace)); err != nil {
-		return nil, fmt.Errorf("failed to look for leftovers in a %T: %w", list, err)
+		return nil, fmt.Errorf("failed to look for leftovers of kind %s: %w", kindOf(kind), err)
 	}
 	var leftovers []client.Object
-	err := apimeta.EachListItem(list, func(item runtime.Object) error {
+	err = apimeta.EachListItem(list, func(item runtime.Object) error {
 		if resource, ok := item.(client.Object); ok && isLeftover(app, resource) {
 			leftovers = append(leftovers, resource)
 		}
 		return nil
 	})
 	return leftovers, err
+}
+
+// listOf returns an empty list of objects of the same kind as kind, such as a
+// DeploymentList for a Deployment.
+func (r *Reconciler) listOf(kind client.Object) (client.ObjectList, error) {
+	gvk, err := r.GroupVersionKindFor(kind)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list a kind Kogg doesn't know: %w", err)
+	}
+	list, err := r.Scheme().New(gvk.GroupVersion().WithKind(gvk.Kind + "List"))
+	if err != nil {
+		return nil, fmt.Errorf("failed to list a kind Kogg doesn't know: %w", err)
+	}
+	return list.(client.ObjectList), nil
 }
 
 // isLeftover tells whether app controls resource, none of its components
@@ -109,18 +130,11 @@ func renders(app *v1alpha1.Application, c v1alpha1.Component, resource client.Ob
 		return true
 	}
 	for _, rendered := range componentType.Render(app.Name, app.Namespace, c).Resources() {
-		if sameKindAndName(rendered.Object(), resource) {
+		if sameKind(rendered.Object(), resource) && sameName(rendered.Object(), resource) {
 			return true
 		}
 	}
 	return false
-}
-
-// sameKindAndName tells whether a and b are of the same kind, and have the
-// same name. Their Go types tell their kinds, as the type meta of a typed
-// object read from the API server is empty.
-func sameKindAndName(a, b client.Object) bool {
-	return reflect.TypeOf(a) == reflect.TypeOf(b) && a.GetName() == b.GetName()
 }
 
 // remove deletes resource as it was read, so one that was replaced or

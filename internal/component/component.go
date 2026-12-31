@@ -24,6 +24,9 @@ type Type interface {
 	// Needs names the related objects the status of a component is judged
 	// from: the controller reads those, and only those.
 	Needs() []Need
+	// Kinds returns an empty object of each kind the type may render,
+	// whatever the component.
+	Kinds() []client.Object
 	// Render renders component c of the Application named application in
 	// namespace.
 	Render(application, namespace string, c v1alpha1.Component) Rendered
