@@ -2,6 +2,8 @@
 
 ## 2026-12-31
 
+* **Update** [2026-12-31T06:09:06Z]: Updated concept `project/kubevela-pain-points.md`. — Add objects that grow huge: revisions that copy every definition, and statuses that list every resource.
+
 * **Update** [2026-12-31T05:58:48Z]: Updated concept `project/open-questions.md`. — Lean towards recording the kinds and namespaces an Application has used, not each resource, to find what to remove.
 
 * **Update** [2026-12-31T05:21:17Z]: Updated concept `project/open-questions.md`. — Lean towards a custom resource, with expressions probably in CEL, for a platform to teach Kogg how to inspect a new kind, after M3.

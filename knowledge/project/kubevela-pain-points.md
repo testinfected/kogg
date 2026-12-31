@@ -3,7 +3,7 @@ type: Fact
 title: What annoys application developers in KubeVela
 description: "What is missing or annoying in KubeVela, from the experience of an application developer who uses it, and where Kogg stands on each point."
 tags: [project, kubevela, users]
-generated: { by: agent/mcp, at: "2026-12-30T21:56:27Z" }
+generated: { by: agent/mcp, at: "2026-12-31T06:09:06Z" }
 status: draft
 ---
 
@@ -232,3 +232,24 @@ CUE 0.12.
 | `pull: "always"`, for `"Always"` | `3 errors in empty disjunction`, then `conflicting values` for each choice |
 | `replicas: 50`, where at most 10 are allowed and 1 is the default | `2 errors in empty disjunction`, `conflicting values 1 and 50`, then the bound |
 | A port as text in a probe | `httpGet: field not allowed`, from the choices that weren't meant, then the type |
+
+## 13. Objects that grow huge
+
+On a real cluster, the API request that lists the application revisions
+can return up to several hundred MB of data.
+
+- **In its source,** read on 2026-12-31: each `ApplicationRevision` holds a
+  whole copy of the Application and of every definition it uses, and the
+  controller keeps 10 old ones for each Application by default. The same
+  definition is then stored once for each revision of each Application that
+  uses it. Compressing them is an option. The status of an Application
+  grows too: it lists every resource it applied.
+- **Kogg today:** the status has the conditions, and for each component a
+  message and a few observations. There are no revisions.
+- **To keep in mind:** everyone who lists or watches objects pays for their
+  size, the controller's cache first. The status grows with the
+  number of components, not of resources. What Kogg records to find what to
+  remove is where to look, not each resource
+  ([open questions](open-questions.md#implementation)). If versions need a
+  history, a revision names the versions of definitions rather than copying
+  them.
