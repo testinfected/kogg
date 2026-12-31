@@ -3,7 +3,7 @@ type: Fact
 title: Open questions
 description: "Questions about Kogg's purpose, scope, API, implementation and delivery that are not settled yet."
 tags: [project, questions]
-generated: { by: agent/mcp, at: "2026-12-30T23:45:06Z" }
+generated: { by: agent/mcp, at: "2026-12-31T05:21:17Z" }
 status: draft
 ---
 
@@ -100,6 +100,39 @@ choice, and the question is removed
      just computed. If definitions need helpers CUE lacks, such as reading
      quantities or durations, they would only compute, never read the
      cluster.
+7. **Teaching Kogg a new kind:** how does a platform add the inspection of
+   a kind Kogg doesn't know, such as the custom resource of a database
+   operator, for its definitions to use? The lean, for after M3, is a
+   custom resource rather than code. It names the kind and the related
+   objects it needs, and judges them with expressions. Its result reaches
+   definitions in `context`, as those written in Go do (question 5).
+   - **CEL rather than CUE** for its expressions, to confirm: judging is a
+     few conditions and messages, not building resources. Kubernetes
+     already uses CEL for such rules, and can limit what an expression
+     costs to run. CUE stays the language of definitions. Against it: a
+     second language to learn, and some care for fields that may be
+     missing.
+   - **When it is worth it:** `kstatus` comes first, then the inspections
+     Kogg has for common kinds. A definition can also judge the resources
+     it renders by itself. This adds reuse across definitions, and related
+     objects, such as the pods an operator makes.
+   - **Kogg reads, the inspection judges.** Related objects are found only
+     by their owner or the labels of the component, so that an inspection
+     can't read the objects of someone else.
+   - **It is for platform developers,** as it concerns the whole cluster.
+     They grant Kogg the permissions on the new kind, for example with a
+     role aggregated into Kogg's own.
+   - **What it costs:** a watch opened while Kogg runs, and room in the
+     cache, for each kind.
+     [ADR-0020](../decisions/0020-read-pods-through-a-filtered-cache.md)
+     closes the set of kinds Kogg reads, so it would need a new decision.
+   - **Its name:** in the [glossary](../domain/glossary.md), an inspection
+     is the result, so the resource may need another name, such as
+     `InspectionDefinition`.
+   - **Set aside:** WebAssembly modules, unless real cases don't fit in
+     expressions; a service Kogg calls, one more thing to run and secure;
+     and Go's `plugin` package, which needs the exact versions Kogg was
+     built with.
 
 ## Composition
 

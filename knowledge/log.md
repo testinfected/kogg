@@ -1,5 +1,9 @@
 # Log
 
+## 2026-12-31
+
+* **Update** [2026-12-31T05:21:17Z]: Updated concept `project/open-questions.md`. — Lean towards a custom resource, with expressions probably in CEL, for a platform to teach Kogg how to inspect a new kind, after M3.
+
 ## 2026-12-30
 
 * **Update** [2026-12-30T23:45:06Z]: Updated concept `project/open-questions.md`. — Lean towards giving inspections to definitions as data, with a status by default, and towards plain CUE with no engine around it.
