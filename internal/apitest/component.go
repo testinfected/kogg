@@ -32,6 +32,9 @@ var (
 	Probes = mint.NewAttribute[v1alpha1.Component, *v1alpha1.Probes]()
 	// Resources are the CPU and the memory of the component.
 	Resources = mint.NewAttribute[v1alpha1.Component, *v1alpha1.Resources]()
+	// Volumes are the volumes of each replica of the component, such as
+	// mint.AListOf(AVolume).
+	Volumes = mint.NewAttribute[v1alpha1.Component, mint.Order[[]v1alpha1.Volume]]()
 )
 
 // Exposed is the state of a component that listens on a port, so Kogg
@@ -79,6 +82,7 @@ var AComponent = mint.A(func(f *mint.Facts[v1alpha1.Component]) v1alpha1.Compone
 			Args:      f.Get(Args, nil),
 			Probes:    f.Get(Probes, nil),
 			Resources: f.Get(Resources, nil),
+			Volumes:   f.Mint(Volumes, mint.AListOf[v1alpha1.Volume]()),
 		},
 	}
 	if f.Given(Replicas) {

@@ -435,6 +435,48 @@ spec:
                               - message: the request must not be above the limit
                                 rule: '!(has(self.request) && has(self.limit) && quantity(string(self.limit)).isLessThan(quantity(string(self.request))))'
                           type: object
+                        volumes:
+                          description: |-
+                            Volumes are the storage of a stateful component. Each replica has its
+                            own for each volume, which outlives the component and its Application:
+                            Kogg never deletes it.
+                          items:
+                            description: Volume is storage that each replica of a
+                              component has for itself.
+                            properties:
+                              name:
+                                description: Name is the name of the volume, unique
+                                  in its component.
+                                type: string
+                              path:
+                                description: |-
+                                  Path is where the container sees the volume, such as
+                                  /var/lib/postgresql.
+                                type: string
+                              size:
+                                description: Size is how much the volume of each replica
+                                  holds, such as 10Gi.
+                                maxLength: 32
+                                pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                                x-kubernetes-int-or-string: true
+                                x-kubernetes-validations:
+                                - message: a quantity must not be negative
+                                  rule: '!quantity(string(self)).isLessThan(quantity(''0''))'
+                              storageClass:
+                                description: |-
+                                  StorageClass is the kind of storage of the volume, one of the storage
+                                  classes of the cluster, its default one unless given.
+                                type: string
+                            required:
+                            - name
+                            - path
+                            - size
+                            type: object
+                          maxItems: 16
+                          type: array
+                          x-kubernetes-list-map-keys:
+                          - name
+                          x-kubernetes-list-type: map
                       required:
                       - image
                       type: object

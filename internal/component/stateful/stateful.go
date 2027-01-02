@@ -30,7 +30,9 @@ func StatefulSet(application, namespace string, c v1alpha1.Component) *apps.Stat
 		WithSelector(meta.LabelSelector().WithMatchLabels(component.Selector(application, c.Name))).
 		WithTemplate(core.PodTemplateSpec().
 			WithLabels(labels).
-			WithSpec(core.PodSpec().WithContainers(container.Of(c))))
+			WithSpec(core.PodSpec().
+				WithContainers(container.Of(c).WithVolumeMounts(mounts(c.Properties.Volumes)...)))).
+		WithVolumeClaimTemplates(claimTemplates(c.Properties.Volumes)...)
 	if c.Properties.Replicas != nil {
 		spec.WithReplicas(*c.Properties.Replicas)
 	}

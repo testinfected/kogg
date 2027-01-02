@@ -9,10 +9,14 @@ import (
 	"strings"
 
 	"github.com/cucumber/godog"
+	apps "k8s.io/api/apps/v1"
 	core "k8s.io/api/core/v1"
+	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/rand"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/yaml"
 
 	"github.com/testinfected/kogg/test/acceptance/application"
@@ -23,6 +27,8 @@ import (
 	"github.com/testinfected/kogg/test/acceptance/pod"
 	"github.com/testinfected/kogg/test/acceptance/resource"
 	"github.com/testinfected/kogg/test/acceptance/service"
+	"github.com/testinfected/kogg/test/acceptance/statefulset"
+	"github.com/testinfected/kogg/test/acceptance/volume"
 )
 
 // managerNamespace is where Kogg's manager runs.
@@ -45,10 +51,12 @@ func (s scenario) register(sc *godog.ScenarioContext) {
 	application.Steps{Scenario: s.Scenario}.Register(sc)
 	configuration.Steps{Scenario: s.Scenario}.Register(sc)
 	deployment.Steps{Scenario: s.Scenario}.Register(sc)
+	statefulset.Steps{Scenario: s.Scenario}.Register(sc)
 	service.Steps{Scenario: s.Scenario}.Register(sc)
 	resource.Steps{Scenario: s.Scenario}.Register(sc)
 	pod.Steps{Scenario: s.Scenario}.Register(sc)
 	namespace.Steps{Scenario: s.Scenario}.Register(sc)
+	volume.Steps{Scenario: s.Scenario}.Register(sc)
 }
 
 // createNamespace gives the scenario a namespace of its own.
@@ -76,9 +84,9 @@ func (s scenario) cleanUp(ctx context.Context, sc *godog.Scenario, err error) (c
 	return ctx, s.Client.Delete(ctx, ns)
 }
 
-// dump returns the Applications, events and Deployments of the scenario's
-// namespace, and what the manager logged about it: other scenarios run at
-// the same time.
+// dump returns the Applications, events, Deployments, StatefulSets and claims
+// of the scenario's namespace, and what the manager logged about it: other
+// scenarios run at the same time.
 func (s scenario) dump(ctx context.Context, name string) string {
 	var w strings.Builder
 	fmt.Fprintf(&w, "\n=== Scenario %q failed, in namespace %s\n", name, s.Namespace)
@@ -101,13 +109,9 @@ func (s scenario) dump(ctx context.Context, name string) string {
 		}
 	}
 
-	deployments, err := s.Clientset.AppsV1().Deployments(s.Namespace).List(ctx, meta.ListOptions{})
-	if err == nil {
-		for i := range deployments.Items {
-			deployments.Items[i].ManagedFields = nil
-		}
-	}
-	section(&w, "Deployments", deployments, err)
+	s.sectionOf(ctx, &w, "Deployments", &apps.DeploymentList{})
+	s.sectionOf(ctx, &w, "StatefulSets", &apps.StatefulSetList{})
+	s.sectionOf(ctx, &w, "Claims", &core.PersistentVolumeClaimList{})
 
 	fmt.Fprintln(&w, "--- Manager logs")
 	pods, err := s.Clientset.CoreV1().Pods(managerNamespace).List(ctx, meta.ListOptions{LabelSelector: "app.kubernetes.io/component=manager"})
@@ -135,6 +139,19 @@ func linesAbout(namespace, logs string) string {
 		}
 	}
 	return lines.String()
+}
+
+// sectionOf writes the resources of the kind of list in the scenario's
+// namespace, without the fields each manager owns, which are long.
+func (s scenario) sectionOf(ctx context.Context, w *strings.Builder, title string, list client.ObjectList) {
+	err := s.Client.List(ctx, list, client.InNamespace(s.Namespace))
+	if err == nil {
+		err = apimeta.EachListItem(list, func(item runtime.Object) error {
+			item.(client.Object).SetManagedFields(nil)
+			return nil
+		})
+	}
+	section(w, title, list, err)
 }
 
 func section(w *strings.Builder, title string, obj any, err error) {

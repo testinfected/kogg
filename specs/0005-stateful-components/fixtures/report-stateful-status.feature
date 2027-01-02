@@ -1,4 +1,3 @@
-@wip
 Feature: Report the status of stateful components
   A stateful component is ready once each of its replicas runs its latest
   change and is ready, and one whose volume can't be bound says so, without
@@ -28,6 +27,7 @@ Feature: Report the status of stateful components
       | replicas | 2/2                              |
       | address  | db.<namespace>.svc.cluster.local |
 
+  @wip
   Scenario: A component whose volume can't be bound says so
     When the application developer applies the Application:
       """yaml
@@ -52,6 +52,7 @@ Feature: Report the status of stateful components
       | db   | false | 0 of 1 replicas ready: volume "data" can't be bound: storage class "does-not-exist" not found |
     And the Application "shop" is not stalled
 
+  @wip
   Scenario: A replica whose container fails gives the cause of spec 0007
     When the application developer applies the Application:
       """yaml
@@ -72,6 +73,7 @@ Feature: Report the status of stateful components
       | db   | false | 0 of 1 replicas ready: the container exits with code 3, and is restarted |
     And the Application "shop" is not stalled
 
+  @wip
   Scenario: A replica that never started runs once its component is fixed
     Given the application developer applied the Application:
       """yaml

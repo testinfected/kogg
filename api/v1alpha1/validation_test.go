@@ -84,6 +84,14 @@ func TestStatefulComponentIsAccepted(t *testing.T) {
 	g.Expect(create(t, app, client.DryRunAll)).To(Succeed())
 }
 
+func TestStatefulComponentWithVolumesIsAccepted(t *testing.T) {
+	g := NewWithT(t)
+
+	app := application(t, "volumes", `[{name: db, type: stateful, properties: {image: nginx:1.27, volumes: [{name: data, path: /data, size: 64Mi}, {name: logs, path: /logs, size: 32Mi, storageClass: standard}]}}]`)
+
+	g.Expect(create(t, app, client.DryRunAll)).To(Succeed())
+}
+
 func TestValidVariablesAreAccepted(t *testing.T) {
 	cases := []struct {
 		variable string

@@ -1,12 +1,13 @@
 //go:build acceptance
 
-// Package pod holds the acceptance steps run from a pod of the scenario's
-// namespace, as another component would.
+// Package pod holds the acceptance steps on the pods of components, and those
+// run from a pod of the scenario's namespace, as another component would.
 package pod
 
 import (
 	"context"
 	"fmt"
+	"os/exec"
 	"strings"
 
 	"github.com/cucumber/godog"
@@ -22,7 +23,12 @@ import (
 // test-images` loads it into the cluster, pinned by digest.
 const curlImage = "docker.io/curlimages/curl:8.24.0"
 
-// Steps are the steps run from a pod.
+// pods are the columns of a table of pods.
+var pods = harness.Projection[core.Pod]{
+	"name": func(p core.Pod) string { return p.Name },
+}
+
+// Steps are the steps on pods, or run from one.
 type Steps struct {
 	*harness.Scenario
 }
@@ -32,6 +38,33 @@ func (s Steps) Register(sc *godog.ScenarioContext) {
 	sc.Step(`^a pod in the namespace gets an answer from "([^"]*)"$`, s.expectAnyAnswer)
 	sc.Step(`^a pod in the namespace gets the answer "([^"]*)" from "([^"]*)"$`, s.expectAnswer)
 	sc.Step(`^the container of the component "([^"]*)" is restarted$`, s.expectRestarted)
+	sc.Step(`^the pods of the component "([^"]*)" are:$`, s.expectPods)
+	sc.Step(`^the replica "([^"]*)" writes "([^"]*)" to "([^"]*)"$`, s.write)
+}
+
+// expectPods checks that the pods of a component are those of the table, on
+// the columns it has.
+func (s Steps) expectPods(ctx context.Context, component string, table *godog.Table) error {
+	expectations, err := harness.NewExpectations("pods", table, pods)
+	if err != nil {
+		return err
+	}
+	return harness.Eventually(func(g Gomega) {
+		g.Expect(expectations.Of(s.podsOf(ctx, g, component))).To(ConsistOf(expectations.Expected()))
+	})
+}
+
+// write writes text to the file at path, from the container of a replica, as
+// the component would. It runs kubectl, on the cluster of the tests, and
+// gives the text as its input, so that no shell reads it.
+func (s Steps) write(ctx context.Context, replica, text, path string) error {
+	kubectl := exec.CommandContext(ctx, "kubectl", "exec", "--stdin", "--namespace", s.Namespace, replica, "--",
+		"sh", "-c", `cat > "$1"`, "sh", path)
+	kubectl.Stdin = strings.NewReader(text)
+	if output, err := kubectl.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to write to %s from %s: %w\n%s", path, replica, err, output)
+	}
+	return nil
 }
 
 // expectRestarted checks that Kubernetes restarts the container of a

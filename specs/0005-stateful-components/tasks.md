@@ -35,7 +35,7 @@ done in `knowledge/conventions/definition-of-done.md`, and is sized as
 | 0 | Task breakdown | XS | done |
 | 1 | Component types behind one interface | L | done |
 | 2 | Walking skeleton: a stateful component without volumes | L | done |
-| 3 | Volumes for each replica | L | todo |
+| 3 | Volumes for each replica | L | in progress |
 | 4 | Keep the data | S | todo |
 | 5 | Reject changes to the storage and the type | M | todo |
 | 6 | Why a replica doesn't start | S | todo |
@@ -172,30 +172,54 @@ own commit.
 
 ## Step 3 — Volumes for each replica
 
+Two sub-steps, each its own commit: 3.1 gives each replica its volumes, and
+3.2 refuses invalid ones. Between the two, Kogg ignores the volumes of a
+`stateless` component, and only the API server of the cluster refuses a
+path or a name it can't use, once Kogg applies the StatefulSet.
+
+### 3.1 — Give each replica its volumes (M), done
+
 - **Covers:** the first two stories; the rules on names and volumes; the
   other scenarios of
   [`run-stateful-components.feature`](fixtures/run-stateful-components.feature);
   *A stateful component is ready once its replicas are* of
-  [`report-stateful-status.feature`](fixtures/report-stateful-status.feature);
-  the rule *Invalid volumes are rejected* of
-  [`reject-storage-changes.feature`](fixtures/reject-storage-changes.feature).
+  [`report-stateful-status.feature`](fixtures/report-stateful-status.feature).
 - **Changes:**
-  - **API:** `Volume` and `volumes`, with the schema's rules on names,
-    paths and sizes, and the rule that only a `stateful` component has
-    volumes.
+  - **API:** `Volume`, and `volumes` as a list keyed by `name`, of 16 at
+    most: without a limit, the rule on each size costs too much for the API
+    server, which refuses the CRD.
   - **Component types:** the claim templates of the StatefulSet, and the
     mounts of its container.
-  - **Tests:** the steps `the StatefulSets are:`, `there are no
-    StatefulSets`, `the volumes are:`, `the pods of the component "…" are:`
-    and `the replica "…" writes "…" to "…"`.
+  - **Tests:** the steps `the StatefulSets are:`, `the volumes are:`, `the
+    pods of the component "…" are:` and `the replica "…" writes "…" to
+    "…"`. An Application is in place, for a `Given`, once its status
+    describes its latest generation, whatever the types of its components.
+    The log of a failed scenario shows its StatefulSets and claims.
 - **Depends on:** step 2.
 - **Done when:**
-  - [ ] The scenarios pass and are no longer tagged `@wip`.
-  - [ ] Unit tests cover no volume, one and several, with and without a
-    storage class; envtest covers each rule of the schema.
-  - [ ] The manager's role grants nothing on claims.
-  - [ ] An Application whose size is written another way than Kubernetes
+  - [x] The scenarios pass and are no longer tagged `@wip`.
+  - [x] Unit tests cover no volume, one and several, with and without a
+    storage class.
+  - [x] The manager's role grants nothing on claims.
+  - [x] An Application whose size is written another way than Kubernetes
     does, such as `1024Mi`, writes nothing when reconciled again.
+  - [x] `just ci` passes.
+
+### 3.2 — Reject invalid volumes (M)
+
+- **Covers:** the rule on invalid volumes; the rule *Invalid volumes are
+  rejected* of
+  [`reject-storage-changes.feature`](fixtures/reject-storage-changes.feature).
+- **Changes:**
+  - **API:** the schema's rules on names, paths, sizes and storage classes,
+    and the rule that only a `stateful` component has volumes.
+  - **Tests:** the step `there are no StatefulSets`.
+- **Depends on:** 3.1.
+- **Done when:**
+  - [ ] The scenarios of the rule pass and are no longer tagged `@wip`.
+  - [ ] Envtest covers each rule of the schema, and a valid volume at the
+    limit of each.
+  - [ ] The examples of the specs done so far are still accepted.
   - [ ] `just ci` passes.
 
 ## Step 4 — Keep the data

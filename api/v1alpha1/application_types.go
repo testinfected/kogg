@@ -180,6 +180,35 @@ type Properties struct {
 	//
 	// +optional
 	Resources *Resources `json:"resources,omitempty"`
+
+	// Volumes are the storage of a stateful component. Each replica has its
+	// own for each volume, which outlives the component and its Application:
+	// Kogg never deletes it.
+	//
+	// +optional
+	// +listType=map
+	// +listMapKey=name
+	// +kubebuilder:validation:MaxItems=16
+	Volumes []Volume `json:"volumes,omitempty"`
+}
+
+// Volume is storage that each replica of a component has for itself.
+type Volume struct {
+	// Name is the name of the volume, unique in its component.
+	Name string `json:"name"`
+
+	// Path is where the container sees the volume, such as
+	// /var/lib/postgresql.
+	Path string `json:"path"`
+
+	// Size is how much the volume of each replica holds, such as 10Gi.
+	Size Quantity `json:"size"`
+
+	// StorageClass is the kind of storage of the volume, one of the storage
+	// classes of the cluster, its default one unless given.
+	//
+	// +optional
+	StorageClass string `json:"storageClass,omitempty"`
 }
 
 // Resources are the CPU and the memory of a container.

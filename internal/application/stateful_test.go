@@ -11,6 +11,7 @@ import (
 
 	"github.com/testinfected/kogg/api/v1alpha1"
 	. "github.com/testinfected/kogg/internal/apitest"
+	. "github.com/testinfected/kogg/internal/mint"
 )
 
 // db orders a stateful component named db.
@@ -96,9 +97,20 @@ func TestStatefulSetOfTheLastStatefulComponentIsRemovedWithIt(t *testing.T) {
 }
 
 func TestUnchangedStatefulComponentIsLeftAsItIs(t *testing.T) {
+	expectStatefulLeftAsItIs(t, db.ThatIs(FullySet))
+}
+
+func TestVolumeWhoseSizeKubernetesWritesAnotherWayIsLeftAsItIs(t *testing.T) {
+	expectStatefulLeftAsItIs(t, db.ThatHas(Volumes, AListOf(AVolume.ThatHas(Size, "1024Mi"))))
+}
+
+// expectStatefulLeftAsItIs checks that Kogg writes nothing to the Service
+// and the StatefulSet of a component named db when it reconciles its
+// Application again, here because a component was added.
+func expectStatefulLeftAsItIs(t *testing.T, db Order[v1alpha1.Component]) {
+	t.Helper()
 	g := NewWithT(t)
 	ns := newNamespace(t)
-	db := db.ThatIs(FullySet)
 	app := shop(ns, db)
 	g.Expect(k8s.Create(t.Context(), app)).To(Succeed())
 	key := client.ObjectKey{Namespace: ns, Name: "db"}
@@ -111,6 +123,11 @@ func TestUnchangedStatefulComponentIsLeftAsItIs(t *testing.T) {
 	eventuallyOnly(t, ns, &apps.DeploymentList{}, "mailer")
 	eventuallyReady(t, app, meta.ConditionFalse)
 
+	// A refused change writes nothing either, and the component says so
+	g.Expect(app.Status.Components).To(ContainElement(And(
+		HaveField("Name", "db"),
+		HaveField("Message", "0 of 1 replicas ready"),
+	)))
 	expectUnwritten(t, &service)
 	expectUnwritten(t, &statefulSet)
 }

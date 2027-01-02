@@ -14,13 +14,11 @@ import (
 
 	"github.com/cucumber/godog"
 	. "github.com/onsi/gomega"
-	apps "k8s.io/api/apps/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/yaml"
 
 	"github.com/testinfected/kogg/test/acceptance/harness"
@@ -134,14 +132,14 @@ func (s Steps) applyDocument(ctx context.Context, doc *godog.DocString) error {
 // appliedDocument applies the Application of a YAML document, and waits
 // until it is in place.
 func (s Steps) appliedDocument(ctx context.Context, doc *godog.DocString) error {
-	if err := s.applyDocument(ctx, doc); err != nil {
-		return err
-	}
 	app, err := readDocument(doc)
 	if err != nil {
 		return err
 	}
-	return s.expectInPlace(ctx, app.GetName(), componentNames(app))
+	if err := s.apply(ctx, app.GetName(), app.Object); err != nil {
+		return err
+	}
+	return s.expectInPlace(ctx, app.GetName())
 }
 
 // readDocument reads the Application of a YAML document.
@@ -151,18 +149,6 @@ func readDocument(doc *godog.DocString) (*unstructured.Unstructured, error) {
 		return nil, fmt.Errorf("the Application isn't valid YAML: %w", err)
 	}
 	return &app, nil
-}
-
-// componentNames returns the names of the components of an Application.
-func componentNames(app *unstructured.Unstructured) []string {
-	var names []string
-	components, _, _ := unstructured.NestedSlice(app.Object, "spec", "components")
-	for _, c := range components {
-		component, _ := c.(map[string]any)
-		name, _ := component["name"].(string)
-		names = append(names, name)
-	}
-	return names
 }
 
 // applyComponents applies an Application with the components of a table.
@@ -189,28 +175,18 @@ func (s Steps) appliedComponents(ctx context.Context, name string, table *godog.
 	if err := s.applyComponents(ctx, name, table); err != nil {
 		return err
 	}
-	inputs, err := newInputs(table)
-	if err != nil {
-		return err
-	}
-	return s.expectInPlace(ctx, name, inputs.names())
+	return s.expectInPlace(ctx, name)
 }
 
 // expectInPlace checks that the last Application applied was accepted, and
-// waits until Kogg has reconciled it: each of its components has its
-// Deployment, controlled by the Application. A scenario then starts from
+// waits until Kogg has reconciled it, whatever the types of its components:
+// its status describes its latest generation. A scenario then starts from
 // there.
-func (s Steps) expectInPlace(ctx context.Context, name string, components []string) error {
+func (s Steps) expectInPlace(ctx context.Context, name string) error {
 	if err := s.rejected(); err != nil {
 		return err
 	}
-	return harness.Eventually(func(g Gomega) {
-		for _, component := range components {
-			var deployment apps.Deployment
-			g.Expect(s.Client.Get(ctx, client.ObjectKey{Namespace: s.Namespace, Name: component}, &deployment)).To(Succeed())
-			g.Expect(harness.Owner(&deployment)).To(Equal("Application/"+name), "owner of the Deployment %s", component)
-		}
-	})
+	return harness.Eventually(func(g Gomega) { s.latest(ctx, g, name) })
 }
 
 // apply applies an Application in the scenario's namespace, as
