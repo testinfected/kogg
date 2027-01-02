@@ -15,6 +15,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/testinfected/kogg/api/v1alpha1"
+	"github.com/testinfected/kogg/internal/component"
 	"github.com/testinfected/kogg/internal/component/builtin"
 )
 
@@ -130,7 +131,7 @@ func renders(app *v1alpha1.Application, c v1alpha1.Component, resource client.Ob
 		return true
 	}
 	for _, rendered := range componentType.Render(app.Name, app.Namespace, c).Resources() {
-		if sameKind(rendered.Object(), resource) && sameName(rendered.Object(), resource) {
+		if component.SameKind(rendered.Object(), resource) && component.SameName(rendered.Object(), resource) {
 			return true
 		}
 	}

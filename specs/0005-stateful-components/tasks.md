@@ -10,9 +10,9 @@ done in `knowledge/conventions/definition-of-done.md`, and is sized as
   scenarios it covers and running them, then goes down through the envtest
   and unit tests ([plan](plan.md#tests)). The first step to cover part of a
   fixture moves its tag from the feature to the scenarios still to come.
-- **A type needs only what it judges from so far:** a `Need`, its field in
-  `Related`, its place in the cache and its permissions come together, in
-  the step whose cause uses them.
+- **A kind is judged only from what its causes use so far:** its row in
+  `inspect.JudgedFrom`, a field in `Related`, a place in the cache and
+  permissions come together, in the step whose cause uses them.
 - **Stateless components don't change:** their fixtures and tests pass at
   every step, with no change to what they expect.
 - **No release between steps 2 and 5:** until step 5, a change to the
@@ -23,7 +23,7 @@ done in `knowledge/conventions/definition-of-done.md`, and is sized as
 
 | Decision | Proposal | Needed by |
 | --- | --- | --- |
-| The names of the interface | Decided in step 1.1: those of the [plan](plan.md#the-boundary), `Type`, `Needs`, `Render`, `Rendered`, `Report`, `Related` | step 1 |
+| The names of the interface | Decided in step 1.1: those of the [plan](plan.md#the-boundary), `Type`, `Render`, `Rendered`, `Report`, `Related`. `Needs` went away in step 2.2 | step 1 |
 | How a scenario writes to the volume of a replica | `kubectl exec`, as the [plan](plan.md#tests) says | step 3 |
 | What Kogg does with a replica that never started, once its component is fixed | Decided in the [spec](spec.md#rules): Kogg deletes its pod, and the StatefulSet makes it again | step 7 |
 | How a type says which pods to delete | A field of `Report`, beside `Status`, from the same `Related`; `stateless` names none | step 7 |
@@ -34,7 +34,7 @@ done in `knowledge/conventions/definition-of-done.md`, and is sized as
 | --- | --- | --- | --- |
 | 0 | Task breakdown | XS | done |
 | 1 | Component types behind one interface | L | done |
-| 2 | Walking skeleton: a stateful component without volumes | L | in progress |
+| 2 | Walking skeleton: a stateful component without volumes | L | done |
 | 3 | Volumes for each replica | L | todo |
 | 4 | Keep the data | S | todo |
 | 5 | Reject changes to the storage and the type | M | todo |
@@ -117,7 +117,7 @@ Service, the permissions, the watch, the status and the leftovers. It has
 no storage yet, and its message gives no cause. Two sub-steps, each its
 own commit.
 
-### 2.1 — Make room for a second type (M)
+### 2.1 — Make room for a second type (M), done
 
 - **Covers:** no scenario; every fixture of the specs done so far keeps
   passing.
@@ -139,7 +139,7 @@ own commit.
     covers: no built-in type gets it wrong.
   - [x] `just ci` passes.
 
-### 2.2 — The `stateful` type (M)
+### 2.2 — The `stateful` type (M), done
 
 - **Covers:** the rules on the shared properties, the Service without an
   address, the order of the replicas, what is ready, and ownership; the
@@ -148,24 +148,27 @@ own commit.
 - **Changes:**
   - **API:** `ComponentTypeStateful`.
   - **Component types:** `internal/component/stateful` renders the Service,
-    then the StatefulSet, declares both kinds, and needs nothing yet.
+    then the StatefulSet, and declares both kinds. `Needs` goes away: what
+    it takes to judge a resource depends on its kind, not on the type that
+    renders it.
   - **Inspection:** `inspect.StatefulSet`, with its health and the replicas
-    in its observations, and `inspect.RolloutOfStatefulSet`.
+    in its observations, and `inspect.RolloutOfStatefulSet`; a table of the
+    kinds each kind is judged from, which replaces `Needs`: ReplicaSets and
+    pods for a Deployment, nothing yet for a StatefulSet.
   - **Controller:** the permissions on `statefulsets`.
-  - **Tests:** the recipe `AStatefulSet`; the steps `the StatefulSets are:`
-    and `there are no StatefulSets`; the column `address` of `the Services
-    are:`.
+  - **Tests:** the recipe `AStatefulSet`; the column `address` of `the
+    Services are:`.
 - **Depends on:** 2.1.
 - **Done when:**
-  - [ ] The scenario passes and is no longer tagged `@wip`.
-  - [ ] Unit tests cover the StatefulSet and the Service, with and without
+  - [x] The scenario passes and is no longer tagged `@wip`.
+  - [x] Unit tests cover the StatefulSet and the Service, with and without
     ports, and the health and rollout of a StatefulSet: an unseen
     generation, replicas not updated, not ready, and all ready.
-  - [ ] Envtest shows a StatefulSet whose status changes changes the
+  - [x] Envtest shows a StatefulSet whose status changes changes the
     component, a foreign StatefulSet reported as a conflict, and the
     StatefulSet of a removed component deleted, the only one of its type.
-  - [ ] An unchanged Application writes nothing when reconciled again.
-  - [ ] `just ci` passes.
+  - [x] An unchanged Application writes nothing when reconciled again.
+  - [x] `just ci` passes.
 
 ## Step 3 — Volumes for each replica
 
@@ -182,8 +185,9 @@ own commit.
     volumes.
   - **Component types:** the claim templates of the StatefulSet, and the
     mounts of its container.
-  - **Tests:** the steps `the volumes are:`, `the pods of the component "…"
-    are:` and `the replica "…" writes "…" to "…"`.
+  - **Tests:** the steps `the StatefulSets are:`, `there are no
+    StatefulSets`, `the volumes are:`, `the pods of the component "…" are:`
+    and `the replica "…" writes "…" to "…"`.
 - **Depends on:** step 2.
 - **Done when:**
   - [ ] The scenarios pass and are no longer tagged `@wip`.
@@ -247,8 +251,9 @@ The causes of spec `0007`, for the pods of a StatefulSet.
   [`report-stateful-status.feature`](fixtures/report-stateful-status.feature).
 - **Changes:**
   - **Inspection:** `inspect.PodsOfLatestStatefulSetChange`, by the label
-    `controller-revision-hash`; `inspect.StatefulSet` takes the pods.
-  - **Component types:** `stateful` needs `Pods`.
+    `controller-revision-hash`; `inspect.StatefulSet` takes the pods, and a
+    StatefulSet is judged from them.
+  - **Component types:** `stateful` gives the pods to the inspection.
 - **Depends on:** step 2.
 - **Done when:**
   - [ ] The scenario passes and is no longer tagged `@wip`.
@@ -291,11 +296,11 @@ Found while writing these tasks, by trying it on Kind
   [`report-stateful-status.feature`](fixtures/report-stateful-status.feature).
 - **Changes:**
   - **Inspection:** the cause of a pending claim, ranked first, for a pod
-    that is unschedulable only ([plan](plan.md#finding-the-cause)).
-  - **Component types:** the needs `Claims` and `StorageClasses`, which
-    `stateful` has.
-  - **Controller:** first, one table says how Kogg reads what each need
-    names, and the cache, the watches and the lists come from it
+    that is unschedulable only ([plan](plan.md#finding-the-cause)); a
+    StatefulSet leads to claims too, and a claim to storage classes.
+  - **Component types:** both in `Related`, and given to the inspection.
+  - **Controller:** first, one table says how Kogg reads each related
+    kind, and the cache, the watches and the lists come from it
     ([plan](plan.md#watches-and-cache)). Then claims in the cache by their
     label, and watched; storage classes in the cache, whole; permissions to
     `get`, `list` and `watch` both.

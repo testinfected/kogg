@@ -13,7 +13,7 @@ import (
 func TestRolloutIsNotDoneWhilePodsOfAnOlderTemplateRemain(t *testing.T) {
 	g := NewWithT(t)
 
-	rollout := inspect.RolloutOf(Mint(ADeployment.ThatHas(OldPods, 1)))
+	rollout := inspect.RolloutOfDeployment(Mint(ADeployment.ThatHas(OldPods, 1)))
 
 	g.Expect(rollout.Done()).To(BeFalse())
 }
@@ -21,7 +21,33 @@ func TestRolloutIsNotDoneWhilePodsOfAnOlderTemplateRemain(t *testing.T) {
 func TestRolloutIsNotDoneBeforeTheDeploymentControllerSawTheLatestGeneration(t *testing.T) {
 	g := NewWithT(t)
 
-	rollout := inspect.RolloutOf(Mint(ADeployment.ThatIs(Unseen)))
+	rollout := inspect.RolloutOfDeployment(Mint(ADeployment.ThatIs(Unseen)))
+
+	g.Expect(rollout.Done()).To(BeFalse())
+}
+
+func TestRolloutOfAStatefulSetSaysHowManyOfItsReplicasAreUpdated(t *testing.T) {
+	g := NewWithT(t)
+
+	rollout := inspect.RolloutOfStatefulSet(Mint(AStatefulSet.That(Runs, 2).AndHas(Outdated, 1)))
+
+	g.Expect(rollout.Done()).To(BeFalse())
+	g.Expect(rollout.String()).To(Equal("1 of 2 replicas updated"))
+}
+
+func TestRolloutOfAStatefulSetScaledDownIsNotDoneWhileAnOutdatedReplicaRemains(t *testing.T) {
+	g := NewWithT(t)
+
+	rollout := inspect.RolloutOfStatefulSet(Mint(AStatefulSet.That(Runs, 1).AndHas(Surplus, 1).AndHas(Outdated, 1)))
+
+	g.Expect(rollout.Done()).To(BeFalse())
+	g.Expect(rollout.String()).To(Equal("1 of 1 replicas updated, 1 old replica left"))
+}
+
+func TestRolloutOfAStatefulSetIsNotDoneBeforeItsControllerSawTheLatestGeneration(t *testing.T) {
+	g := NewWithT(t)
+
+	rollout := inspect.RolloutOfStatefulSet(Mint(AStatefulSet.ThatIs(Unobserved)))
 
 	g.Expect(rollout.Done()).To(BeFalse())
 }

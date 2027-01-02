@@ -1,8 +1,8 @@
-@wip
 Feature: Run stateful components
   A stateful component runs replicas that keep their names and their own
   volumes, behind a Service named after it, without an address of its own.
 
+  @wip
   Scenario: A stateful component becomes a StatefulSet and a Service
     When the application developer applies the Application:
       """yaml
@@ -58,6 +58,7 @@ Feature: Run stateful components
       | queue | ClusterIP | none    |
     And the component "queue" of the Application "shop" is ready
 
+  @wip
   Scenario: A replica is reached by its name, and the component by its own
     Given the application developer applied the Application:
       """yaml
@@ -86,6 +87,7 @@ Feature: Run stateful components
     And a pod in the namespace gets the answer "I am db-1" from "db-1.db"
     And a pod in the namespace gets an answer from "db"
 
+  @wip
   Scenario: Each replica has its own volumes
     When the application developer applies the Application:
       """yaml

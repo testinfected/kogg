@@ -18,8 +18,9 @@ import (
 
 // services are the columns of a table of Services.
 var services = harness.Projection[core.Service]{
-	"name": func(s core.Service) string { return s.Name },
-	"type": func(s core.Service) string { return string(s.Spec.Type) },
+	"name":    func(s core.Service) string { return s.Name },
+	"type":    func(s core.Service) string { return string(s.Spec.Type) },
+	"address": address,
 }
 
 // ports are the columns of a table of the ports of a Service.
@@ -77,6 +78,15 @@ func (s Steps) expectNoServices(ctx context.Context) error {
 		}
 		g.Expect(names).To(BeEmpty(), "names of the Services")
 	})
+}
+
+// address returns the address of a Service inside the cluster, or "none" for
+// one without an address of its own, whose name resolves to its pods.
+func address(s core.Service) string {
+	if s.Spec.ClusterIP == core.ClusterIPNone {
+		return "none"
+	}
+	return s.Spec.ClusterIP
 }
 
 func (s Steps) list(ctx context.Context, g Gomega) []core.Service {

@@ -113,12 +113,18 @@ type Component struct {
 
 // ComponentType names a component type.
 //
-// +kubebuilder:validation:Enum=stateless
+// +kubebuilder:validation:Enum=stateless;stateful
 type ComponentType string
 
-// ComponentTypeStateless is the built-in component type for a long-running
-// container whose replicas are interchangeable.
-const ComponentTypeStateless ComponentType = "stateless"
+// The component types built into Kogg.
+const (
+	// ComponentTypeStateless is the built-in component type for a
+	// long-running container whose replicas are interchangeable.
+	ComponentTypeStateless ComponentType = "stateless"
+	// ComponentTypeStateful is the built-in component type for a
+	// long-running container whose replicas each keep a name.
+	ComponentTypeStateful ComponentType = "stateful"
+)
 
 // Properties are the properties of a component, shared by the built-in types.
 type Properties struct {

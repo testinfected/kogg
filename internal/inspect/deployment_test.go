@@ -356,3 +356,46 @@ func TestDeploymentScaledToZeroIsReadyOnceItsPodsAreGone(t *testing.T) {
 
 	g.Expect(inspection.Ready).To(BeTrue())
 }
+
+func TestNoPodIsOfTheLatestChangeUntilItsDeploymentControllerSeesIt(t *testing.T) {
+	g := NewWithT(t)
+	deployment := Mint(ADeployment.ThatIs(Unseen))
+	replicaSet := Mint(AReplicaSet.ThatIs(OwnedBy(TheSame(deployment))))
+
+	pods := inspect.PodsOfLatestDeploymentChange(deployment,
+		[]apps.ReplicaSet{replicaSet},
+		[]core.Pod{Mint(APod.ThatIs(MadeBy(TheSame(replicaSet))))})
+
+	g.Expect(pods).To(BeEmpty())
+}
+
+func TestNoPodIsOfTheLatestChangeOfADeploymentRecreatedSinceItsReplicaSetWasMade(t *testing.T) {
+	g := NewWithT(t)
+	replicaSet := Mint(AReplicaSet)
+
+	pods := inspect.PodsOfLatestDeploymentChange(Mint(ADeployment.ThatIs(Recreated)),
+		[]apps.ReplicaSet{replicaSet},
+		[]core.Pod{Mint(APod.ThatIs(MadeBy(TheSame(replicaSet))))})
+
+	g.Expect(pods).To(BeEmpty())
+}
+
+func TestNoPodIsOfTheLatestChangeOfADeploymentWithoutRevision(t *testing.T) {
+	g := NewWithT(t)
+	deployment := Mint(ADeployment.ThatIs(Unrevised))
+	replicaSet := Mint(AReplicaSet.ThatIs(OwnedBy(TheSame(deployment))))
+
+	pods := inspect.PodsOfLatestDeploymentChange(deployment,
+		[]apps.ReplicaSet{replicaSet},
+		[]core.Pod{Mint(APod.ThatIs(MadeBy(TheSame(replicaSet))))})
+
+	g.Expect(pods).To(BeEmpty())
+}
+
+func TestNoPodIsOfTheLatestChangeUntilItsReplicaSetIsCached(t *testing.T) {
+	g := NewWithT(t)
+
+	pods := inspect.PodsOfLatestDeploymentChange(Mint(ADeployment), nil, []core.Pod{Mint(APod)})
+
+	g.Expect(pods).To(BeEmpty())
+}

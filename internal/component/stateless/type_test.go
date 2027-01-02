@@ -1,13 +1,11 @@
 package stateless_test
 
 import (
-	"encoding/json"
 	"testing"
 
 	. "github.com/onsi/gomega"
 	apps "k8s.io/api/apps/v1"
 	core "k8s.io/api/core/v1"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	. "github.com/testinfected/kogg/internal/apitest"
 	"github.com/testinfected/kogg/internal/component"
@@ -15,14 +13,6 @@ import (
 	"github.com/testinfected/kogg/internal/inspect"
 	. "github.com/testinfected/kogg/internal/mint"
 )
-
-func TestStatelessComponentIsJudgedFromItsReplicaSetsAndPods(t *testing.T) {
-	g := NewWithT(t)
-
-	needs := stateless.Type{}.Needs()
-
-	g.Expect(needs).To(ConsistOf(component.ReplicaSets, component.Pods))
-}
 
 func TestStatelessComponentsAreMadeOfDeploymentsAndServices(t *testing.T) {
 	g := NewWithT(t)
@@ -67,7 +57,7 @@ func TestRenderedComponentNotReadySaysWhyThePodsOfItsLatestChangeDontRun(t *test
 	replicaSet := Mint(AReplicaSet.ThatIs(OwnedBy(TheSame(deployment))))
 	pod := Mint(APod.ThatIs(MadeBy(TheSame(replicaSet))).AndHas(Containers, AListOf(
 		AContainer.ThatHas(ContainerImage, "registry.invalid/web:0.0.0").AndHas(WaitingReason, "ErrImagePull"))))
-	applied(t, rendered, deployment)
+	Applied(t, rendered, deployment)
 
 	report, err := rendered.Report(component.Related{
 		ReplicaSets: []apps.ReplicaSet{replicaSet},
@@ -81,7 +71,7 @@ func TestRenderedComponentNotReadySaysWhyThePodsOfItsLatestChangeDontRun(t *test
 func TestRenderedComponentReportsTheAddressOfItsService(t *testing.T) {
 	g := NewWithT(t)
 	rendered := stateless.Type{}.Render("shop", "demo", Mint(AComponent.ThatHas(Name, "api").AndIs(Exposed)))
-	applied(t, rendered, Mint(ADeployment), &core.Service{Name: "api", Namespace: "demo"})
+	Applied(t, rendered, Mint(ADeployment), &core.Service{Name: "api", Namespace: "demo"})
 
 	report, err := rendered.Report(component.Related{})
 
@@ -92,25 +82,10 @@ func TestRenderedComponentReportsTheAddressOfItsService(t *testing.T) {
 func TestRenderedComponentReportsTheRolloutOfItsDeployment(t *testing.T) {
 	g := NewWithT(t)
 	rendered := stateless.Type{}.Render("shop", "demo", Mint(AComponent))
-	applied(t, rendered, Mint(ADeployment.That(Wants, 2).AndHas(OldPods, 1)))
+	Applied(t, rendered, Mint(ADeployment.That(Wants, 2).AndHas(OldPods, 1)))
 
 	report, err := rendered.Report(component.Related{})
 
 	g.Expect(err).NotTo(HaveOccurred())
 	g.Expect(report.Rollout).To(Equal(inspect.Rollout{Updated: 2, Desired: 2, Old: 1}))
-}
-
-// applied writes into the configurations of rendered the resources the API
-// server stored, in the same order, as the client does with the response of
-// an apply.
-func applied(t *testing.T, rendered component.Rendered, stored ...client.Object) {
-	t.Helper()
-	g := NewWithT(t)
-	resources := rendered.Resources()
-	g.Expect(stored).To(HaveLen(len(resources)), "stored resources, one for each rendered")
-	for i, resource := range resources {
-		response, err := json.Marshal(stored[i])
-		g.Expect(err).NotTo(HaveOccurred())
-		g.Expect(json.Unmarshal(response, resource.Configuration())).To(Succeed())
-	}
 }

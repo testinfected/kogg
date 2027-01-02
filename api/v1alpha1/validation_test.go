@@ -76,6 +76,14 @@ func TestValidApplicationIsAccepted(t *testing.T) {
 	g.Expect(create(t, app)).To(Succeed())
 }
 
+func TestStatefulComponentIsAccepted(t *testing.T) {
+	g := NewWithT(t)
+
+	app := application(t, "stateful", `[{name: db, type: stateful, properties: {image: nginx:1.27}}]`)
+
+	g.Expect(create(t, app, client.DryRunAll)).To(Succeed())
+}
+
 func TestValidVariablesAreAccepted(t *testing.T) {
 	cases := []struct {
 		variable string

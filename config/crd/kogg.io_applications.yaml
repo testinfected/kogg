@@ -443,6 +443,7 @@ spec:
                         instance of.
                       enum:
                       - stateless
+                      - stateful
                       type: string
                   required:
                   - name

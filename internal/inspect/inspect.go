@@ -23,6 +23,14 @@ type Health struct {
 	Message string
 }
 
+// withCause ends the message with the cause, if there is one.
+func withCause(message, cause string) string {
+	if cause == "" {
+		return message
+	}
+	return message + ": " + cause
+}
+
 // Merge gathers the observations of several resources into new ones, and
 // leaves them unchanged. When two name the same fact, the later one wins.
 func Merge(observations ...map[string]string) map[string]string {

@@ -10,21 +10,27 @@ import (
 
 	"github.com/testinfected/kogg/api/v1alpha1"
 	"github.com/testinfected/kogg/internal/component"
+	"github.com/testinfected/kogg/internal/component/stateful"
 	"github.com/testinfected/kogg/internal/component/stateless"
 )
 
 // types are the types built into Kogg, by their name in an Application.
 var types = map[v1alpha1.ComponentType]component.Type{
 	v1alpha1.ComponentTypeStateless: stateless.Type{},
+	v1alpha1.ComponentTypeStateful:  stateful.Type{},
 }
 
 // Kinds returns an empty object of each kind a component may be made of,
-// whatever its type. Their order is always the same: that of the names of
-// the types.
+// whatever its type, once even when several types declare it. Their order is
+// always the same: that of the names of the types.
 func Kinds() []client.Object {
 	var kinds []client.Object
 	for _, name := range slices.Sorted(maps.Keys(types)) {
-		kinds = append(kinds, types[name].Kinds()...)
+		for _, kind := range types[name].Kinds() {
+			if !component.HasKindOf(kinds, kind) {
+				kinds = append(kinds, kind)
+			}
+		}
 	}
 	return kinds
 }

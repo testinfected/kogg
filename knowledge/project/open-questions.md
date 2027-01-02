@@ -3,7 +3,7 @@ type: Fact
 title: Open questions
 description: "Questions about Kogg's purpose, scope, API, implementation and delivery that are not settled yet."
 tags: [project, questions]
-generated: { by: agent/mcp, at: "2026-12-31T05:58:48Z" }
+generated: { by: agent/mcp, at: "2027-01-02T01:36:24Z" }
 status: draft
 ---
 
@@ -81,9 +81,10 @@ choice, and the question is removed
      inspections, as data in its `context`, and writes its own `ready`,
      `message` and observations.
    - **Kogg reads what an inspection takes,** such as the pods of a
-     Deployment. A definition names related objects itself, from a closed
-     set such as `pods` or `claims`, only to look at the raw objects, as
-     the types of spec `0005` do.
+     Deployment. The kind of a resource tells which related objects it is
+     judged from, so a definition names none, as the types of spec `0005`
+     don't. Naming some, to look at the raw objects, can come later if a
+     definition needs it.
 6. **Go functions for definitions:** does Kogg offer CUE packages whose
    functions it writes in Go, as KubeVela's providers do
    ([KubeVela features](../reference/kubevela-features.md#definitions-and-cue))?

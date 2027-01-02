@@ -65,16 +65,12 @@ Each type now says it itself, behind one interface in
 `internal/component`. As in KubeVela, a type renders and judges, and
 something else reads: there, a generic engine reads back the resources a
 definition rendered, and its CUE status judges them, without seeing pods.
-Here, the controller reads, and a type also names the related objects it
-judges from, from a closed set:
+Here, the controller reads, and the related objects it reads follow from the
+kinds of the resources, as a table in `internal/inspect` says:
 
 ```go
-// A Type renders the resources of its components, and names the related
-// objects their status is judged from.
+// A Type renders the resources of its components, and names their kinds.
 type Type interface {
-    // Needs names the related objects the status of a component is judged
-    // from; the controller reads those, and only those.
-    Needs() []Need
     // Kinds returns an empty object of each kind the type may render,
     // whatever the component.
     Kinds() []client.Object
@@ -89,8 +85,8 @@ type Rendered interface {
     // are applied.
     Resources() []Resource
     // Report returns what the component tells about itself, from its
-    // resources as applied and the related objects its type needs. It fails
-    // when a resource can't be read as applied.
+    // resources as applied and the related objects they are judged from. It
+    // fails when a resource can't be read as applied.
     Report(related Related) (Report, error)
 }
 
@@ -109,18 +105,8 @@ func (r Resource) Object() client.Object                     // to read it
 func (r Resource) Configuration() runtime.ApplyConfiguration // what Kogg applies
 func (r Resource) ReadAs(object client.Object) error         // as applied
 
-// Need is a kind of related object a type judges from. Its value is the
-// name a definition will give it.
-type Need string
-
-const (
-    ReplicaSets    Need = "replicaSets"
-    Pods           Need = "pods"
-    Claims         Need = "claims"
-    StorageClasses Need = "storageClasses"
-)
-
-// Related holds the related objects of a component, those its type needs.
+// Related holds the related objects of a component, of the kinds its
+// resources are judged from.
 type Related struct {
     ReplicaSets    []apps.ReplicaSet            // by the labels of the component
     Pods           []core.Pod                   // by the labels of the component
@@ -133,15 +119,20 @@ type Related struct {
   already close it: each kind needs its place in the cache
   ([ADR-0020](../../knowledge/decisions/0020-read-pods-through-a-filtered-cache.md),
   [ADR-0022](../../knowledge/decisions/0022-read-volume-claims-and-storage-classes.md))
-  and its permissions. A new kind is a new `Need`, a field, a cache entry,
-  permissions and a decision, together.
-- **The type says what, the controller says how:** it reads a namespaced
-  kind by the labels of the component, in the namespace of the
-  Application, and a kind without a namespace whole. A type can't choose a
-  selector, so it can't read the objects of another component. A need the
-  controller can't read is a failure of the component.
-- **`stateless`** needs `ReplicaSets` and `Pods`; **`stateful`** needs
-  `Pods`, `Claims` and `StorageClasses`.
+  and its permissions. A new kind is a row in the table, a field, a cache
+  entry, permissions and a decision, together.
+- **`inspect.JudgedFrom(kind)` says what, the controller says how:** it
+  reads a namespaced kind by the labels of the component, in the namespace
+  of the Application, and a kind without a namespace whole. A type can't
+  choose a selector, so it can't read the objects of another component. A
+  kind the controller can't read is a failure of the component.
+- **The kind decides, not the type of component:** what it takes to judge a
+  Deployment is the same whichever type renders it. Each kind names only
+  those it leads to directly, and `JudgedFrom` follows them: a Deployment
+  leads to ReplicaSets, and a ReplicaSet to pods; a StatefulSet to pods and
+  claims, and a claim to storage classes; a Service to nothing. The table
+  holds what Kogg reads, not all that Kubernetes makes for a resource. Until
+  step 2.2, each type named these itself, with `Needs`.
 - **Types stay pure:** `Report` takes plain objects, which tests make with
   recipes, without a client, as
   [ADR-0021](../../knowledge/decisions/0021-inspect-each-kind-of-resource.md)
@@ -160,9 +151,9 @@ type Related struct {
   the first failure.
 - **`needs(c, resource)` becomes `renders(app, c, resource)`,** which tells
   whether the type of `c` renders a resource of the kind and the name of
-  `resource`, so that `needs` names only what a type judges from. It agrees
-  with what is applied by construction. A type Kogg doesn't know may render
-  any resource, so Kogg keeps what it can't identify.
+  `resource`. It agrees with what is applied by construction. A type Kogg
+  doesn't know may render any resource, so Kogg keeps what it can't
+  identify.
 - **`Kinds()`,** from step 2, names the kinds a type may render. The
   controller watches the kinds of every type, and looks for leftovers among
   them. What the components of an Application render isn't enough to know
@@ -173,10 +164,9 @@ type Related struct {
 - **`removeLeftovers`** reads the Application again from the API server
   before it removes anything, and removes nothing if it changed, was
   replaced or is gone since.
-- **In M3,** a definition written in CUE can declare its needs as data,
-  such as `needs: ["pods", "claims"]`, with the values of `Need`, and get
-  what Kogg found by inspecting them in `context`, as the
-  [open questions](../../knowledge/project/open-questions.md) say.
+- **In M3,** a definition written in CUE has nothing to declare: it renders
+  a Deployment, and gets what Kogg found by inspecting it in `context`, as
+  the [open questions](../../knowledge/project/open-questions.md) say.
 - The first step moves only `stateless` behind the interface, and changes
   no behaviour but that of an unknown type; the names settled there.
 
@@ -216,7 +206,7 @@ A new package, `internal/component/stateful`, renders:
 ### What Kogg reads
 
 For each component it applied, the controller reads from the cache what
-its type needs, and nothing else: the ReplicaSets and pods of a
+its resources are judged from, and nothing else: the ReplicaSets and pods of a
 `stateless` component, by its labels, as for spec `0007`; the pods and
 claims of a `stateful` one, by its labels, and the storage classes, whole,
 as a cluster has a handful.
@@ -225,10 +215,11 @@ as a cluster has a handful.
 
 - **`inspect.StatefulSet(s, claims, classes, pods...)`** gives its health,
   as `inspect.Deployment` does: ready when the StatefulSet controller has
-  seen the latest generation, every desired replica is updated and ready,
-  and `currentRevision` is `updateRevision`, as `kstatus` judges it.
-  Otherwise `N of M replicas ready`, and the cause. Its observations: the
-  replicas, as `2/3`.
+  seen the latest generation, and every desired replica is updated and
+  ready. `kstatus` also wants `currentRevision` to be `updateRevision`, which
+  Kubernetes does once the rest holds, so Kogg leaves it out. Otherwise
+  `N of M replicas ready`, and the cause. Its observations: the replicas, as
+  `2/3`.
 - **`inspect.RolloutOfStatefulSet`** gives its rollout, from `replicas`,
   `updatedReplicas` and the generation, so the Reconciling condition says
   `Rolling out db (1 of 2 replicas updated)`.
@@ -285,9 +276,9 @@ step 7.
 
 ### Watches and cache
 
-- **One table for the needs,** in the controller, from step 8: the kind
-  each `Need` names, whether only the objects of components are read, by
-  their label, and whether it is watched. The filters of the cache, the
+- **One table of the related kinds,** in the controller, from step 8: for
+  each kind, whether only the objects of components are read, by their
+  label, and whether it is watched. The filters of the cache, the
   watches and what is listed for a component come from it. A kind forgotten
   in the cache or the watches would otherwise go unnoticed: Kogg would hold
   every object of that kind in the cluster, or report an old status. The
@@ -341,8 +332,8 @@ step 7.
 | Level | What | Where |
 | --- | --- | --- |
 | Unit | The StatefulSet and Service of a component, with and without ports and volumes; the container moved to `container`, its tests with it | `internal/component/stateful`, `internal/component/container` |
-| Unit | The needs of each type, and the status of a rendered component from its resources as applied and a `Related` made with recipes; `renders` for each kind and name | `internal/component/stateless`, `internal/component/stateful`, `internal/application` |
-| Unit | The health, rollout and observations of a StatefulSet, its pods of the latest change, the cause of a pending claim with and without its class, and its rank before the scheduler's | `internal/inspect` |
+| Unit | The status of a rendered component from its resources as applied and a `Related` made with recipes; `renders` for each kind and name | `internal/component/stateless`, `internal/component/stateful`, `internal/application` |
+| Unit | The kinds each kind is judged from; the health, rollout and observations of a StatefulSet, its pods of the latest change, the cause of a pending claim with and without its class, and its rank before the scheduler's | `internal/inspect` |
 | Unit | The schema's rules: volumes only on `stateful`, paths, sizes, names; the type and the volumes that can't change, a path that can | `api/v1alpha1`, with the envtest of the CRD as for spec `0004` |
 | Integration (envtest) | A `stateful` component is applied as a StatefulSet and a Service; a claim that binds changes the message; a removed `stateful` component leaves its claims, and its StatefulSet is a leftover. Envtest runs no StatefulSet controller: the tests create the claims and write the statuses. | `internal/application` |
 | Acceptance (Kind) | The four fixtures of the spec | `test/acceptance` |

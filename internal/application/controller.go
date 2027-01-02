@@ -47,6 +47,7 @@ func NewReconciler(mgr ctrl.Manager) *Reconciler {
 // +kubebuilder:rbac:groups=kogg.io,resources=applications,verbs=get;list;watch
 // +kubebuilder:rbac:groups=kogg.io,resources=applications/status,verbs=get;patch
 // +kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;watch;create;patch;delete
+// +kubebuilder:rbac:groups=apps,resources=statefulsets,verbs=get;list;watch;create;patch;delete
 // +kubebuilder:rbac:groups="",resources=services,verbs=get;list;watch;create;patch;delete
 // +kubebuilder:rbac:groups="",resources=pods,verbs=get;list;watch
 // +kubebuilder:rbac:groups=apps,resources=replicasets,verbs=get;list;watch
@@ -150,7 +151,7 @@ func (r *Reconciler) reconcileComponent(ctx context.Context, app *v1alpha1.Appli
 	if err != nil {
 		return failed(c, err)
 	}
-	related, err := r.relatedTo(ctx, app, c, componentType.Needs())
+	related, err := r.relatedTo(ctx, app, c, judgedFrom(rendered.Resources()))
 	if err != nil {
 		return failed(c, err)
 	}

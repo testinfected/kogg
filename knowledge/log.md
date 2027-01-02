@@ -1,5 +1,11 @@
 # Log
 
+## 2027-01-02
+
+* **Update** [2027-01-02T02:36:33Z]: Updated concept `domain/glossary.md`. — Say when a stateful component is ready.
+
+* **Update** [2027-01-02T01:36:24Z]: Updated concept `project/open-questions.md`. — CUE definitions name no related objects: the kind of a resource tells which ones it is judged from.
+
 ## 2026-12-31
 
 * **Update** [2026-12-31T06:09:06Z]: Updated concept `project/kubevela-pain-points.md`. — Add objects that grow huge: revisions that copy every definition, and statuses that list every resource.

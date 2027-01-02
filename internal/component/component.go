@@ -19,11 +19,8 @@ import (
 )
 
 // Type is a type of component: it renders the resources of its components,
-// and names the related objects their status is judged from.
+// and names their kinds.
 type Type interface {
-	// Needs names the related objects the status of a component is judged
-	// from: the controller reads those, and only those.
-	Needs() []Need
 	// Kinds returns an empty object of each kind the type may render,
 	// whatever the component.
 	Kinds() []client.Object
@@ -32,26 +29,14 @@ type Type interface {
 	Render(application, namespace string, c v1alpha1.Component) Rendered
 }
 
-// Need is a kind of related object the status of a component is judged from,
-// which its type doesn't render. The set is closed: the controller must be
-// able to read each kind. Its value is the name a definition will give it.
-type Need string
-
-const (
-	// ReplicaSets are the ReplicaSets of the component.
-	ReplicaSets Need = "replicaSets"
-	// Pods are the pods of the component.
-	Pods Need = "pods"
-)
-
 // Rendered is a component as its type renders it.
 type Rendered interface {
 	// Resources returns the resources of the component, in the order they
 	// are applied.
 	Resources() []Resource
 	// Report returns what the component tells about itself, from its
-	// resources as applied and the related objects its type needs. It fails
-	// when a resource can't be read as applied.
+	// resources as applied and the related objects they are judged from. It
+	// fails when a resource can't be read as applied.
 	Report(related Related) (Report, error)
 }
 
@@ -63,8 +48,8 @@ type Report struct {
 	Rollout inspect.Rollout
 }
 
-// Related holds the related objects of a component, of the kinds its type
-// needs.
+// Related holds the related objects of a component, which its type doesn't
+// render, of the kinds its resources are judged from.
 type Related struct {
 	ReplicaSets []apps.ReplicaSet
 	Pods        []core.Pod

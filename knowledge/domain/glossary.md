@@ -3,7 +3,7 @@ type: Fact
 title: Glossary
 description: "The ubiquitous language of Kogg: each domain term, its meaning, and its name in the code."
 tags: [domain, glossary, ubiquitous-language]
-generated: { by: agent/mcp, at: "2026-12-29T22:16:43Z" }
+generated: { by: agent/mcp, at: "2027-01-02T02:36:33Z" }
 status: draft
 ---
 
@@ -24,7 +24,7 @@ enters the code, and code uses the term exactly as written here.
 | *Volume* | Storage that a `stateful` component declares by name, with the path where its container sees it, a size and a storage class. Each replica has its own for each volume, which outlives the pod, the component and the Application: Kogg never deletes it. | `v1alpha1.Volume`, in the `volumes` property; a volume claim template of the StatefulSet (spec `0005`) |
 | *Foreign resource* | A resource with the name a component would use, that its Application doesn't control: created by someone else, or by another Application. Kogg leaves it unchanged and records a `ResourceConflict` event. It is reported as a conflict of the component. | `isForeign` and `conflict`, in `internal/application`; `v1alpha1.ResourceConflictReason` |
 | *Leftover* | A resource that an Application controls and none of its components needs any more, such as the Deployment of a removed component. Kogg removes it once every component is applied. | `isLeftover` and `removeLeftovers`, in `internal/application` |
-| *Ready* | Whether something runs what was last applied. A component is ready when every desired replica of its workload is updated and available, zero replicas included; an Application is ready when all its components are, and no leftover failed to be removed. Reported by the `Ready` condition of the Application. | `v1alpha1.ReadyCondition`; the `ready` field of `v1alpha1.ComponentStatus`, from the health `inspect.Deployment` gives |
+| *Ready* | Whether something runs what was last applied. A component is ready when every desired replica of its workload is updated and available, or only ready for a *stateful* one, zero replicas included; an Application is ready when all its components are, and no leftover failed to be removed. Reported by the `Ready` condition of the Application. | `v1alpha1.ReadyCondition`; the `ready` field of `v1alpha1.ComponentStatus`, from the health `inspect.Deployment` or `inspect.StatefulSet` gives |
 | *Reconciling* | Whether an Application is still moving towards its latest change: until Kogg has applied it and every replica of each component runs it, available or not, and while a leftover can't be removed. Reported by the `Reconciling` condition, which tools built on `kstatus` read as work in progress. | `v1alpha1.ReconcilingCondition`, from the `reconciliation` type of `internal/application` |
 | *Stalled* | Whether an Application can't become ready until someone acts, such as when a foreign resource is in the way. A component that is still starting, or whose pods fail, doesn't stall it, as it may recover by itself. Reported by the `Stalled` condition, which tools built on `kstatus` read as a failure. | `v1alpha1.StalledCondition` |
 | *Cause* | Why a component that isn't ready doesn't run, found in the pods of its latest change, such as a missing Secret or an image that can't be pulled. It ends the message of the component, in Kogg's words. A component gives one cause at most. | `cause`, in `internal/inspect` (spec `0007`) |
